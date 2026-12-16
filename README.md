@@ -12,6 +12,7 @@ Reads live steering wheel angle, accelerator pedal travel, and brake pressure ov
 - **Live Telemetry HUD:** Displays a rotating steering wheel, gas/brake fill gauges, polling rate (`Hz`), active buttons, and a `Tap A (3s)` button for claiming controller focus in remote-desktop apps.
 - **Multi-Car JSON Profiles:** Swap ECU headers, DIDs/PIDs, byte offsets, endianness, sign bytes, and scaling per vehicle using `--config`.
 - **UDS DID Discovery & Watcher:** `--discover` scans ECU DID ranges and `--watch` highlights live byte changes as you move controls.
+- **Passive CAN (`ATMA`) Mode & Sniffer:** `--passive-can` streams raw 11-bit CAN frames (`ATCAF0` + `ATMA`) for non-gateway cars or tapped internal CAN buses, with optional hardware `ATCF`/`ATCM` filtering and `--passive-can --discover` live byte-diff sniffing.
 - **Simulation Mode:** `--sim --dry-run` previews the HUD without a car or ViGEmBus.
 
 ## Requirements
@@ -54,6 +55,9 @@ pip install -r requirements.txt
 
    # Analog Xbox 360 steering + W/S pedals
    python obd_controller.py --port COM5 --hybrid
+
+   # Passive CAN streaming (non-gateway cars or tapped internal CAN bus)
+   python obd_controller.py --config profiles/my_car.json --port COM5 --passive-can
    ```
 
 ## Default Profile (VAG MQB)
@@ -83,3 +87,14 @@ pip install -r requirements.txt
    ```
 
 3. Update `tx_header`, `rx_header`, `service` (`"01"` or `"22"`), `did`, `byte_offset`, `byte_length`, `signed`, `endian`, and `scale` in `profiles/my_car.json`, then run with `--config profiles/my_car.json`.
+
+### Passive CAN (`ATMA`) Discovery (Non-Gateway / Tapped CAN)
+
+For vehicles that broadcast raw steering, pedal, and blinker frames directly on the CAN bus (without a diagnostic gateway firewall), sniff changing bytes with `--passive-can --discover`:
+
+```powershell
+python obd_controller.py --port COM5 --passive-can --discover
+python obd_controller.py --port COM5 --passive-can --discover --can-filter 080 --can-mask 7F0
+```
+
+Then enable `passive_steering`, `passive_accelerator`, `passive_brake`, or `passive_digital_channels` in your JSON profile and run with `--passive-can`.

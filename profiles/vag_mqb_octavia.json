@@ -185,5 +185,47 @@
       "label": "OFF"
     }
   ],
-  "rotary_mappings": []
+  "rotary_mappings": [],
+  "passive_can_filter": "",
+  "passive_can_mask": "",
+  "passive_steering": {
+    "name": "steering",
+    "can_id": "086",
+    "byte_offset": 0,
+    "byte_length": 2,
+    "signed": true,
+    "endian": "big",
+    "scale": 0.1,
+    "offset": 0.0,
+    "sign_byte_index": null,
+    "sign_negative_val": 1,
+    "enabled": false
+  },
+  "passive_accelerator": {
+    "name": "accelerator",
+    "can_id": "101",
+    "byte_offset": 0,
+    "byte_length": 1,
+    "signed": false,
+    "endian": "big",
+    "scale": 0.39215686274509803,
+    "offset": 0.0,
+    "sign_byte_index": null,
+    "sign_negative_val": 1,
+    "enabled": false
+  },
+  "passive_brake": {
+    "name": "brake",
+    "can_id": "106",
+    "byte_offset": 0,
+    "byte_length": 2,
+    "signed": false,
+    "endian": "big",
+    "scale": 0.01,
+    "offset": 0.0,
+    "sign_byte_index": null,
+    "sign_negative_val": 1,
+    "enabled": false
+  },
+  "passive_digital_channels": []
 }

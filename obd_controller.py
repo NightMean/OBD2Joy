@@ -64,6 +64,22 @@ class UDSChannelConfig:
 
 
 @dataclass
+class PassiveCANChannel:
+    """Configuration for a passive ATMA raw CAN frame signal (non-gateway or tapped CAN)."""
+    name: str
+    can_id: str             # 11-bit CAN ID (3 hex chars), e.g., "086", "1A0"
+    byte_offset: int = 0    # Offset into the 0..8 byte CAN payload
+    byte_length: int = 2
+    signed: bool = False
+    endian: str = "big"     # "big" or "little"
+    scale: float = 1.0
+    offset: float = 0.0
+    sign_byte_index: Optional[int] = None
+    sign_negative_val: int = 1
+    enabled: bool = False
+
+
+@dataclass
 class RotaryMapping:
     """Maps changes in an encoder/dial byte to momentary Xbox button pulses."""
     channel: str
@@ -194,6 +210,20 @@ class ControllerConfig:
 
     rotary_mappings: List[RotaryMapping] = field(default_factory=list)
 
+    # Passive CAN (ATMA) settings for non-gateway cars or tapped internal CAN buses
+    passive_can_filter: str = ""    # Optional ATCF 3-hex-char hardware filter (e.g. "080")
+    passive_can_mask: str = ""      # Optional ATCM 3-hex-char hardware mask (e.g. "7F0")
+    passive_steering: PassiveCANChannel = field(default_factory=lambda: PassiveCANChannel(
+        name="steering", can_id="086", byte_offset=0, byte_length=2, signed=True, scale=0.1, enabled=False
+    ))
+    passive_accelerator: PassiveCANChannel = field(default_factory=lambda: PassiveCANChannel(
+        name="accelerator", can_id="101", byte_offset=0, byte_length=1, signed=False, scale=100.0 / 255.0, enabled=False
+    ))
+    passive_brake: PassiveCANChannel = field(default_factory=lambda: PassiveCANChannel(
+        name="brake", can_id="106", byte_offset=0, byte_length=2, signed=False, scale=0.01, enabled=False
+    ))
+    passive_digital_channels: List[PassiveCANChannel] = field(default_factory=list)
+
 
 def load_config(path: Optional[Path]) -> ControllerConfig:
     """Load ControllerConfig from JSON file if provided, else return defaults."""
@@ -206,7 +236,8 @@ def load_config(path: Optional[Path]) -> ControllerConfig:
         "st_timeout_hex", "low_priority_every_n", "steering_max_deg",
         "steering_deadzone_deg", "steering_invert", "accel_min_pct",
         "accel_max_pct", "accel_deadzone_pct", "brake_min_bar",
-        "brake_max_bar", "brake_deadzone_bar",
+        "brake_max_bar", "brake_deadzone_bar", "wasd_steer_threshold_deg",
+        "wasd_pedal_threshold", "passive_can_filter", "passive_can_mask",
     ):
         if key in data:
             setattr(cfg, key, data[key])
@@ -222,6 +253,14 @@ def load_config(path: Optional[Path]) -> ControllerConfig:
         cfg.button_mappings = [ButtonMapping(**bm) for bm in data["button_mappings"]]
     if "rotary_mappings" in data:
         cfg.rotary_mappings = [RotaryMapping(**rm) for rm in data["rotary_mappings"]]
+    if "passive_steering" in data:
+        cfg.passive_steering = PassiveCANChannel(**data["passive_steering"])
+    if "passive_accelerator" in data:
+        cfg.passive_accelerator = PassiveCANChannel(**data["passive_accelerator"])
+    if "passive_brake" in data:
+        cfg.passive_brake = PassiveCANChannel(**data["passive_brake"])
+    if "passive_digital_channels" in data:
+        cfg.passive_digital_channels = [PassiveCANChannel(**ch) for ch in data["passive_digital_channels"]]
     return cfg
 
 
@@ -248,6 +287,7 @@ class ELM327Connection:
         self._ser: Optional[serial.Serial] = None
         self._current_header: Optional[str] = None
         self._current_rx_header: Optional[str] = None
+        self._monitoring: bool = False
 
     def connect(self, adaptive_timing: str = "ATAT2", st_timeout_hex: str = "0A") -> None:
         """Open serial port and initialize ELM327 for 11-bit 500 kbps CAN with headers."""
@@ -284,11 +324,56 @@ class ELM327Connection:
     def close(self) -> None:
         if self._ser and self._ser.is_open:
             try:
+                if self._monitoring:
+                    self.stop_passive_monitor()
                 self.send_command("ATPC", extra_wait=0.05)  # Close protocol cleanly
             except Exception:
                 pass
             self._ser.close()
             LOG.info("Closed serial port %s.", self.port)
+
+    def start_passive_monitor(self, can_filter: str = "", can_mask: str = "") -> None:
+        """Configure ELM327 for raw CAN frame streaming (ATCAF0 + ATMA)."""
+        if not self._ser or not self._ser.is_open:
+            raise RuntimeError("Serial port is not open")
+        self.send_command("ATCAF0", extra_wait=0.05)
+        self.send_command("ATAL", extra_wait=0.05)
+        if can_mask.strip():
+            self.send_command(f"ATCM{can_mask.strip().upper()}", extra_wait=0.05)
+        if can_filter.strip():
+            self.send_command(f"ATCF{can_filter.strip().upper()}", extra_wait=0.05)
+        self._ser.reset_input_buffer()
+        self._ser.write(b"ATMA\r")
+        self._monitoring = True
+        LOG.info("Started passive CAN monitor (ATMA, filter=%s, mask=%s).", can_filter or "none", can_mask or "none")
+
+    def stop_passive_monitor(self) -> None:
+        """Interrupt active ATMA streaming and return to '>' prompt."""
+        if not self._ser or not self._ser.is_open or not self._monitoring:
+            return
+        self._ser.write(b"\r")
+        time.sleep(0.08)
+        self._ser.read_until(b">")
+        self._ser.reset_input_buffer()
+        self._monitoring = False
+
+    def read_passive_frame(self) -> Optional[Tuple[str, bytes]]:
+        """Read one raw CAN frame line from an active ATMA stream."""
+        if not self._ser or not self._ser.is_open:
+            raise RuntimeError("Serial port is not open")
+        raw = self._ser.read_until(b"\r")
+        if not raw:
+            return None
+        line = raw.decode("ascii", errors="ignore").strip()
+        if not line:
+            return None
+        upper = line.upper()
+        if "BUFFER FULL" in upper or "STOPPED" in upper or ">" in upper:
+            LOG.debug("ATMA interrupted (%s); restarting...", line)
+            self._ser.reset_input_buffer()
+            self._ser.write(b"ATMA\r")
+            return None
+        return parse_raw_can_line(line)
 
     def send_command(self, cmd: str, extra_wait: float = 0.0) -> List[str]:
         """Send an AT or OBD/UDS command and read until the '>' prompt."""
@@ -367,6 +452,28 @@ class ELM327Connection:
         return parse_isotp_uds_response(
             lines, rx_header=rx_header, did_hex=did_clean, pos_sid=expected_pos_sid
         )
+
+
+def parse_raw_can_line(line: str) -> Optional[Tuple[str, bytes]]:
+    """
+    Parse a single raw 11-bit CAN frame from ELM327 ATMA (with ATH1 + ATS0 + ATCAF0).
+
+    Example:
+      08601F4000000000000 -> ("086", b"\\x01\\xf4\\x00\\x00\\x00\\x00\\x00\\x00")
+    """
+    cleaned = line.replace(" ", "").upper()
+    if len(cleaned) < 5 or len(cleaned) > 19:
+        return None
+    can_id = cleaned[:3]
+    hex_data = cleaned[3:]
+    if len(hex_data) % 2 != 0:
+        return None
+    try:
+        int(can_id, 16)
+        data = bytes.fromhex(hex_data)
+    except ValueError:
+        return None
+    return can_id, data
 
 
 def parse_isotp_uds_response(
@@ -458,7 +565,7 @@ def parse_isotp_uds_response(
 # Signal Decoding & Controller Mapping
 # ---------------------------------------------------------------------------
 
-def decode_numeric(payload: bytes, ch: UDSChannelConfig) -> Optional[float]:
+def decode_numeric(payload: bytes, ch: Any) -> Optional[float]:
     """Extract and scale a numeric value from a UDS DID payload."""
     end = ch.byte_offset + ch.byte_length
     if len(payload) < end:
@@ -656,6 +763,7 @@ def run_controller_loop(
     no_gui: bool = False,
     wasd: bool = False,
     hybrid: bool = False,
+    passive_can: bool = False,
 ) -> None:
     """Main real-time polling loop (with optional live Tkinter HUD)."""
     stop_event = threading.Event()
@@ -709,10 +817,14 @@ def run_controller_loop(
             mode_tag = "WASD DRY-RUN" if dry_run else "WASD Keyboard Active"
         else:
             mode_tag = "DRY-RUN" if dry_run else "Xbox 360 Active"
+        if passive_can and not sim:
+            mode_tag = f"ATMA • {mode_tag}"
 
         if elm is not None:
             try:
                 elm.connect(adaptive_timing=cfg.adaptive_timing, st_timeout_hex=cfg.st_timeout_hex)
+                if passive_can:
+                    elm.start_passive_monitor(cfg.passive_can_filter, cfg.passive_can_mask)
                 with state_lock:
                     shared_state.status = f"Connected ({cfg.com_port}) • {mode_tag}"
             except Exception as exc:
@@ -765,6 +877,85 @@ def run_controller_loop(
                     pad.set_button("A", int(now) % 4 == 0)
                     pad.set_button("B", int(now) % 4 == 2)
                     time.sleep(0.028)
+                elif passive_can:
+                    assert elm is not None
+                    try:
+                        frame = elm.read_passive_frame()
+                        if frame is None:
+                            continue
+                        can_id, data = frame
+                        if cfg.passive_steering.enabled and can_id == cfg.passive_steering.can_id.upper():
+                            deg = decode_numeric(data, cfg.passive_steering)
+                            if deg is not None:
+                                angle_deg = deg
+                                steer_x = map_steering_to_xinput(
+                                    deg,
+                                    cfg.steering_max_deg,
+                                    cfg.steering_deadzone_deg,
+                                    cfg.steering_invert,
+                                )
+                        if cfg.passive_accelerator.enabled and can_id == cfg.passive_accelerator.can_id.upper():
+                            pct = decode_numeric(data, cfg.passive_accelerator)
+                            if pct is not None:
+                                accel_pct = pct
+                                accel_trig = map_pedal_to_trigger(
+                                    pct,
+                                    cfg.accel_min_pct,
+                                    cfg.accel_max_pct,
+                                    cfg.accel_deadzone_pct,
+                                )
+                        if cfg.passive_brake.enabled and can_id == cfg.passive_brake.can_id.upper():
+                            bar = decode_numeric(data, cfg.passive_brake)
+                            if bar is not None:
+                                brake_bar = bar
+                                brake_trig = map_pedal_to_trigger(
+                                    bar,
+                                    cfg.brake_min_bar,
+                                    cfg.brake_max_bar,
+                                    cfg.brake_deadzone_bar,
+                                )
+                        for dch in cfg.passive_digital_channels:
+                            if dch.enabled and can_id == dch.can_id.upper():
+                                digital_cache[dch.name] = data
+                                for bm in cfg.button_mappings:
+                                    if bm.channel != dch.name or bm.byte_index >= len(data):
+                                        continue
+                                    bit_set = bool(data[bm.byte_index] & bm.bit_mask)
+                                    pressed = (not bit_set) if bm.active_low else bit_set
+                                    pad.set_button(bm.xbox_button, pressed)
+                                for rm in cfg.rotary_mappings:
+                                    if rm.channel != dch.name or rm.byte_index >= len(data):
+                                        continue
+                                    val = data[rm.byte_index]
+                                    key = (rm.channel, rm.byte_index)
+                                    prev_val = rotary_prev.get(key)
+                                    if prev_val is not None and val != prev_val:
+                                        diff = (val - prev_val) & 0xFF
+                                        btn = rm.inc_button if diff < 128 else rm.dec_button
+                                        pulse_until[btn] = now + (rm.pulse_ms / 1000.0)
+                                    rotary_prev[key] = val
+
+                        for btn, deadline in list(pulse_until.items()):
+                            if now < deadline:
+                                pad.set_button(btn, True)
+                            else:
+                                pad.set_button(btn, False)
+                                del pulse_until[btn]
+                    except serial.SerialException as exc:
+                        LOG.warning("Serial error (%s); reconnecting ATMA in 1s...", exc)
+                        with state_lock:
+                            shared_state.error = "Serial lost, reconnecting..."
+                        elm.close()
+                        time.sleep(1.0)
+                        try:
+                            elm.connect(adaptive_timing=cfg.adaptive_timing, st_timeout_hex=cfg.st_timeout_hex)
+                            elm.start_passive_monitor(cfg.passive_can_filter, cfg.passive_can_mask)
+                            with state_lock:
+                                shared_state.error = None
+                                shared_state.status = f"Connected ({cfg.com_port}) • {mode_tag}"
+                        except Exception as rec_exc:
+                            LOG.warning("Reconnect failed: %s", rec_exc)
+                        continue
                 else:
                     assert elm is not None
                     try:
@@ -1037,6 +1228,40 @@ def run_discover(
         elm.close()
 
 
+def run_passive_discover(cfg: ControllerConfig) -> None:
+    """Sniff live raw CAN frames via ATMA and highlight changing bytes per CAN ID."""
+    elm = ELM327Connection(cfg.com_port, cfg.baud_rate, cfg.serial_timeout_s)
+    elm.connect(adaptive_timing=cfg.adaptive_timing, st_timeout_hex=cfg.st_timeout_hex)
+    elm.start_passive_monitor(cfg.passive_can_filter, cfg.passive_can_mask)
+
+    print(
+        f"Sniffing passive CAN (ATMA, filter={cfg.passive_can_filter or 'none'}, "
+        f"mask={cfg.passive_can_mask or 'none'})... Ctrl+C to stop."
+    )
+    prev: Dict[str, bytes] = {}
+    try:
+        while True:
+            frame = elm.read_passive_frame()
+            if frame is None:
+                continue
+            can_id, data = frame
+            old = prev.get(can_id)
+            if old != data:
+                diff_idx = [
+                    i for i in range(max(len(data), len(old or b"")))
+                    if old is None or i >= len(old) or i >= len(data) or old[i] != data[i]
+                ]
+                print(
+                    f"[{time.strftime('%H:%M:%S')}] ID 0x{can_id} ({len(data)} B): "
+                    f"{data.hex(' ').upper()}  (changed: {diff_idx})"
+                )
+                prev[can_id] = data
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        elm.close()
+
+
 def list_com_ports() -> None:
     ports = list(serial.tools.list_ports.comports())
     if not ports:
@@ -1063,6 +1288,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="Poll car without sending controller/key output")
     p.add_argument("--wasd", action="store_true", help="Map Gas/Brake/Steer to W/S/A/D keyboard keys")
     p.add_argument("--hybrid", action="store_true", help="Analog Xbox 360 steering + W/S pedals (requires ViGEmBus)")
+    p.add_argument("--passive-can", action="store_true", help="Passive CAN streaming via ATMA (non-gateway or tapped CAN)")
+    p.add_argument("--can-filter", help="Optional 3-hex-char ATCF filter for --passive-can (e.g. 080)")
+    p.add_argument("--can-mask", help="Optional 3-hex-char ATCM mask for --passive-can (e.g. 7F0)")
     p.add_argument("--sim", action="store_true", help="Simulate steering/pedals to preview HUD")
     p.add_argument("--no-gui", action="store_true", help="Disable the live Tkinter telemetry HUD")
     p.add_argument("--verbose", "-v", action="store_true", help="Enable debug logging")
@@ -1106,8 +1334,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         cfg.com_port = args.port
     if args.baud:
         cfg.baud_rate = args.baud
+    if args.can_filter:
+        cfg.passive_can_filter = args.can_filter
+    if args.can_mask:
+        cfg.passive_can_mask = args.can_mask
 
     if args.discover:
+        if args.passive_can:
+            run_passive_discover(cfg)
+            return 0
         run_discover(
             cfg,
             tx_header=args.header,
@@ -1117,7 +1352,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         return 0
 
-    run_controller_loop(cfg, dry_run=args.dry_run, sim=args.sim, no_gui=args.no_gui, wasd=args.wasd, hybrid=args.hybrid)
+    run_controller_loop(
+        cfg,
+        dry_run=args.dry_run,
+        sim=args.sim,
+        no_gui=args.no_gui,
+        wasd=args.wasd,
+        hybrid=args.hybrid,
+        passive_can=args.passive_can,
+    )
     return 0
 
 
