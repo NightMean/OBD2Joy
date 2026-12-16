@@ -1,0 +1,272 @@
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+pub const SUPPORTED_SCHEMA_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VehicleProfile {
+    #[serde(rename = "$schema", skip_serializing_if = "Option::is_none")]
+    pub schema_uri: Option<String>,
+    pub schema_version: u32,
+    pub min_app_version: String,
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extends: Option<String>,
+    pub meta: ProfileMeta,
+    #[serde(default)]
+    pub identification: VehicleIdentification,
+    #[serde(default)]
+    pub transport: TransportConfig,
+    #[serde(default)]
+    pub signals: BTreeMap<String, SignalDefinition>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfileMeta {
+    pub make: String,
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub years: Option<[u16; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    pub status: ProfileStatus,
+    #[serde(default)]
+    pub contributors: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileStatus {
+    Verified,
+    Community,
+    Experimental,
+    Base,
+    Generic,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct VehicleIdentification {
+    #[serde(default)]
+    pub vin_wmi: Vec<String>,
+    #[serde(default)]
+    pub vin_regex: Vec<String>,
+    #[serde(default)]
+    pub ecu_fingerprints: Vec<EcuFingerprint>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EcuFingerprint {
+    pub tx: String,
+    pub rx: String,
+    pub did: String,
+    pub prefix: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TransportConfig {
+    #[serde(default = "default_protocol")]
+    pub protocol: CanProtocol,
+    #[serde(default = "default_mode")]
+    pub mode: TransportMode,
+    #[serde(default = "default_adaptive_timing")]
+    pub adaptive_timing: String,
+    #[serde(default = "default_st_timeout")]
+    pub st_timeout_hex: String,
+    #[serde(default = "default_low_priority_every_n")]
+    pub low_priority_every_n: u32,
+    #[serde(default)]
+    pub passive_can_filter: String,
+    #[serde(default)]
+    pub passive_can_mask: String,
+}
+
+impl Default for TransportConfig {
+    fn default() -> Self {
+        Self {
+            protocol: default_protocol(),
+            mode: default_mode(),
+            adaptive_timing: default_adaptive_timing(),
+            st_timeout_hex: default_st_timeout(),
+            low_priority_every_n: default_low_priority_every_n(),
+            passive_can_filter: String::new(),
+            passive_can_mask: String::new(),
+        }
+    }
+}
+
+fn default_protocol() -> CanProtocol {
+    CanProtocol::Iso1576511bit500k
+}
+fn default_mode() -> TransportMode {
+    TransportMode::UdsPoll
+}
+fn default_adaptive_timing() -> String {
+    "ATAT2".to_string()
+}
+fn default_st_timeout() -> String {
+    "19".to_string()
+}
+fn default_low_priority_every_n() -> u32 {
+    5
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CanProtocol {
+    Auto,
+    #[serde(rename = "iso15765_11bit_500k")]
+    Iso1576511bit500k,
+    #[serde(rename = "iso15765_29bit_500k")]
+    Iso1576529bit500k,
+    #[serde(rename = "iso15765_11bit_250k")]
+    Iso1576511bit250k,
+    #[serde(rename = "iso15765_29bit_250k")]
+    Iso1576529bit250k,
+}
+
+impl CanProtocol {
+    pub fn elm327_atsp(self) -> &'static str {
+        match self {
+            CanProtocol::Auto => "ATSP0",
+            CanProtocol::Iso1576511bit500k => "ATSP6",
+            CanProtocol::Iso1576529bit500k => "ATSP7",
+            CanProtocol::Iso1576511bit250k => "ATSP8",
+            CanProtocol::Iso1576529bit250k => "ATSP9",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TransportMode {
+    UdsPoll,
+    PassiveCan,
+    Mixed,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignalDefinition {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    pub kind: SignalKind,
+    #[serde(default = "default_priority")]
+    pub priority: SignalPriority,
+    pub source: SignalSource,
+    pub decode: SignalDecode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range: Option<SignalRange>,
+}
+
+fn default_true() -> bool {
+    true
+}
+fn default_priority() -> SignalPriority {
+    SignalPriority::High
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignalKind {
+    Analog,
+    Digital,
+    Rotary,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignalPriority {
+    High,
+    Low,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SignalSource {
+    Uds {
+        tx: String,
+        rx: String,
+        service: String,
+        id: String,
+        #[serde(default = "default_expected_frames")]
+        expected_frames: u8,
+    },
+    PassiveCan {
+        can_id: String,
+    },
+}
+
+fn default_expected_frames() -> u8 {
+    1
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SignalDecode {
+    Numeric {
+        byte_offset: usize,
+        byte_length: usize,
+        #[serde(default)]
+        signed: bool,
+        #[serde(default = "default_endian")]
+        endian: Endianness,
+        #[serde(default = "default_scale")]
+        scale: f64,
+        #[serde(default)]
+        bias: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sign_byte_index: Option<usize>,
+        #[serde(default = "default_sign_neg")]
+        sign_negative_val: u8,
+    },
+    Bitmask {
+        byte_index: usize,
+        bit_mask: u8,
+        #[serde(default)]
+        active_low: bool,
+    },
+    RotaryCounter {
+        byte_index: usize,
+        #[serde(default = "default_pulse_ms")]
+        pulse_ms: u64,
+    },
+}
+
+fn default_endian() -> Endianness {
+    Endianness::Big
+}
+fn default_scale() -> f64 {
+    1.0
+}
+fn default_sign_neg() -> u8 {
+    1
+}
+fn default_pulse_ms() -> u64 {
+    80
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Endianness {
+    Big,
+    Little,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignalRange {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rest: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadzone: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
