@@ -1,3 +1,4 @@
-﻿pub mod decoder;
+pub mod decoder;
+pub mod detector;
 pub mod loader;
 pub mod schema;

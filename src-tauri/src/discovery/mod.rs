@@ -1,0 +1,247 @@
+use crate::transport::elm327::Elm327Transport;
+use crate::transport::simulator::SimulatorTransport;
+use crate::transport::ObdTransport;
+use crate::vehicle::schema::TransportConfig;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter};
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UdsScanRequest {
+    pub port_name: Option<String>,
+    pub baud_rate: u32,
+    pub simulate: bool,
+    pub tx_header: String,
+    pub rx_header: String,
+    pub did_spec: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DiscoveredDid {
+    pub did: String,
+    pub length: usize,
+    pub hex: String,
+    pub u16_be: Option<u16>,
+    pub i16_be: Option<i16>,
+    pub ascii: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct SnifferRequest {
+    pub port_name: Option<String>,
+    pub baud_rate: u32,
+    pub simulate: bool,
+    pub passive_can: bool,
+    pub tx_header: String,
+    pub rx_header: String,
+    pub did_spec: String,
+    pub can_filter: String,
+    pub can_mask: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SnifferDiffEvent {
+    pub source_id: String,
+    pub hex: String,
+    pub bytes: Vec<u8>,
+    pub changed_indices: Vec<usize>,
+}
+
+/// Parse comma-separated DIDs or hex ranges like `1800-1820,F187`.
+pub fn parse_did_list(spec: &str) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    for part in spec.split(',') {
+        let p = part.trim().to_ascii_uppercase();
+        if p.is_empty() {
+            continue;
+        }
+        if let Some((a, b)) = p.split_once('-') {
+            let start = u16::from_str_radix(a.trim(), 16)
+                .map_err(|_| format!("Invalid hex DID start: {a}"))?;
+            let end = u16::from_str_radix(b.trim(), 16)
+                .map_err(|_| format!("Invalid hex DID end: {b}"))?;
+            if end < start {
+                return Err(format!("DID range end {b} < start {a}"));
+            }
+            if (end - start) > 256 {
+                return Err("Keep a single DID scan range <= 256 entries to avoid long stalls.".to_string());
+            }
+            for v in start..=end {
+                out.push(format!("{v:04X}"));
+            }
+        } else {
+            let v = u16::from_str_radix(&p, 16).map_err(|_| format!("Invalid hex DID: {p}"))?;
+            out.push(format!("{v:04X}"));
+        }
+    }
+    Ok(out)
+}
+
+pub fn run_uds_scan(req: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
+    let dids = parse_did_list(&req.did_spec)?;
+    let mut transport: Box<dyn ObdTransport> = if req.simulate {
+        Box::new(SimulatorTransport::new())
+    } else {
+        Box::new(Elm327Transport::new(
+            req.port_name.unwrap_or_default(),
+            req.baud_rate,
+            350,
+        ))
+    };
+
+    transport
+        .initialize(&TransportConfig::default())
+        .map_err(|e| e.to_string())?;
+
+    let mut found = Vec::new();
+    for did in dids {
+        if let Ok(Some(payload)) =
+            transport.read_uds(&req.tx_header, &req.rx_header, "22", &did, 0)
+        {
+            let u16_be = if payload.len() >= 2 {
+                Some(u16::from_be_bytes([payload[0], payload[1]]))
+            } else {
+                None
+            };
+            let i16_be = if payload.len() >= 2 {
+                Some(i16::from_be_bytes([payload[0], payload[1]]))
+            } else {
+                None
+            };
+            let ascii: String = payload
+                .iter()
+                .map(|&b| if b.is_ascii_graphic() { b as char } else { '.' })
+                .collect();
+            found.push(DiscoveredDid {
+                did,
+                length: payload.len(),
+                hex: hex::encode_upper(&payload),
+                u16_be,
+                i16_be,
+                ascii,
+            });
+        }
+    }
+    transport.close();
+    Ok(found)
+}
+
+pub struct SnifferHandle {
+    stop_flag: Arc<AtomicBool>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl SnifferHandle {
+    pub fn start(app: AppHandle, req: SnifferRequest) -> Result<Self, String> {
+        let dids = if req.passive_can {
+            Vec::new()
+        } else {
+            parse_did_list(&req.did_spec)?
+        };
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let stop_clone = Arc::clone(&stop_flag);
+
+        let handle = thread::Builder::new()
+            .name("obd-sniffer".to_string())
+            .spawn(move || {
+                let mut transport: Box<dyn ObdTransport> = if req.simulate {
+                    Box::new(SimulatorTransport::new())
+                } else {
+                    Box::new(Elm327Transport::new(
+                        req.port_name.unwrap_or_default(),
+                        req.baud_rate,
+                        350,
+                    ))
+                };
+
+                if transport.initialize(&TransportConfig::default()).is_err() {
+                    return;
+                }
+
+                let mut prev: HashMap<String, Vec<u8>> = HashMap::new();
+
+                if req.passive_can {
+                    if transport
+                        .start_passive_monitor(&req.can_filter, &req.can_mask)
+                        .is_err()
+                    {
+                        transport.close();
+                        return;
+                    }
+                    while !stop_clone.load(Ordering::Relaxed) {
+                        if let Ok(Some((can_id, data))) = transport.read_passive_frame() {
+                            emit_if_changed(&app, &mut prev, format!("CAN 0x{can_id}"), data);
+                        }
+                    }
+                } else {
+                    while !stop_clone.load(Ordering::Relaxed) {
+                        for did in &dids {
+                            if stop_clone.load(Ordering::Relaxed) {
+                                break;
+                            }
+                            if let Ok(Some(data)) =
+                                transport.read_uds(&req.tx_header, &req.rx_header, "22", did, 1)
+                            {
+                                emit_if_changed(
+                                    &app,
+                                    &mut prev,
+                                    format!("{} 0x{did}", req.tx_header.to_ascii_uppercase()),
+                                    data,
+                                );
+                            }
+                        }
+                        thread::sleep(Duration::from_millis(40));
+                    }
+                }
+
+                transport.close();
+            })
+            .map_err(|e| format!("Failed to spawn sniffer thread: {e}"))?;
+
+        Ok(Self {
+            stop_flag,
+            handle: Some(handle),
+        })
+    }
+
+    pub fn stop(&mut self) {
+        self.stop_flag.store(true, Ordering::Relaxed);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+impl Drop for SnifferHandle {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn emit_if_changed(
+    app: &AppHandle,
+    prev: &mut HashMap<String, Vec<u8>>,
+    source_id: String,
+    data: Vec<u8>,
+) {
+    let old = prev.get(&source_id);
+    if old.map(|o| o.as_slice()) == Some(data.as_slice()) {
+        return;
+    }
+    let max_len = data.len().max(old.map(|o| o.len()).unwrap_or(0));
+    let changed_indices: Vec<usize> = (0..max_len)
+        .filter(|&i| old.and_then(|o| o.get(i)) != data.get(i))
+        .collect();
+    let ev = SnifferDiffEvent {
+        source_id: source_id.clone(),
+        hex: hex::encode_upper(&data),
+        bytes: data.clone(),
+        changed_indices,
+    };
+    prev.insert(source_id, data);
+    let _ = app.emit("discovery_diff", ev);
+}
