@@ -1,0 +1,18 @@
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Python / Scratch / Logs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.scratch/
+*.log
