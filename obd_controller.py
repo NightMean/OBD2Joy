@@ -228,6 +228,7 @@ def load_config(path: Optional[Path]) -> ControllerConfig:
 def save_example_config(path: Path) -> None:
     """Write the default configuration to a JSON file for easy customization."""
     cfg = ControllerConfig()
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(asdict(cfg), indent=2), encoding="utf-8")
 
 

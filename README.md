@@ -1,15 +1,16 @@
 <div align="center">
   <h1>OBD-Game-Controller</h1>
-  <p>Real-time Windows PC game controller bridge for VAG MQB vehicles using an ELM327/Vgate iCar Pro Bluetooth SPP adapter and ViGEmBus.</p>
+  <p>Turn any ISO 15765-4 CAN car into a real-time Windows PC game controller using an ELM327 Bluetooth SPP adapter and ViGEmBus.</p>
 </div>
 
-Reads live steering wheel angle, accelerator pedal travel, and brake pressure over UDS (`0x22`) and OBD-II (`0x01`), then maps them to a virtual Xbox 360 controller (`vgamepad`) or `WASD` keyboard keys with a live Tkinter telemetry HUD.
+Reads live steering wheel angle, accelerator pedal travel, and brake pressure over OBD-II (`0x01`) and UDS (`0x22`), then maps them to a virtual Xbox 360 controller (`vgamepad`) or `WASD` keyboard keys with a live Tkinter telemetry HUD. Ships with a verified VAG MQB default profile and supports any CAN-based vehicle via JSON config files and the built-in DID discovery tool.
 
 ## Features
 
 - **Xbox 360 Controller Mode (default):** Maps steering angle to `left_joystick_x`, accelerator to `right_trigger`, and brake pressure to `left_trigger` via ViGEmBus.
 - **WASD & Hybrid Modes:** `--wasd` sends Win32 `SendInput` keyboard keys (`W`, `A`, `S`, `D`); `--hybrid` combines analog Xbox 360 steering with `W`/`S` pedals.
 - **Live Telemetry HUD:** Displays a rotating steering wheel, gas/brake fill gauges, polling rate (`Hz`), active buttons, and a `Tap A (3s)` button for claiming controller focus in remote-desktop apps.
+- **Multi-Car JSON Profiles:** Swap ECU headers, DIDs/PIDs, byte offsets, endianness, sign bytes, and scaling per vehicle using `--config`.
 - **UDS DID Discovery & Watcher:** `--discover` scans ECU DID ranges and `--watch` highlights live byte changes as you move controls.
 - **Simulation Mode:** `--sim --dry-run` previews the HUD without a car or ViGEmBus.
 
@@ -17,7 +18,7 @@ Reads live steering wheel angle, accelerator pedal travel, and brake pressure ov
 
 - Windows 10/11 with Python 3.10+
 - [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (`ViGEmBusSetup_x64.msi`) for Xbox 360 controller and `--hybrid` modes (not required for `--wasd` or `--dry-run`)
-- Vgate iCar Pro Bluetooth 5.0 (or compatible ELM327 v2.3+ SPP adapter) paired to a Windows `COM` port
+- ELM327 v2.3+ Bluetooth SPP adapter (e.g., Vgate iCar Pro BT 5.0) paired to a Windows `COM` port
 
 Install Python dependencies:
 
@@ -42,8 +43,11 @@ pip install -r requirements.txt
 3. Run with your car (ignition ON, parked):
 
    ```powershell
-   # Full analog Xbox 360 controller + HUD
+   # Full analog Xbox 360 controller + HUD (uses VAG MQB defaults)
    python obd_controller.py --port COM5
+
+   # Use a custom vehicle profile
+   python obd_controller.py --config profiles/vag_mqb_octavia.json --port COM5
 
    # Keyboard WASD mode (no ViGEmBus required)
    python obd_controller.py --port COM5 --wasd
@@ -52,7 +56,7 @@ pip install -r requirements.txt
    python obd_controller.py --port COM5 --hybrid
    ```
 
-## Default MQB Signal Mapping
+## Default Profile (VAG MQB)
 
 | Input | Target Output | ECU (TX / RX) | Request | Decoding |
 | :--- | :--- | :--- | :--- | :--- |
@@ -63,18 +67,19 @@ pip install -r requirements.txt
 > [!NOTE]
 > `ATSP6` defaults to filtering out non-OBD CAN IDs (`77C`, `77D`, `7B0`). The transport layer automatically switches `ATCRA <rx_header>` when changing ECUs.
 
-## Customizing Configuration & Discovering DIDs
+## Adapting to Another Car
 
-Export the default configuration to JSON, edit thresholds or DIDs, and launch with `--config`:
+1. Export a starting profile:
 
-```powershell
-python obd_controller.py --write-config my_car.json
-python obd_controller.py --config my_car.json
-```
+   ```powershell
+   python obd_controller.py --write-config profiles/my_car.json
+   ```
 
-Scan or watch UDS `0x22` DIDs on any ECU:
+2. Scan your car's ECUs (for example, ABS, Power Steering, or Engine) for readable DIDs and watch them live while turning the wheel or pressing pedals:
 
-```powershell
-python obd_controller.py --port COM5 --discover --header 712 --resp 77C --dids 1800-1830
-python obd_controller.py --port COM5 --discover --header 712 --resp 77C --dids 180B --watch
-```
+   ```powershell
+   python obd_controller.py --port COM5 --discover --header 712 --resp 77C --dids 1800-1830
+   python obd_controller.py --port COM5 --discover --header 712 --resp 77C --dids 180B --watch
+   ```
+
+3. Update `tx_header`, `rx_header`, `service` (`"01"` or `"22"`), `did`, `byte_offset`, `byte_length`, `signed`, `endian`, and `scale` in `profiles/my_car.json`, then run with `--config profiles/my_car.json`.

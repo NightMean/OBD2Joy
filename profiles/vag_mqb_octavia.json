@@ -1,0 +1,189 @@
+{
+  "com_port": "COM5",
+  "baud_rate": 115200,
+  "serial_timeout_s": 0.35,
+  "adaptive_timing": "ATAT2",
+  "st_timeout_hex": "19",
+  "low_priority_every_n": 5,
+  "steering_max_deg": 180.0,
+  "steering_deadzone_deg": 2.0,
+  "steering_invert": false,
+  "accel_min_pct": 15.0,
+  "accel_max_pct": 85.0,
+  "accel_deadzone_pct": 2.0,
+  "brake_min_bar": 0.5,
+  "brake_max_bar": 35.0,
+  "brake_deadzone_bar": 1.5,
+  "wasd_steer_threshold_deg": 40.0,
+  "wasd_pedal_threshold": 20,
+  "steering": {
+    "name": "steering",
+    "tx_header": "712",
+    "rx_header": "77C",
+    "did": "180B",
+    "service": "22",
+    "expected_frames": 1,
+    "byte_offset": 0,
+    "byte_length": 2,
+    "signed": true,
+    "endian": "big",
+    "scale": -0.1,
+    "offset": 0.0,
+    "sign_byte_index": null,
+    "sign_negative_val": 1,
+    "enabled": true
+  },
+  "accelerator": {
+    "name": "accelerator",
+    "tx_header": "7E0",
+    "rx_header": "7E8",
+    "did": "49",
+    "service": "01",
+    "expected_frames": 1,
+    "byte_offset": 0,
+    "byte_length": 1,
+    "signed": false,
+    "endian": "big",
+    "scale": 0.39215686274509803,
+    "offset": 0.0,
+    "sign_byte_index": null,
+    "sign_negative_val": 1,
+    "enabled": true
+  },
+  "brake": {
+    "name": "brake",
+    "tx_header": "713",
+    "rx_header": "77D",
+    "did": "1810",
+    "service": "22",
+    "expected_frames": 1,
+    "byte_offset": 1,
+    "byte_length": 2,
+    "signed": false,
+    "endian": "big",
+    "scale": 0.01,
+    "offset": 0.0,
+    "sign_byte_index": null,
+    "sign_negative_val": 1,
+    "enabled": true
+  },
+  "digital_channels": [
+    {
+      "name": "hvac_buttons",
+      "tx_header": "746",
+      "rx_header": "7B0",
+      "did": "2010",
+      "service": "22",
+      "expected_frames": 1,
+      "byte_offset": 0,
+      "byte_length": 4,
+      "signed": false,
+      "endian": "big",
+      "scale": 1.0,
+      "offset": 0.0,
+      "sign_byte_index": null,
+      "sign_negative_val": 1,
+      "enabled": false
+    },
+    {
+      "name": "mfsw_buttons",
+      "tx_header": "714",
+      "rx_header": "77E",
+      "did": "2201",
+      "service": "22",
+      "expected_frames": 1,
+      "byte_offset": 0,
+      "byte_length": 4,
+      "signed": false,
+      "endian": "big",
+      "scale": 1.0,
+      "offset": 0.0,
+      "sign_byte_index": null,
+      "sign_negative_val": 1,
+      "enabled": false
+    }
+  ],
+  "button_mappings": [
+    {
+      "channel": "hvac_buttons",
+      "byte_index": 0,
+      "bit_mask": 1,
+      "xbox_button": "A",
+      "active_low": false,
+      "label": "A/C"
+    },
+    {
+      "channel": "hvac_buttons",
+      "byte_index": 0,
+      "bit_mask": 2,
+      "xbox_button": "B",
+      "active_low": false,
+      "label": "AUTO"
+    },
+    {
+      "channel": "hvac_buttons",
+      "byte_index": 0,
+      "bit_mask": 4,
+      "xbox_button": "X",
+      "active_low": false,
+      "label": "SYNC"
+    },
+    {
+      "channel": "hvac_buttons",
+      "byte_index": 0,
+      "bit_mask": 8,
+      "xbox_button": "Y",
+      "active_low": false,
+      "label": "MAX DEFROST"
+    },
+    {
+      "channel": "hvac_buttons",
+      "byte_index": 1,
+      "bit_mask": 1,
+      "xbox_button": "LB",
+      "active_low": false,
+      "label": "SEAT HEAT L"
+    },
+    {
+      "channel": "hvac_buttons",
+      "byte_index": 1,
+      "bit_mask": 2,
+      "xbox_button": "RB",
+      "active_low": false,
+      "label": "SEAT HEAT R"
+    },
+    {
+      "channel": "hvac_buttons",
+      "byte_index": 2,
+      "bit_mask": 1,
+      "xbox_button": "DPAD_UP",
+      "active_low": false,
+      "label": "FAN +"
+    },
+    {
+      "channel": "hvac_buttons",
+      "byte_index": 2,
+      "bit_mask": 2,
+      "xbox_button": "DPAD_DOWN",
+      "active_low": false,
+      "label": "FAN -"
+    },
+    {
+      "channel": "hvac_buttons",
+      "byte_index": 2,
+      "bit_mask": 4,
+      "xbox_button": "START",
+      "active_low": false,
+      "label": "MENU / SETUP"
+    },
+    {
+      "channel": "hvac_buttons",
+      "byte_index": 2,
+      "bit_mask": 8,
+      "xbox_button": "BACK",
+      "active_low": false,
+      "label": "OFF"
+    }
+  ],
+  "rotary_mappings": []
+}
