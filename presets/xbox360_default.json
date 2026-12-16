@@ -1,0 +1,39 @@
+{
+  "id": "xbox360_default",
+  "name": "Xbox 360 Controller (Analog)",
+  "description": "Full analog steering (Left Stick X), accelerator (Right Trigger), and brake (Left Trigger).",
+  "bindings": [
+    {
+      "id": "steer_lx",
+      "signal": "steering_angle",
+      "enabled": true,
+      "target": { "type": "gamepad_axis", "axis": "left_stick_x" },
+      "mode": "bipolar_axis",
+      "deadzone": 2.0,
+      "min_override": -180.0,
+      "max_override": 180.0,
+      "invert": false,
+      "curve": 1.0
+    },
+    {
+      "id": "gas_rt",
+      "signal": "accelerator",
+      "enabled": true,
+      "target": { "type": "gamepad_axis", "axis": "right_trigger" },
+      "mode": "unipolar_axis",
+      "deadzone": 2.0,
+      "invert": false,
+      "curve": 1.0
+    },
+    {
+      "id": "brake_lt",
+      "signal": "brake",
+      "enabled": true,
+      "target": { "type": "gamepad_axis", "axis": "left_trigger" },
+      "mode": "unipolar_axis",
+      "deadzone": 1.5,
+      "invert": false,
+      "curve": 1.0
+    }
+  ]
+}

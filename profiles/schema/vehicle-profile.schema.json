@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/NightMean/OBD2Joy/profiles/schema/vehicle-profile.schema.json",
+  "title": "OBD2Joy Vehicle Profile",
+  "description": "Defines how to identify a vehicle over OBD-II/UDS/CAN and decode raw ECU bytes into normalized vehicle signals. Game control bindings are intentionally excluded and live in separate Binding Presets.",
+  "type": "object",
+  "required": ["schema_version", "min_app_version", "id", "meta"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema_version": { "type": "integer", "const": 1 },
+    "min_app_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+/[a-z0-9_]+$",
+      "description": "Unique profile identifier matching <brand_or_group>/<model_slug>."
+    },
+    "extends": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+/[a-z0-9_]+$",
+      "description": "Optional base profile ID to inherit transport and signal definitions from."
+    },
+    "meta": {
+      "type": "object",
+      "required": ["make", "model", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "make": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "years": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1996, "maximum": 2100 },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "platform": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["verified", "community", "experimental", "base", "generic"]
+        },
+        "contributors": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "identification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vin_wmi": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 3, "maxLength": 3 }
+        },
+        "vin_regex": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "ecu_fingerprints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["tx", "rx", "did", "prefix"],
+            "additionalProperties": false,
+            "properties": {
+              "tx": { "type": "string", "pattern": "^[0-9A-Fa-f]{3,8}$" },
+              "rx": { "type": "string", "pattern": "^[0-9A-Fa-f]{3,8}$" },
+              "did": { "type": "string", "pattern": "^[0-9A-Fa-f]{4}$" },
+              "prefix": { "type": "string", "minLength": 1 },
+              "label": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "transport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "iso15765_11bit_500k",
+            "iso15765_29bit_500k",
+            "iso15765_11bit_250k",
+            "iso15765_29bit_250k"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["uds_poll", "passive_can", "mixed"]
+        },
+        "adaptive_timing": { "type": "string", "enum": ["ATAT0", "ATAT1", "ATAT2"] },
+        "st_timeout_hex": { "type": "string", "pattern": "^[0-9A-Fa-f]{2}$" },
+        "low_priority_every_n": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "passive_can_filter": { "type": "string", "pattern": "^([0-9A-Fa-f]{3})?$" },
+        "passive_can_mask": { "type": "string", "pattern": "^([0-9A-Fa-f]{3})?$" }
+      }
+    },
+    "signals": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/signal" }
+    }
+  },
+  "$defs": {
+    "signal": {
+      "type": "object",
+      "required": ["kind", "source", "decode"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "enabled": { "type": "boolean", "default": true },
+        "kind": { "type": "string", "enum": ["analog", "digital", "rotary"] },
+        "priority": { "type": "string", "enum": ["high", "low"], "default": "high" },
+        "source": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["type", "tx", "rx", "service", "id"],
+              "additionalProperties": false,
+              "properties": {
+                "type": { "const": "uds" },
+                "tx": { "type": "string", "pattern": "^[0-9A-Fa-f]{3,8}$" },
+                "rx": { "type": "string", "pattern": "^[0-9A-Fa-f]{3,8}$" },
+                "service": { "type": "string", "enum": ["01", "22"] },
+                "id": { "type": "string", "pattern": "^[0-9A-Fa-f]{2,4}$" },
+                "expected_frames": { "type": "integer", "minimum": 0, "maximum": 15, "default": 1 }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["type", "can_id"],
+              "additionalProperties": false,
+              "properties": {
+                "type": { "const": "passive_can" },
+                "can_id": { "type": "string", "pattern": "^[0-9A-Fa-f]{3,8}$" }
+              }
+            }
+          ]
+        },
+        "decode": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["type", "byte_offset", "byte_length"],
+              "additionalProperties": false,
+              "properties": {
+                "type": { "const": "numeric" },
+                "byte_offset": { "type": "integer", "minimum": 0 },
+                "byte_length": { "type": "integer", "minimum": 1, "maximum": 4 },
+                "signed": { "type": "boolean", "default": false },
+                "endian": { "type": "string", "enum": ["big", "little"], "default": "big" },
+                "scale": { "type": "number", "default": 1.0 },
+                "bias": { "type": "number", "default": 0.0 },
+                "sign_byte_index": { "type": ["integer", "null"], "minimum": 0 },
+                "sign_negative_val": { "type": "integer", "minimum": 0, "maximum": 255, "default": 1 }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["type", "byte_index", "bit_mask"],
+              "additionalProperties": false,
+              "properties": {
+                "type": { "const": "bitmask" },
+                "byte_index": { "type": "integer", "minimum": 0 },
+                "bit_mask": { "type": "integer", "minimum": 1, "maximum": 255 },
+                "active_low": { "type": "boolean", "default": false }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["type", "byte_index"],
+              "additionalProperties": false,
+              "properties": {
+                "type": { "const": "rotary_counter" },
+                "byte_index": { "type": "integer", "minimum": 0 },
+                "pulse_ms": { "type": "integer", "minimum": 20, "maximum": 500, "default": 80 }
+              }
+            }
+          ]
+        },
+        "range": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min": { "type": "number" },
+            "max": { "type": "number" },
+            "rest": { "type": "number" },
+            "deadzone": { "type": "number", "minimum": 0 },
+            "unit": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

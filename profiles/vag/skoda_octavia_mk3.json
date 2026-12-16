@@ -1,0 +1,26 @@
+{
+  "$schema": "../schema/vehicle-profile.schema.json",
+  "schema_version": 1,
+  "min_app_version": "0.1.0",
+  "id": "vag/skoda_octavia_mk3",
+  "extends": "vag/mqb_base",
+  "meta": {
+    "make": "Škoda",
+    "model": "Octavia Mk3 (5E)",
+    "years": [2013, 2020],
+    "platform": "VAG MQB",
+    "status": "verified",
+    "contributors": ["NightMean"],
+    "notes": "Verified on Škoda Octavia Mk3 5E (EA288 TDI) with Vgate iCar Pro BT 5.0. Lower brake max to ~15–20 bar if playing with engine off."
+  },
+  "identification": {
+    "vin_wmi": ["TMB"],
+    "vin_regex": ["^TMB[A-Z0-9]{3}NE"],
+    "ecu_fingerprints": [
+      { "tx": "712", "rx": "77C", "did": "F187", "prefix": "5Q0", "label": "Power Steering 0x44" },
+      { "tx": "713", "rx": "77D", "did": "F187", "prefix": "5Q0", "label": "ABS/ESC 0x03" },
+      { "tx": "714", "rx": "77E", "did": "F187", "prefix": "5E0", "label": "Instrument Cluster 0x17 (Octavia 5E)" }
+    ]
+  },
+  "signals": {}
+}

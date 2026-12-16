@@ -1,0 +1,179 @@
+{
+  "$schema": "../schema/vehicle-profile.schema.json",
+  "schema_version": 1,
+  "min_app_version": "0.1.0",
+  "id": "vag/mqb_base",
+  "meta": {
+    "make": "VAG (VW / Škoda / SEAT / Audi)",
+    "model": "MQB Platform (Base)",
+    "years": [2012, 2022],
+    "platform": "VAG MQB",
+    "status": "base",
+    "contributors": ["NightMean"],
+    "notes": "Shared MQB UDS/OBD-II channels: Power Steering 0x44 (712/77C DID 180B), Engine 0x01 (7E0/7E8 PID 49), ABS/ESC 0x03 (713/77D DID 1810). Compatible with VW Golf 7, Škoda Octavia Mk3, SEAT Leon 3, Audi A3 8V, Passat B8, Tiguan AD1."
+  },
+  "identification": {
+    "vin_wmi": ["WVW", "WVG", "TMB", "VSS", "WAU"],
+    "vin_regex": [],
+    "ecu_fingerprints": [
+      { "tx": "712", "rx": "77C", "did": "F187", "prefix": "5Q0", "label": "Power Steering 0x44 (MQB)" },
+      { "tx": "713", "rx": "77D", "did": "F187", "prefix": "5Q0", "label": "ABS/ESC 0x03 (MQB)" },
+      { "tx": "710", "rx": "77A", "did": "F187", "prefix": "5Q0", "label": "CAN Gateway 0x19 (MQB)" }
+    ]
+  },
+  "transport": {
+    "protocol": "iso15765_11bit_500k",
+    "mode": "uds_poll",
+    "adaptive_timing": "ATAT2",
+    "st_timeout_hex": "19",
+    "low_priority_every_n": 5
+  },
+  "signals": {
+    "steering_angle": {
+      "label": "Steering Wheel",
+      "enabled": true,
+      "kind": "analog",
+      "priority": "high",
+      "source": {
+        "type": "uds",
+        "tx": "712",
+        "rx": "77C",
+        "service": "22",
+        "id": "180B",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "numeric",
+        "byte_offset": 0,
+        "byte_length": 2,
+        "signed": true,
+        "endian": "big",
+        "scale": -0.1,
+        "bias": 0.0
+      },
+      "range": {
+        "min": -180.0,
+        "max": 180.0,
+        "rest": 0.0,
+        "deadzone": 2.0,
+        "unit": "deg"
+      }
+    },
+    "accelerator": {
+      "label": "Accelerator Pedal",
+      "enabled": true,
+      "kind": "analog",
+      "priority": "high",
+      "source": {
+        "type": "uds",
+        "tx": "7E0",
+        "rx": "7E8",
+        "service": "01",
+        "id": "49",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "numeric",
+        "byte_offset": 0,
+        "byte_length": 1,
+        "signed": false,
+        "endian": "big",
+        "scale": 0.39215686274509803,
+        "bias": 0.0
+      },
+      "range": {
+        "min": 15.0,
+        "max": 85.0,
+        "rest": 14.1,
+        "deadzone": 2.0,
+        "unit": "%"
+      }
+    },
+    "brake": {
+      "label": "Brake Pedal",
+      "enabled": true,
+      "kind": "analog",
+      "priority": "high",
+      "source": {
+        "type": "uds",
+        "tx": "713",
+        "rx": "77D",
+        "service": "22",
+        "id": "1810",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "numeric",
+        "byte_offset": 1,
+        "byte_length": 2,
+        "signed": false,
+        "endian": "big",
+        "scale": 0.01,
+        "bias": 0.0
+      },
+      "range": {
+        "min": 0.5,
+        "max": 35.0,
+        "rest": 0.2,
+        "deadzone": 1.5,
+        "unit": "bar"
+      }
+    },
+    "rpm": {
+      "label": "Engine RPM",
+      "enabled": false,
+      "kind": "analog",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "7E0",
+        "rx": "7E8",
+        "service": "01",
+        "id": "0C",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "numeric",
+        "byte_offset": 0,
+        "byte_length": 2,
+        "signed": false,
+        "endian": "big",
+        "scale": 0.25,
+        "bias": 0.0
+      },
+      "range": {
+        "min": 0.0,
+        "max": 7000.0,
+        "unit": "rpm"
+      }
+    },
+    "vehicle_speed": {
+      "label": "Vehicle Speed",
+      "enabled": false,
+      "kind": "analog",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "7E0",
+        "rx": "7E8",
+        "service": "01",
+        "id": "0D",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "numeric",
+        "byte_offset": 0,
+        "byte_length": 1,
+        "signed": false,
+        "endian": "big",
+        "scale": 1.0,
+        "bias": 0.0
+      },
+      "range": {
+        "min": 0.0,
+        "max": 255.0,
+        "unit": "km/h"
+      }
+    }
+  }
+}

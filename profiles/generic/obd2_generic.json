@@ -1,0 +1,114 @@
+{
+  "$schema": "../schema/vehicle-profile.schema.json",
+  "schema_version": 1,
+  "min_app_version": "0.1.0",
+  "id": "generic/obd2_generic",
+  "meta": {
+    "make": "Generic",
+    "model": "OBD-II Standard Fallback",
+    "platform": "SAE J1979 / ISO 15765-4",
+    "status": "generic",
+    "contributors": ["NightMean"],
+    "notes": "Works on most post-2008 CAN vehicles for Accelerator Pedal, RPM, and Vehicle Speed. Steering and Brake require a vehicle-specific profile or Guided Discovery."
+  },
+  "identification": {
+    "vin_wmi": [],
+    "vin_regex": [],
+    "ecu_fingerprints": []
+  },
+  "transport": {
+    "protocol": "auto",
+    "mode": "uds_poll",
+    "adaptive_timing": "ATAT2",
+    "st_timeout_hex": "19",
+    "low_priority_every_n": 5
+  },
+  "signals": {
+    "accelerator": {
+      "label": "Accelerator Pedal",
+      "enabled": true,
+      "kind": "analog",
+      "priority": "high",
+      "source": {
+        "type": "uds",
+        "tx": "7E0",
+        "rx": "7E8",
+        "service": "01",
+        "id": "49",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "numeric",
+        "byte_offset": 0,
+        "byte_length": 1,
+        "signed": false,
+        "endian": "big",
+        "scale": 0.39215686274509803,
+        "bias": 0.0
+      },
+      "range": {
+        "min": 15.0,
+        "max": 85.0,
+        "rest": 14.0,
+        "deadzone": 2.0,
+        "unit": "%"
+      }
+    },
+    "rpm": {
+      "label": "Engine RPM",
+      "enabled": false,
+      "kind": "analog",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "7E0",
+        "rx": "7E8",
+        "service": "01",
+        "id": "0C",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "numeric",
+        "byte_offset": 0,
+        "byte_length": 2,
+        "signed": false,
+        "endian": "big",
+        "scale": 0.25,
+        "bias": 0.0
+      },
+      "range": {
+        "min": 0.0,
+        "max": 7000.0,
+        "unit": "rpm"
+      }
+    },
+    "vehicle_speed": {
+      "label": "Vehicle Speed",
+      "enabled": false,
+      "kind": "analog",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "7E0",
+        "rx": "7E8",
+        "service": "01",
+        "id": "0D",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "numeric",
+        "byte_offset": 0,
+        "byte_length": 1,
+        "signed": false,
+        "endian": "big",
+        "scale": 1.0,
+        "bias": 0.0
+      },
+      "range": {
+        "min": 0.0,
+        "max": 255.0,
+        "unit": "km/h"
+      }
+    }
+  }
+}

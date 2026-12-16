@@ -1,0 +1,37 @@
+{
+  "id": "hybrid_sim",
+  "name": "Hybrid (Analog Wheel + Keyboard Keys)",
+  "description": "Analog Xbox 360 steering with W/S keyboard pedals and extra keyboard bindings.",
+  "bindings": [
+    {
+      "id": "steer_lx",
+      "signal": "steering_angle",
+      "enabled": true,
+      "target": { "type": "gamepad_axis", "axis": "left_stick_x" },
+      "mode": "bipolar_axis",
+      "deadzone": 2.0,
+      "min_override": -180.0,
+      "max_override": 180.0,
+      "invert": false,
+      "curve": 1.0
+    },
+    {
+      "id": "gas_w",
+      "signal": "accelerator",
+      "enabled": true,
+      "target": { "type": "keyboard_key", "key": "KeyW" },
+      "mode": "threshold_high",
+      "threshold": 22.0,
+      "hysteresis": 2.0
+    },
+    {
+      "id": "brake_s",
+      "signal": "brake",
+      "enabled": true,
+      "target": { "type": "keyboard_key", "key": "KeyS" },
+      "mode": "threshold_high",
+      "threshold": 4.0,
+      "hysteresis": 0.5
+    }
+  ]
+}

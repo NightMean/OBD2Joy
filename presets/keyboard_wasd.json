@@ -1,0 +1,43 @@
+{
+  "id": "keyboard_wasd",
+  "name": "Keyboard (WASD)",
+  "description": "Maps steering to A/D, accelerator to W, and brake to S. Works on Windows, Linux, and macOS without virtual gamepad drivers.",
+  "bindings": [
+    {
+      "id": "steer_left_a",
+      "signal": "steering_angle",
+      "enabled": true,
+      "target": { "type": "keyboard_key", "key": "KeyA" },
+      "mode": "threshold_low",
+      "threshold": -40.0,
+      "hysteresis": 4.0
+    },
+    {
+      "id": "steer_right_d",
+      "signal": "steering_angle",
+      "enabled": true,
+      "target": { "type": "keyboard_key", "key": "KeyD" },
+      "mode": "threshold_high",
+      "threshold": 40.0,
+      "hysteresis": 4.0
+    },
+    {
+      "id": "gas_w",
+      "signal": "accelerator",
+      "enabled": true,
+      "target": { "type": "keyboard_key", "key": "KeyW" },
+      "mode": "threshold_high",
+      "threshold": 22.0,
+      "hysteresis": 2.0
+    },
+    {
+      "id": "brake_s",
+      "signal": "brake",
+      "enabled": true,
+      "target": { "type": "keyboard_key", "key": "KeyS" },
+      "mode": "threshold_high",
+      "threshold": 4.0,
+      "hysteresis": 0.5
+    }
+  ]
+}
