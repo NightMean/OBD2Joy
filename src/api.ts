@@ -1,0 +1,102 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type {
+  AppBuildInfo,
+  AppLogEntry,
+  BindingPreset,
+  DetectionReport,
+  DiscoveredDid,
+  LoadedProfile,
+  PlatformCapabilities,
+  PrerequisiteItem,
+  ProfileSyncReport,
+  SerialPortInfo,
+  SnifferDiffEvent,
+  TelemetrySnapshot,
+  VehicleProfile,
+} from "./types";
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export const api = {
+  getBuildInfo: () => invoke<AppBuildInfo>("get_build_info"),
+  getPlatformCapabilities: () => invoke<PlatformCapabilities>("get_platform_capabilities"),
+  getPrerequisites: () => invoke<PrerequisiteItem[]>("get_prerequisites"),
+  getLogs: () => invoke<AppLogEntry[]>("get_logs"),
+  clearLogs: () => invoke<void>("clear_logs"),
+  listProfiles: () => invoke<LoadedProfile[]>("list_profiles"),
+  listPresets: () => invoke<BindingPreset[]>("list_presets"),
+  saveUserPreset: (preset: BindingPreset) => invoke<void>("save_user_preset", { preset }),
+  saveUserProfile: (profile: VehicleProfile) => invoke<string>("save_user_profile", { profile }),
+  importUserProfileJson: (rawJson: string) =>
+    invoke<string>("import_user_profile_json", { rawJson }),
+  listSerialPorts: () => invoke<SerialPortInfo[]>("list_serial_ports"),
+
+  detectConnectedVehicle: (params: {
+    portName?: string;
+    baudRate: number;
+    simulate: boolean;
+  }) =>
+    invoke<DetectionReport>("detect_connected_vehicle", {
+      portName: params.portName ?? null,
+      baudRate: params.baudRate,
+      simulate: params.simulate,
+    }),
+
+  startSession: (config: {
+    port_name: string | null;
+    baud_rate: number;
+    serial_timeout_ms: number;
+    simulate: boolean;
+    dry_run: boolean;
+    profile: VehicleProfile;
+    preset: BindingPreset;
+  }) => invoke<void>("start_session", { config }),
+
+  stopSession: () => invoke<void>("stop_session"),
+  setSessionDryRun: (dryRun: boolean) => invoke<void>("set_session_dry_run", { dryRun }),
+  updateActivePreset: (preset: BindingPreset) => invoke<void>("update_active_preset", { preset }),
+  triggerTapA: () => invoke<void>("trigger_tap_a"),
+
+  scanUdsDids: (request: {
+    port_name: string | null;
+    baud_rate: number;
+    simulate: boolean;
+    tx_header: string;
+    rx_header: string;
+    did_spec: string;
+  }) => invoke<DiscoveredDid[]>("scan_uds_dids", { request }),
+
+  startSniffer: (request: {
+    port_name: string | null;
+    baud_rate: number;
+    simulate: boolean;
+    passive_can: boolean;
+    tx_header: string;
+    rx_header: string;
+    did_spec: string;
+    can_filter: string;
+    can_mask: string;
+  }) => invoke<void>("start_sniffer", { request }),
+
+  stopSniffer: () => invoke<void>("stop_sniffer"),
+
+  syncGithubProfiles: () => invoke<ProfileSyncReport>("sync_github_profiles"),
+
+  onTelemetry: (cb: (snap: TelemetrySnapshot) => void): Promise<UnlistenFn> => {
+    if (!isTauriRuntime()) return Promise.resolve(() => {});
+    return listen<TelemetrySnapshot>("telemetry", (e) => cb(e.payload));
+  },
+
+  onDiscoveryDiff: (cb: (ev: SnifferDiffEvent) => void): Promise<UnlistenFn> => {
+    if (!isTauriRuntime()) return Promise.resolve(() => {});
+    return listen<SnifferDiffEvent>("discovery_diff", (e) => cb(e.payload));
+  },
+
+  onAppLog: (cb: (entry: AppLogEntry) => void): Promise<UnlistenFn> => {
+    if (!isTauriRuntime()) return Promise.resolve(() => {});
+    return listen<AppLogEntry>("app_log", (e) => cb(e.payload));
+  },
+};
