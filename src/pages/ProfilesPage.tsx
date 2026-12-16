@@ -1,0 +1,372 @@
+import { useMemo, useRef, useState } from "react";
+import { CloudDownload, Upload, Check, Sliders, ChevronDown, ChevronRight } from "lucide-react";
+import type { LoadedProfile, ProfileStatus, ProfileSyncReport } from "../types";
+
+interface Props {
+  profiles: LoadedProfile[];
+  selectedProfileId: string;
+  onSelectProfile: (id: string) => void;
+  onConfigureControls: (id: string) => void;
+  onSyncProfiles: () => Promise<ProfileSyncReport>;
+  onImportProfileJson: (rawJson: string) => Promise<string>;
+}
+
+export function ProfilesPage({
+  profiles,
+  selectedProfileId,
+  onSelectProfile,
+  onConfigureControls,
+  onSyncProfiles,
+  onImportProfileJson,
+}: Props) {
+  const [query, setQuery] = useState("");
+  const [makeFilter, setMakeFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | ProfileStatus>("all");
+  const [inspectedId, setInspectedId] = useState<string>(selectedProfileId);
+  const [showTechDetails, setShowTechDetails] = useState(false);
+
+  const [syncing, setSyncing] = useState(false);
+  const [syncReport, setSyncReport] = useState<ProfileSyncReport | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const makes = useMemo(() => {
+    const set = new Set(profiles.map((lp) => lp.profile.meta.make));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [profiles]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return profiles.filter((lp) => {
+      const p = lp.profile;
+      if (makeFilter !== "all" && p.meta.make !== makeFilter) return false;
+      if (statusFilter !== "all" && p.meta.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        p.id.toLowerCase().includes(q) ||
+        p.meta.make.toLowerCase().includes(q) ||
+        p.meta.model.toLowerCase().includes(q) ||
+        (p.meta.platform ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [profiles, query, makeFilter, statusFilter]);
+
+  const inspected =
+    filtered.find((lp) => lp.profile.id === inspectedId) ??
+    filtered.find((lp) => lp.profile.id === selectedProfileId) ??
+    filtered[0] ??
+    null;
+
+  const handleSync = async () => {
+    setSyncing(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const rep = await onSyncProfiles();
+      setSyncReport(rep);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const text = await file.text();
+      const id = await onImportProfileJson(text);
+      setInspectedId(id);
+      setNotice(`Imported profile '${id}'.`);
+    } catch (err) {
+      setError(String(err));
+    }
+  };
+
+  return (
+    <>
+      <div className="catalog-toolbar">
+        <div className="catalog-toolbar-filters">
+          <input
+            type="text"
+            style={{ flex: 1, minWidth: 180 }}
+            placeholder="Search make, model, platform..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <select
+            style={{ width: 150 }}
+            aria-label="Filter by make"
+            value={makeFilter}
+            onChange={(e) => setMakeFilter(e.target.value)}
+          >
+            <option value="all">All Makes</option>
+            {makes.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <select
+            style={{ width: 140 }}
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as "all" | ProfileStatus)}
+          >
+            <option value="all">All Status</option>
+            <option value="verified">Verified</option>
+            <option value="community">Community</option>
+            <option value="base">Platform Base</option>
+            <option value="generic">Generic</option>
+          </select>
+        </div>
+
+        <div className="catalog-toolbar-actions">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            style={{ display: "none" }}
+            onChange={handleFileChange}
+          />
+          <button className="btn" onClick={() => fileInputRef.current?.click()}>
+            <Upload size={14} />
+            Import JSON
+          </button>
+          <button className="btn btn-primary" disabled={syncing} onClick={handleSync}>
+            <CloudDownload size={14} />
+            {syncing ? "Syncing..." : "Sync from GitHub"}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="alert err">
+          <span>{error}</span>
+        </div>
+      )}
+
+      {notice && (
+        <div className="alert">
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {syncReport && (
+        <div className="alert">
+          <div>
+            Synced {syncReport.synced_ids.length} profile(s) from GitHub.
+            {syncReport.requires_app_update.length > 0 && (
+              <div style={{ marginTop: 4, color: "#fde047" }}>
+                Requires newer OBD2Joy version: {syncReport.requires_app_update.join(", ")}
+              </div>
+            )}
+            {syncReport.errors.length > 0 && (
+              <div style={{ marginTop: 4, color: "#fca5a5" }}>
+                Errors: {syncReport.errors.join("; ")}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="master-detail">
+        {/* Left pane: compact scalable vehicle list */}
+        <div className="vehicle-list-pane">
+          <div className="vehicle-list-header">
+            <span>Vehicles</span>
+            <span className="mono">
+              {filtered.length} / {profiles.length}
+            </span>
+          </div>
+          <div className="vehicle-list-scroll">
+            {filtered.length === 0 ? (
+              <div className="muted" style={{ padding: 14 }}>
+                No matching vehicles.
+              </div>
+            ) : (
+              filtered.map((lp) => {
+                const p = lp.profile;
+                const isInspected = inspected?.profile.id === p.id;
+                const isActive = selectedProfileId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`vehicle-list-item ${isInspected ? "selected" : ""}`}
+                    onClick={() => setInspectedId(p.id)}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 600,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {p.meta.make} {p.meta.model}
+                      </div>
+                      <div className="muted" style={{ fontSize: 11.5 }}>
+                        {p.meta.platform ?? p.id}
+                        {p.meta.years ? ` • ${p.meta.years[0]}–${p.meta.years[1]}` : ""}
+                      </div>
+                    </div>
+                    <div className="row" style={{ gap: 5, flexShrink: 0 }}>
+                      {isActive && <span className="badge verified">Active</span>}
+                      {!isActive && (
+                        <span
+                          className={`badge ${
+                            p.meta.status === "verified"
+                              ? "verified"
+                              : p.meta.status === "base"
+                              ? "compatible"
+                              : "generic"
+                          }`}
+                        >
+                          {p.meta.status === "base" ? "base" : p.meta.status}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Right pane: rich vehicle inspector */}
+        <div className="vehicle-detail-pane">
+          {!inspected ? (
+            <div className="muted" style={{ margin: "auto" }}>
+              Select a vehicle from the list to inspect its supported sensors and details.
+            </div>
+          ) : (
+            <>
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div>
+                  <h2 style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em" }}>
+                    {inspected.profile.meta.make} {inspected.profile.meta.model}
+                  </h2>
+                  <div className="muted" style={{ marginTop: 3 }}>
+                    {inspected.profile.meta.platform ?? "Standard"}
+                    {inspected.profile.meta.years
+                      ? ` • ${inspected.profile.meta.years[0]}–${inspected.profile.meta.years[1]}`
+                      : ""}
+                    {` • Source: ${inspected.layer}`}
+                  </div>
+                </div>
+                <span
+                  className={`badge ${
+                    inspected.profile.meta.status === "verified"
+                      ? "verified"
+                      : inspected.profile.meta.status === "base"
+                      ? "compatible"
+                      : "generic"
+                  }`}
+                >
+                  {inspected.profile.meta.status === "base"
+                    ? "Platform Base"
+                    : inspected.profile.meta.status}
+                </span>
+              </div>
+
+              {inspected.profile.meta.notes && (
+                <p className="muted" style={{ lineHeight: 1.55, fontSize: 13 }}>
+                  {inspected.profile.meta.notes}
+                </p>
+              )}
+
+              <div>
+                <div className="detail-section-label">
+                  Supported Controls ({Object.keys(inspected.profile.signals).length})
+                </div>
+                <div className="chip-grid">
+                  {Object.entries(inspected.profile.signals).map(([key, sig]) => (
+                    <span key={key} className="chip on">
+                      {sig.label ?? key}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  style={{ padding: "0 6px" }}
+                  onClick={() => setShowTechDetails((v) => !v)}
+                >
+                  {showTechDetails ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                  Technical details
+                </button>
+                {showTechDetails && (
+                  <div className="kv-grid" style={{ marginTop: 8 }}>
+                    <div className="kv-item">
+                      <span className="kv-label">Profile ID</span>
+                      <span className="kv-value mono">{inspected.profile.id}</span>
+                    </div>
+                    <div className="kv-item">
+                      <span className="kv-label">Connection Method</span>
+                      <span className="kv-value mono">{inspected.profile.transport.mode}</span>
+                    </div>
+                    <div className="kv-item">
+                      <span className="kv-label">Base Profile</span>
+                      <span className="kv-value mono">
+                        {inspected.profile.extends ?? "None (Standalone)"}
+                      </span>
+                    </div>
+                    <div className="kv-item">
+                      <span className="kv-label">Auto-Detect Rules</span>
+                      <span className="kv-value mono">
+                        {inspected.profile.identification.ecu_fingerprints.length} ECU check(s)
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div
+                className="row"
+                style={{
+                  marginTop: "auto",
+                  paddingTop: 14,
+                  borderTop: "1px solid var(--border)",
+                  justifyContent: "flex-end",
+                }}
+              >
+                <button
+                  className="btn"
+                  onClick={() => onConfigureControls(inspected.profile.id)}
+                >
+                  <Sliders size={14} />
+                  Configure Controls
+                </button>
+                <button
+                  className={`btn ${
+                    selectedProfileId === inspected.profile.id ? "" : "btn-primary"
+                  }`}
+                  onClick={() => onSelectProfile(inspected.profile.id)}
+                >
+                  {selectedProfileId === inspected.profile.id ? (
+                    <>
+                      <Check size={14} /> Active Vehicle
+                    </>
+                  ) : (
+                    "Use This Vehicle"
+                  )}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
