@@ -1,4 +1,5 @@
 <div align="center">
+  <img src="assets/icon.png" alt="OBD2Joy icon" width="96">
   <h1>OBD2Joy</h1>
   <p>Turn your car's steering wheel, pedals, and cabin buttons into a real-time cross-OS game controller and keyboard over OBD-II, UDS, or CAN.</p>
 </div>
