@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_cross_os_rust:
+        description: "Run cross-OS Rust tests (Windows 2x, macOS 10x minutes)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fast, low-cost Linux-only check (~30s, 1x multiplier) on every push/PR
+  frontend-and-profiles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies & typecheck
+        run: |
+          npm ci
+          npm run build
+      - name: Validate vehicle profiles & manifest
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const index = JSON.parse(fs.readFileSync("profiles/index.json", "utf8"));
+            if (!Array.isArray(index.profiles) || index.profiles.length === 0) {
+              throw new Error("profiles/index.json has no profiles");
+            }
+            for (const entry of index.profiles) {
+              const full = path.join("profiles", entry.path);
+              if (!fs.existsSync(full)) throw new Error("Missing profile file: " + full);
+              const prof = JSON.parse(fs.readFileSync(full, "utf8"));
+              if (prof.id !== entry.id) throw new Error(`ID mismatch: ${prof.id} != ${entry.id}`);
+              if (prof.schema_version !== entry.schema_version) throw new Error(`Schema mismatch in ${prof.id}`);
+            }
+            console.log(`Validated ${index.profiles.length} profiles in index.json`);
+          '
+
+  # Manual-only to preserve free GitHub Actions minutes (Windows=2x, macOS=10x)
+  rust-tests:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ inputs.run_cross_os_rust && fromJson('["ubuntu-22.04", "windows-latest", "macos-latest"]') || fromJson('["ubuntu-22.04"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux Tauri system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libudev-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Run Rust unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml

@@ -1,0 +1,69 @@
+# LLM Guide: Mapping a New Car for OBD2Joy
+
+Copy and paste everything below the line into your AI assistant (ChatGPT, Claude, Gemini) to have it guide you through discovering your car's OBD-II/UDS/CAN signals and generating a valid OBD2Joy profile JSON.
+
+---
+
+```text
+You are helping me create a valid OBD2Joy vehicle profile JSON for my car.
+My car is: <INSERT MAKE, MODEL, YEAR, ENGINE/TRIM>
+My OBD adapter is: <INSERT ADAPTER, e.g., Vgate iCar Pro BT 5.0 / ELM327>
+
+Please guide me step by step using the OBD2Joy app's Advanced -> Signal Discovery tool:
+1. First, tell me whether my car likely has a diagnostic CAN gateway firewall (use UDS 0x22 polling) or broadcasts raw frames on the OBD-II port (use Passive CAN ATMA).
+2. Give me the most likely TX/RX CAN headers and DID ranges to test for:
+   - Identification: UDS 22 F1 87 (ECU part number) and OBD-II 09 02 (VIN)
+   - Steering wheel angle (warn me how to distinguish real angle from steering torque/velocity)
+   - Accelerator pedal (check standard OBD-II 01 49 on 7E0/7E8 first)
+   - Brake pedal pressure or brake switch (usually ABS/ESC ECU)
+   - Optional cabin/steering buttons
+3. Ask me to paste the scan/watch hex outputs from OBD2Joy at rest and while moving each control (e.g., wheel straight, +90° right, -90° left; pedal released vs pressed).
+4. From my hex samples, determine exact byte_offset, byte_length, signed, endian, scale, bias, and resting/max range.
+5. Output a single valid JSON file matching the OBD2Joy Schema v1 below (vehicles ONLY define normalized signals — never Xbox buttons or keyboard keys):
+
+{
+  "$schema": "../schema/vehicle-profile.schema.json",
+  "schema_version": 1,
+  "min_app_version": "0.1.0",
+  "id": "<brand_slug>/<model_slug>",
+  "meta": {
+    "make": "<Make>",
+    "model": "<Model>",
+    "years": [2015, 2020],
+    "platform": "<Platform>",
+    "status": "community",
+    "contributors": ["<github_handle>"],
+    "notes": "<testing notes>"
+  },
+  "identification": {
+    "vin_wmi": ["<3-char WMI>"],
+    "vin_regex": [],
+    "ecu_fingerprints": [
+      { "tx": "712", "rx": "77C", "did": "F187", "prefix": "<part_prefix>", "label": "Power Steering" }
+    ]
+  },
+  "transport": {
+    "protocol": "iso15765_11bit_500k",
+    "mode": "uds_poll",
+    "adaptive_timing": "ATAT2",
+    "st_timeout_hex": "19",
+    "low_priority_every_n": 5
+  },
+  "signals": {
+    "steering_angle": {
+      "label": "Steering Wheel Angle",
+      "enabled": true,
+      "kind": "analog",
+      "priority": "high",
+      "source": { "type": "uds", "tx": "712", "rx": "77C", "service": "22", "id": "180B", "expected_frames": 1 },
+      "decode": { "type": "numeric", "byte_offset": 0, "byte_length": 2, "signed": true, "endian": "big", "scale": -0.1, "bias": 0.0 },
+      "range": { "min": -180.0, "max": 180.0, "rest": 0.0, "deadzone": 2.0, "unit": "deg" }
+    }
+  }
+}
+
+Rules:
+- Canonical signal names: steering_angle (negative = left, positive = right), accelerator (%), brake (bar or %), clutch, handbrake, blinker_left, blinker_right, horn.
+- If my car shares a platform with an existing OBD2Joy base profile (like "vag/mqb_base"), set "extends": "vag/mqb_base" and only override differences.
+- Never invent unverified DIDs; always ask me to confirm each signal with a live test before finalizing.
+```
