@@ -1,4 +1,5 @@
 import { CheckCircle2, AlertTriangle, Info, RefreshCw, ExternalLink, ArrowRight } from "lucide-react";
+import appIcon from "../../assets/icon.svg";
 import type { PrerequisiteItem } from "../types";
 
 interface Props {
@@ -14,9 +15,7 @@ export function WelcomeScreen({ prerequisites, onRefresh, onFinish }: Props) {
     <div style={{ minHeight: "100dvh", display: "flex", padding: 24, background: "var(--bg)" }}>
       <div className="center-stage">
         <div className="row" style={{ gap: 14 }}>
-          <div className="brand-mark" style={{ width: 42, height: 42, fontSize: 16 }}>
-            2J
-          </div>
+          <img src={appIcon} alt="OBD2Joy" style={{ width: 44, height: 44, display: "block", flexShrink: 0 }} />
           <div>
             <h1 style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>
               Welcome to OBD2Joy

@@ -76,17 +76,11 @@ code {
   margin-bottom: 10px;
 }
 
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, var(--accent), #c2410c);
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: -0.02em;
-  color: #fff;
+.brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  display: block;
   flex-shrink: 0;
 }
 

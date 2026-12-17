@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { Gauge, Sliders, Car, Radar, Settings, ScrollText } from "lucide-react";
+import appIcon from "../assets/icon.svg";
 import { api } from "./api";
 import { WelcomeScreen } from "./components/WelcomeScreen";
 import { HelpPopover } from "./components/HelpPopover";
@@ -274,7 +275,7 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">2J</div>
+          <img src={appIcon} alt="OBD2Joy" className="brand-icon" />
           <div className="brand-title">OBD2Joy</div>
         </div>
 
