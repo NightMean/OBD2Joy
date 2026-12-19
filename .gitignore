@@ -15,5 +15,7 @@ __pycache__/
 .venv/
 venv/
 .env
+*.key
+*.dpapi
 .scratch/
 *.log

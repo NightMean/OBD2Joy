@@ -10,6 +10,8 @@ jobs:
   publish-tauri:
     if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     strategy:
+      # Each platform updates the same draft and latest.json.
+      max-parallel: 1
       fail-fast: false
       matrix:
         include:
@@ -26,6 +28,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Check release tag and catalog
+        run: |
+          node -e "if ('v'+require('./src-tauri/tauri.conf.json').version !== process.env.GITHUB_REF_NAME) throw Error('Tag must match the app version')"
+          npm run catalog -- --check
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
@@ -44,6 +50,7 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: "OBD2Joy ${{ github.ref_name }}"
           releaseBody: "Cross-OS release. See attached installers and `latest.json` for automatic updates."
+          includeUpdaterJson: true
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
