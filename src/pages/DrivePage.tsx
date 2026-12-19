@@ -164,7 +164,9 @@ export function DrivePage(props: Props) {
             </div>
 
             <p className="muted" style={{ marginBottom: 14 }}>
-              Select the detected match below, or choose any compatible vehicle profile if your car was not matched automatically.
+              {detection.matches.length > 0
+                ? "Select the detected match below, or choose any compatible vehicle profile if your car was not matched automatically."
+                : "No exact VIN or ECU match was found automatically. Select your vehicle platform or Generic OBD-II below."}
             </p>
 
             <div className="port-tile-list" style={{ marginBottom: 16 }}>
@@ -310,28 +312,44 @@ export function DrivePage(props: Props) {
             </div>
           ) : (
             <div className="port-tile-list" style={{ marginBottom: 16 }}>
-              {ports.map((p) => (
-                <button
-                  key={p.name}
-                  type="button"
-                  className={`port-tile ${selectedPort === p.name ? "selected" : ""}`}
-                  onClick={() => setSelectedPort(p.name)}
-                >
-                  <div>
-                    <div className="mono" style={{ fontSize: 13.5, fontWeight: 600 }}>
-                      {p.name}
+              {ports.map((p) => {
+                const isRecommended = p.description.includes("Outgoing") || p.port_type === "usb";
+                const isInternal = p.port_type === "pci";
+                return (
+                  <button
+                    key={p.name}
+                    type="button"
+                    className={`port-tile ${selectedPort === p.name ? "selected" : ""}`}
+                    onClick={() => setSelectedPort(p.name)}
+                    style={isInternal ? { opacity: 0.65 } : undefined}
+                  >
+                    <div>
+                      <div className="row" style={{ gap: 8 }}>
+                        <span className="mono" style={{ fontSize: 13.5, fontWeight: 600 }}>
+                          {p.name}
+                        </span>
+                        {isRecommended && (
+                          <span className="badge verified">Recommended</span>
+                        )}
+                      </div>
+                      <div className="muted">
+                        {isInternal
+                          ? `${p.description} (Internal system port — not OBD-II)`
+                          : p.description}
+                      </div>
                     </div>
-                    <div className="muted">{p.description}</div>
-                  </div>
-                  <span className="badge">{p.port_type}</span>
-                </button>
-              ))}
+                    <span className="badge">{p.port_type}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
           <div className="row" style={{ justifyContent: "space-between" }}>
             <span className="muted">
-              OBD2Joy automatically identifies your car and checks its sensors on connect.
+              {connecting
+                ? `Probing ${selectedPort} at ${baudRate} baud (reading VIN & ECUs)...`
+                : "OBD2Joy automatically identifies your car and checks its sensors on connect."}
             </span>
             <button
               className="btn btn-primary"
