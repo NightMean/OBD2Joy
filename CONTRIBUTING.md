@@ -10,6 +10,12 @@ Add a JSON file under `profiles/<brand>/<model>.json` and run `npm run catalog` 
 4. **Describe available controls.** Use `clutch` for pedal travel (analog, with a calibrated range) or a pedal switch (digital). Use separate digital signals for paddle buttons. Only include readings you can verify. A transmission label alone does not establish that an input is available.
 5. **Follow the JSON Schema.** Every profile must conform to `profiles/schema/vehicle-profile.schema.json`.
 
+## Vehicle tips and pictures
+
+Use **Discovery → Vehicle tips** to add a question and answer for a vehicle or an individual input. Explain where to find an unusual control and what the physical button also does in the car. Leave out obvious controls and general setup instructions. Add a picture only when it clarifies the location. Use images you have permission to share. Remove personal information first.
+
+Each profile can include up to 12 entries in `meta.tips`. Each entry has a `question` and an `answer`. An optional `signal` names a local or inherited input. Tips apply to the model that defines them. The editor embeds an optional JPEG in `jpeg` as up to 200,000 Base64 characters, without a URL prefix. The complete file must fit in 2 MiB. AI instructions exclude tips and images.
+
 ## Selector positions
 
 Use `kind: "selector"` when the vehicle reports a distinct value for each physical position. Use a separate signal for each paddle or other independent switch. Give a gear lever the canonical signal ID `gear_selector`. Profiles describe readings only. Presets bind each position ID to a key or controller button.

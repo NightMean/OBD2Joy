@@ -1,8 +1,9 @@
+import { TipEditor } from "./TipEditor";
 import { useState } from "react";
 import { Copy, Download, Plus } from "lucide-react";
 import { api } from "../api";
 import { discovery as t } from "../locales/en/discovery";
-import type { SignalDefinition, SnifferDiffEvent, VehicleProfile } from "../types";
+import type { SignalDefinition, SnifferDiffEvent, VehicleTip, VehicleProfile } from "../types";
 import guide from "../../guides/LLM-MAPPING-PROMPT.md?raw";
 
 interface Props {
@@ -21,6 +22,7 @@ function slug(value: string) {
 }
 
 export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabled }: Props) {
+  const [tips, setTips] = useState<VehicleTip[]>([]);
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
   const [label, setLabel] = useState("");
@@ -68,7 +70,7 @@ export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabl
     if (!slug(make) || !slug(model)) return setError(t.name);
     const draft: VehicleProfile = {
       schema_version: 1, min_app_version: "0.1.0", id: slug(make) + "/" + slug(model),
-      meta: { make: make.trim(), model: model.trim(), status: "community", contributors: [] },
+      meta: { make: make.trim(), model: model.trim(), status: "community", contributors: [], tips: copy ? [] : tips },
       identification: { vin_wmi: [], vin_regex: [], ecu_fingerprints: [] },
       transport: { protocol: "iso15765_11bit_500k", mode: passive ? "passive_can" : "uds_poll",
         adaptive_timing: "ATAT2", st_timeout_hex: "19", low_priority_every_n: 5,
@@ -98,7 +100,7 @@ export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabl
     </div>
     {entries.map(([key, signal]) => <div key={key} className="row">
       <strong>{signal.label}</strong><span className="muted">{signal.kind}</span>
-      <button className="btn btn-sm" onClick={() => {
+      <button className="btn btn-sm" disabled={tips.some(tip => tip.signal === key)} onClick={() => {
         const next = { ...signals }; delete next[key]; setSignals(next);
       }}>{t.remove}</button>
     </div>)}
@@ -126,6 +128,7 @@ export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabl
       </div>
       <p className="muted">{t.inputHint}</p>
     </>}
+    <TipEditor signals={signals} tips={tips} onChange={setTips} />
     {!entries.length && <span className="muted">{t.empty}</span>}
     <div className="row">
       <button className="btn" disabled={saving || mixed} onClick={() => share(true)}><Copy size={14}/>{t.prompt}</button>

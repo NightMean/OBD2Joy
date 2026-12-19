@@ -209,6 +209,16 @@ impl ProfileRepository {
             signals.insert(sig_name.clone(), sig_def.clone());
         }
         merged.signals = signals;
+        for tip in &merged.meta.tips {
+            if let Some(key) = &tip.signal {
+                if !merged.signals.contains_key(key) {
+                    return Err(ProfileError::Invalid {
+                        id: id.into(),
+                        reason: format!("Vehicle tip refers to missing input {key}"),
+                    });
+                }
+            }
+        }
 
         // Inherit ECU fingerprints if child did not specify any
         if merged.identification.ecu_fingerprints.is_empty() {

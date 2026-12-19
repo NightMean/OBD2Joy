@@ -1,3 +1,4 @@
+import { VehicleTips } from "../components/VehicleTips";
 import { bindingAvailable, positions } from "../bindings";
 import { vehicles } from "../locales/en/vehicles";
 import { AXES, BUTTONS, formatKeyLabel, formatTargetBadge, friendlySignalName } from "../controlLabels";
@@ -607,6 +608,7 @@ export function BindingsPage({
                   </select>
                 </div>
 
+                <VehicleTips key={profile.id + activeRule.signal} tips={profile.meta.tips} signal={activeRule.signal} />
                 {activeSigKind === "selector" && (
                   <div className="field">
                     <label htmlFor="selector-position">{vehicles.position}</label>

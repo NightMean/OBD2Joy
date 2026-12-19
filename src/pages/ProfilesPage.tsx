@@ -1,3 +1,4 @@
+import { VehicleTips } from "../components/VehicleTips";
 import { api } from "../api";
 import { useMemo, useRef, useState } from "react";
 import { CloudDownload, Download, Upload, Check, Sliders, ChevronDown, ChevronRight } from "lucide-react";
@@ -339,6 +340,7 @@ export function ProfilesPage({
                 </div>
               </div>
 
+              <VehicleTips key={inspected.profile.id} tips={inspected.profile.meta.tips} />
               <div>
                 <button
                   type="button"

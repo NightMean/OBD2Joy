@@ -500,6 +500,11 @@ select:disabled {
 .help-page .table td:nth-child(2), .help-page .table td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .help-page .table-wrap p { margin-top: 8px; line-height: 1.5; font-size: 13px; }
 .help-page .table td { overflow-wrap: anywhere; }
+.vehicle-tips { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.vehicle-tips summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 5px 0; }
+.vehicle-tips summary:hover, .vehicle-tips details[open] summary { color: var(--accent-hover); }
+.vehicle-tips p { font-size: 13px; line-height: 1.55; color: var(--muted); }
+.vehicle-tips img { display: block; max-width: 100%; max-height: 320px; border-radius: 6px; margin-top: 10px; }
 .help-page details { border-top: 1px solid var(--border); }
 .help-page summary {
   display: flex;
@@ -903,6 +908,7 @@ select:disabled {
   transition: background 100ms, border-color 100ms;
 }
 
+.vehicle-list-item .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vehicle-list-item:hover {
   background: var(--surface-elevated);
 }
