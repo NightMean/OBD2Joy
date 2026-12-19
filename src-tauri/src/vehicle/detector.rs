@@ -1,4 +1,5 @@
 use crate::transport::ObdTransport;
+use crate::vehicle::decoder::decode_signal;
 use crate::vehicle::loader::LoadedProfile;
 use crate::vehicle::schema::{
     ProfileStatus, SignalPriority, SignalSource, TransportConfig, VehicleProfile,
@@ -43,7 +44,7 @@ pub struct DetectionReport {
 }
 
 /// Probe the connected vehicle (VIN + ECU part numbers + live high-priority signals)
-/// and rank all available profiles into Verified / Compatible ("Close Enough") / Generic tiers.
+/// and rank the responders as verified, compatible or generic.
 pub fn detect_vehicle(
     transport: &mut dyn ObdTransport,
     profiles: &[LoadedProfile],
@@ -52,11 +53,32 @@ pub fn detect_vehicle(
         .initialize(&TransportConfig::default())
         .map_err(|e| e.to_string())?;
 
-    let vin = transport.read_vin().ok().flatten();
+    let vin = transport.read_vin().map_err(|e| e.to_string())?;
 
-    // Collect unique ECU fingerprint queries across all profiles
+    // Eliminate unrelated models locally. With no VIN, keep identification bounded.
+    let candidates: Vec<_> = profiles
+        .iter()
+        .filter(|lp| {
+            let ident = &lp.profile.identification;
+            let Some(v) = vin.as_deref() else {
+                return true;
+            };
+            lp.profile.meta.status == ProfileStatus::Generic
+                || (ident.vin_wmi.is_empty() && ident.vin_regex.is_empty())
+                || ident
+                    .vin_wmi
+                    .iter()
+                    .any(|w| v.get(..3).is_some_and(|s| s.eq_ignore_ascii_case(w)))
+                || ident
+                    .vin_regex
+                    .iter()
+                    .any(|p| Regex::new(p).is_ok_and(|r| r.is_match(v)))
+        })
+        .collect();
+    const MAX_IDENTIFICATION_READS: usize = 12;
+    const MAX_SIGNAL_READS: usize = 8;
     let mut unique_probes: BTreeSet<(String, String, String)> = BTreeSet::new();
-    for lp in profiles {
+    for lp in &candidates {
         for fp in &lp.profile.identification.ecu_fingerprints {
             unique_probes.insert((
                 fp.tx.to_ascii_uppercase(),
@@ -67,8 +89,11 @@ pub fn detect_vehicle(
     }
 
     let mut ecu_part_numbers: BTreeMap<String, String> = BTreeMap::new();
-    for (tx, rx, did) in unique_probes {
-        if let Ok(Some(bytes)) = transport.read_uds(&tx, &rx, "22", &did, 0) {
+    for (tx, rx, did) in unique_probes.into_iter().take(MAX_IDENTIFICATION_READS) {
+        if let Some(bytes) = transport
+            .read_uds(&tx, &rx, "22", &did, 0)
+            .map_err(|e| e.to_string())?
+        {
             let ascii: String = bytes
                 .iter()
                 .copied()
@@ -84,14 +109,13 @@ pub fn detect_vehicle(
     }
 
     let mut scored: Vec<(i32, &VehicleProfile, Vec<String>)> = Vec::new();
-    for lp in profiles {
+    for lp in candidates {
         let p = &lp.profile;
         let mut score = 0;
         let mut reasons = Vec::new();
 
         if let Some(ref v) = vin {
-            if v.len() >= 3 {
-                let wmi = &v[..3];
+            if let Some(wmi) = v.get(..3) {
                 if p.identification
                     .vin_wmi
                     .iter()
@@ -139,11 +163,22 @@ pub fn detect_vehicle(
     scored.sort_by(|a, b| b.0.cmp(&a.0));
 
     let mut matches = Vec::new();
-    for (idx, (score, p, mut reasons)) in scored.into_iter().enumerate() {
-        // Live-probe the top 2 non-generic candidates (and generic fallback) to confirm real responses
-        let should_probe = idx < 2 || p.meta.status == ProfileStatus::Generic;
+    let mut remaining = 2;
+    let mut fallback_checked = false;
+    for (score, p, mut reasons) in scored {
+        if p.meta.status == ProfileStatus::Generic {
+            if fallback_checked {
+                continue;
+            }
+            fallback_checked = true;
+        } else if remaining > 0 {
+            remaining -= 1;
+        } else {
+            continue;
+        }
         let mut live_probes = Vec::new();
-        if should_probe {
+        let mut truncated = false;
+        {
             for (sig_name, sig_def) in &p.signals {
                 if !sig_def.enabled || sig_def.priority != SignalPriority::High {
                     continue;
@@ -156,13 +191,19 @@ pub fn detect_vehicle(
                     expected_frames,
                 } = &sig_def.source
                 {
+                    if live_probes.len() >= MAX_SIGNAL_READS {
+                        truncated = true;
+                        break;
+                    }
                     let resp = transport
                         .read_uds(tx, rx, service, id, *expected_frames)
-                        .ok()
-                        .flatten();
+                        .map_err(|e| e.to_string())?;
                     live_probes.push(SignalProbeResult {
                         signal: sig_name.clone(),
-                        responded: resp.is_some(),
+                        responded: resp
+                            .as_ref()
+                            .and_then(|b| decode_signal(b, &sig_def.decode))
+                            .is_some(),
                         sample_hex: resp.map(|b| hex::encode_upper(b)),
                     });
                 }
@@ -171,14 +212,19 @@ pub fn detect_vehicle(
 
         let probed_count = live_probes.len();
         let passed_count = live_probes.iter().filter(|r| r.responded).count();
-        let all_core_passed = probed_count > 0 && passed_count == probed_count;
+        let all_core_passed = !truncated && probed_count > 0 && passed_count == probed_count;
 
         let tier = if p.meta.status == ProfileStatus::Generic {
+            if passed_count == 0 {
+                continue;
+            }
             MatchTier::GenericFallback
         } else if p.meta.status == ProfileStatus::Verified && score >= 50 && all_core_passed {
-            reasons.push(format!("Live probe passed ({passed_count}/{probed_count} core signals)"));
+            reasons.push(format!(
+                "Live probe passed ({passed_count}/{probed_count} core signals)"
+            ));
             MatchTier::Verified
-        } else if score > 0 || passed_count > 0 {
+        } else if passed_count > 0 {
             if probed_count > 0 {
                 reasons.push(format!(
                     "Live probe partial/unverified ({passed_count}/{probed_count} core signals)"
@@ -207,6 +253,9 @@ pub fn detect_vehicle(
             .then_with(|| b.score.cmp(&a.score))
     });
 
+    if matches.is_empty() && vin.is_none() && ecu_part_numbers.is_empty() {
+        return Err("Adapter responded, but no vehicle data arrived. Check ignition and the OBD connection, then retry or select a vehicle manually.".into());
+    }
     let recommended_profile_id = matches.first().map(|m| m.profile_id.clone());
 
     Ok(DetectionReport {
@@ -231,6 +280,31 @@ mod tests {
     use crate::transport::simulator::SimulatorTransport;
     use crate::vehicle::loader::{ProfileLayer, ProfileRepository};
     use std::path::Path;
+
+    #[test]
+    fn unrelated_models_and_silent_fallback_are_not_recommended() {
+        let mut repo = ProfileRepository::new();
+        repo.load_dir(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles"),
+            ProfileLayer::Bundled,
+        )
+        .unwrap();
+        let mut unrelated = repo.resolve("vag/skoda_octavia_mk3").unwrap();
+        unrelated.profile.identification.vin_wmi = vec!["XYZ".into()];
+        unrelated.profile.identification.vin_regex.clear();
+        let mut fallback = repo.resolve("generic/obd2_generic").unwrap();
+        fallback
+            .profile
+            .signals
+            .get_mut("accelerator")
+            .unwrap()
+            .enabled = false;
+        let mut profiles = vec![unrelated; 150];
+        profiles.push(fallback);
+        let report = detect_vehicle(&mut SimulatorTransport::new(), &profiles).unwrap();
+        assert!(report.ecu_part_numbers.is_empty());
+        assert!(report.recommended_profile_id.is_none());
+    }
 
     #[test]
     fn simulator_detects_verified_skoda_octavia_and_compatible_mqb_base() {

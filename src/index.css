@@ -385,7 +385,7 @@ select:disabled {
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: #201108;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -1085,3 +1085,20 @@ select:disabled {
     width: 240px;
   }
 }
+
+.setup { max-width: 650px; gap: 20px; }
+.setup h1 { font-size: 24px; line-height: 1.25; letter-spacing: -.025em; }
+.setup p { font-size: 14px; color: var(--muted); line-height: 1.45; margin-top: 5px; }
+.setup .port-tile-list { max-height: 220px; overflow: auto; }
+.setup .adapter-label { flex: 1; display: grid; gap: 4px; font-size: 14px; }
+.setup summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 14px; }
+.setup details select { width: auto; margin-top: 10px; }
+.setup-actions { justify-content: space-between; }
+.setup-actions > :first-child { flex: 1 1 auto; }
+.setup-actions > button:first-child { flex: none; }
+.signal-summary { display: grid; grid-template-columns: repeat(3, 1fr); padding: 18px 0; border-block: 1px solid var(--border-strong); }
+.signal-summary > div { display: grid; gap: 6px; font-size: 14px; }
+.signal-summary .responded { color: var(--green); }
+.setup .field label { color: var(--text); font-weight: 600; font-size: 14px; }
+.setup .field select { font-size: 15px; }
+.setup .alert { overflow-wrap: anywhere; }

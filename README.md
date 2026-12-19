@@ -14,16 +14,12 @@
 
 ## Features
 
-- **Vehicle Auto-Detection:** Probes VIN (`09 02`), ECU part numbers (`22 F1 87`), and core channels on connect, classifying matches as **Verified**, **Close Enough (At Own Risk)**, or **Generic OBD-II Fallback**.
+- **Vehicle detection** uses the VIN, a limited set of ECU identifiers and live signal checks to recommend a vehicle profile.
 - **Modular Vehicle Profiles:** Community-extensible JSON vehicle definitions with `extends` platform inheritance (for example, `vag/skoda_octavia_mk3` extends `vag/mqb_base`), strictly separated from game control bindings.
 - **Gamepad, Keyboard, and Hybrid Bindings:** Map any vehicle signal to virtual Xbox 360 axes and buttons, keyboard keys (with interactive click-to-capture binding), or both simultaneously — with per-binding deadzone, curve, invert, and hysteresis thresholds.
 - **Live Telemetry HUD:** Real-time rotating steering wheel, brake and accelerator gauges, polling rate (`Hz`), and active output indicators.
 - **Signal Discovery & Sniffer:** Built-in UDS DID scanner and live UDS or Passive CAN (`ATMA`) byte-diff watcher with one-click export of PR-ready vehicle profile JSON.
-- **Built-In Simulator & Preview Mode:** Test auto-detection, telemetry, and keybindings without a car or virtual controller driver.
-
-## Screenshots
-
-*Desktop screenshots of the Drive & HUD, Keybindings Studio, and Signal Discovery views will be added here from a live build.*
+- **Input preview** shows the readings and mapped controls before you enable game output.
 
 ## Requirements and Compatibility
 
@@ -39,10 +35,13 @@
 
 ## Getting Started
 
-1. Connect your ELM327/STN adapter to the vehicle (ignition ON, parked) and pair or plug it into your computer.
-2. Launch OBD2Joy, select your serial port (or enable **Simulator** to test without a car), and click **Auto-Detect**.
-3. Confirm the detected vehicle profile, choose a control preset (**Xbox 360**, **Keyboard WASD**, or **Hybrid**), and click **Start**.
-4. Use **Keybindings** to customize axes, thresholds, curves, or mix controller and keyboard outputs live.
+1. Secure the vehicle with the parking brake. Keep the engine and propulsion off, including READY mode on a hybrid or EV. Follow the vehicle manual for accessory power. Never play while driving.
+2. Connect a USB adapter or pair a Bluetooth serial adapter. On Windows, **Open Bluetooth settings** opens the pairing page. Return to the app and check the suggested port. Change **Adapter speed** only if required.
+3. Select **Connect & identify**. Check the detected model and signal responses. Use **Choose another vehicle** for the searchable catalog. If detection fails, use **Select vehicle manually** for a known profile or **Discovery** for advanced troubleshooting.
+4. Choose Xbox 360, Keyboard or Hybrid. Use **Customize controls** to edit the mappings. Select **Test controls** and verify that each physical control moves the right indicator. A previously matched setup can return directly to preview after a fresh scan.
+5. Enable game output only when the controls respond correctly. Check **Settings** for missing drivers.
+
+The app sends diagnostic read requests to the car, including during preview. It restricts the allowed addresses and operations in the [Rust read policy](src-tauri/src/vehicle/policy.rs). A response alone cannot confirm correct sensor identification. Preview keeps virtual keyboard and controller output off.
 
 > [!TIP]
 > When using remote-desktop or game-streaming software that supports controllers (such as Parsec or Moonlight), click **Tap A (3s)** in the HUD and switch focus to the remote window so the host registers Controller 1.
@@ -61,6 +60,7 @@
 ```bash
 npm install
 npm run build
+cargo test --locked --manifest-path profile-check/Cargo.toml
 cargo test --manifest-path src-tauri/Cargo.toml
 npm run tauri dev
 ```

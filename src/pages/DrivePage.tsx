@@ -1,14 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Play,
-  Square,
-  RefreshCw,
-  Usb,
-  Gamepad2,
-  ExternalLink,
-  Car,
-  Sliders,
-} from "lucide-react";
+import { Square, Gamepad2, Car, Sliders } from "lucide-react";
+import { VehicleSetup } from "../components/VehicleSetup";
 import { SteeringWheelSvg } from "../components/SteeringWheelSvg";
 import { HelpPopover } from "../components/HelpPopover";
 import type {
@@ -64,6 +56,9 @@ interface Props {
   onDisconnect: () => void;
   onTapA: () => void;
   onOpenControls: () => void;
+  onOpenVehicles: () => void;
+  onManual: () => void;
+  onDiscovery: () => void;
 }
 
 function normalizePercent(val: number, min: number, max: number): number {
@@ -73,11 +68,6 @@ function normalizePercent(val: number, min: number, max: number): number {
 
 export function DrivePage(props: Props) {
   const {
-    ports,
-    selectedPort,
-    setSelectedPort,
-    baudRate,
-    setBaudRate,
     dryRun,
     onSetDryRun,
     profiles,
@@ -88,14 +78,7 @@ export function DrivePage(props: Props) {
     onSelectPreset,
     telemetry,
     detection,
-    connecting,
     capabilities,
-    prerequisites,
-    onRefreshPorts,
-    onRefreshPrereqs,
-    onScanVehicle,
-    onConfirmAndStart,
-    onCancelDetection,
     onDisconnect,
     onTapA,
     onOpenControls,
@@ -144,228 +127,14 @@ export function DrivePage(props: Props) {
     timerRef.current = window.setTimeout(() => tick(startSec - 1), 1000);
   };
 
-  const missingPrereqs = prerequisites.filter((p) => p.status === "missing");
   const activeProfile =
     profiles.find((p) => p.profile.id === selectedProfileId)?.profile ?? null;
   const activeMatch = detection?.matches.find((m) => m.profile_id === selectedProfileId);
 
-  // STAGE 1 & 2: NOT RUNNING — Step 1: Connect Adapter -> Step 2: Confirm Vehicle Model
   if (!telemetry.running) {
-    if (detection) {
-      return (
-        <div className="center-stage">
-          <div className="card">
-            <div className="card-header">
-              <div className="row" style={{ gap: 8 }}>
-                <Car size={17} color="#f97316" />
-                <div className="card-title">Step 2 — Confirm Your Vehicle</div>
-              </div>
-              {detection.vin && <span className="badge mono">VIN {detection.vin}</span>}
-            </div>
-
-            <p className="muted" style={{ marginBottom: 14 }}>
-              {detection.matches.length > 0
-                ? "Select the detected match below, or choose any compatible vehicle profile if your car was not matched automatically."
-                : "No exact VIN or ECU match was found automatically. Select your vehicle platform or Generic OBD-II below."}
-            </p>
-
-            <div className="port-tile-list" style={{ marginBottom: 16 }}>
-              {profiles.map((lp) => {
-                const p = lp.profile;
-                const match = detection.matches.find((m) => m.profile_id === p.id);
-                const isSelected = selectedProfileId === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`port-tile ${isSelected ? "selected" : ""}`}
-                    onClick={() => onChangeProfile(p.id)}
-                  >
-                    <div>
-                      <strong style={{ fontSize: 13.5 }}>
-                        {p.meta.make} {p.meta.model}
-                      </strong>
-                      <div className="muted" style={{ fontSize: 12 }}>
-                        {match
-                          ? match.reasons.join(" • ")
-                          : p.meta.platform ?? p.id}
-                      </div>
-                    </div>
-                    <span
-                      className={`badge ${
-                        match?.tier === "verified"
-                          ? "verified"
-                          : match?.tier === "compatible_unverified"
-                          ? "compatible"
-                          : "generic"
-                      }`}
-                    >
-                      {match?.tier === "verified"
-                        ? "Verified Match"
-                        : match?.tier === "compatible_unverified"
-                        ? "Close Enough"
-                        : p.meta.status}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <button className="btn" onClick={onCancelDetection}>
-                Back
-              </button>
-              <div className="row">
-                <button className="btn" onClick={onOpenControls}>
-                  <Sliders size={14} />
-                  Configure Controls
-                </button>
-                <button
-                  className="btn btn-primary"
-                  disabled={!selectedProfileId}
-                  onClick={onConfirmAndStart}
-                >
-                  <Play size={14} />
-                  Start Driving
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div className="center-stage">
-        {missingPrereqs.map((item) => (
-          <div key={item.id} className="alert warn">
-            <div>
-              <strong>{item.name} not installed:</strong> {item.detail}
-            </div>
-            <div className="row" style={{ flexShrink: 0 }}>
-              {item.action_url && (
-                <a href={item.action_url} target="_blank" rel="noreferrer" className="btn btn-sm">
-                  <ExternalLink size={13} />
-                  {item.action_label ?? "Download"}
-                </a>
-              )}
-              <button className="btn btn-sm" onClick={onRefreshPrereqs}>
-                Re-check
-              </button>
-            </div>
-          </div>
-        ))}
-
-        {telemetry.error && (
-          <div className="alert err">
-            <span>{telemetry.error}</span>
-          </div>
-        )}
-
-        <div className="card">
-          <div className="card-header">
-            <div className="row" style={{ gap: 8 }}>
-              <Usb size={16} color="#f97316" />
-              <div className="card-title">Connect Your OBD-II Adapter</div>
-            </div>
-            <div className="row" style={{ gap: 6 }}>
-              <select
-                className="select-sm"
-                aria-label="Baud rate"
-                title="Adapter serial baud rate"
-                value={baudRate}
-                onChange={(e) => setBaudRate(Number(e.target.value))}
-              >
-                <option value={38400}>38400 baud</option>
-                <option value={115200}>115200 baud (Default)</option>
-                <option value={230400}>230400 baud</option>
-                <option value={500000}>500000 baud</option>
-              </select>
-              <HelpPopover
-                title="Adapter Speed (Baud Rate)"
-                body="Communication speed between your PC and the OBD-II adapter. Leave at 115200 (Default) for most ELM327 Bluetooth and USB adapters. Try 38400 only for older adapters, or 230400/500000 for high-speed STN/OBDLink adapters."
-              />
-              <button className="btn btn-sm" onClick={onRefreshPorts}>
-                <RefreshCw size={13} />
-                Refresh
-              </button>
-            </div>
-          </div>
-
-          {ports.length === 0 ? (
-            <div
-              style={{
-                padding: "28px 18px",
-                borderRadius: 8,
-                background: "var(--bg)",
-                border: "1px dashed var(--border-strong)",
-                textAlign: "center",
-                marginBottom: 16,
-              }}
-            >
-              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>
-                No OBD-II adapter detected
-              </div>
-              <p className="muted">
-                Plug in your USB adapter or pair your Bluetooth ELM327 in system settings, turn your car&apos;s ignition ON, and click Refresh.
-              </p>
-            </div>
-          ) : (
-            <div className="port-tile-list" style={{ marginBottom: 16 }}>
-              {ports.map((p) => {
-                const isRecommended = p.description.includes("Outgoing") || p.port_type === "usb";
-                const isInternal = p.port_type === "pci";
-                return (
-                  <button
-                    key={p.name}
-                    type="button"
-                    className={`port-tile ${selectedPort === p.name ? "selected" : ""}`}
-                    onClick={() => setSelectedPort(p.name)}
-                    style={isInternal ? { opacity: 0.65 } : undefined}
-                  >
-                    <div>
-                      <div className="row" style={{ gap: 8 }}>
-                        <span className="mono" style={{ fontSize: 13.5, fontWeight: 600 }}>
-                          {p.name}
-                        </span>
-                        {isRecommended && (
-                          <span className="badge verified">Recommended</span>
-                        )}
-                      </div>
-                      <div className="muted">
-                        {isInternal
-                          ? `${p.description} (Internal system port — not OBD-II)`
-                          : p.description}
-                      </div>
-                    </div>
-                    <span className="badge">{p.port_type}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <span className="muted">
-              {connecting
-                ? `Probing ${selectedPort} at ${baudRate} baud (reading VIN & ECUs)...`
-                : "OBD2Joy automatically identifies your car and checks its sensors on connect."}
-            </span>
-            <button
-              className="btn btn-primary"
-              disabled={connecting || !selectedPort}
-              onClick={onScanVehicle}
-            >
-              <Play size={14} />
-              {connecting ? "Scanning Car..." : "Connect & Scan Car"}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
+    return <VehicleSetup {...props} profile={activeProfile} error={telemetry.error} />;
   }
 
-  // STAGE 2: CONNECTED — Car Banner + Live Cockpit
   const angleDeg = telemetry.signals.steering_angle ?? 0;
   const accelPct = telemetry.signals.accelerator ?? 0;
   const brakeBar = telemetry.signals.brake ?? 0;
