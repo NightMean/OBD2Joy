@@ -1057,7 +1057,20 @@ select:disabled {
 .connect-actions > .row { margin-right: auto; }
 .signal-summary { display: grid; grid-template-columns: repeat(3, 1fr); padding: 18px 0; border-block: 1px solid var(--border-strong); }
 .signal-summary > div { display: grid; gap: 6px; font-size: 14px; }
-.signal-summary .responded { color: var(--green); }
+.vehicle-buttons { font-size: 14px; }
+.vehicle-buttons > .row { justify-content: space-between; }
+.vehicle-buttons ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 20px;
+  max-height: 110px;
+  overflow: auto;
+  list-style: none;
+  margin-top: 10px;
+}
+.vehicle-buttons li { display: grid; grid-template-columns: 1fr auto; gap: 4px; overflow-wrap: anywhere; }
+.vehicle-buttons li > :last-child { grid-column: 1 / -1; }
+.signal-summary .responded, .vehicle-buttons .responded { color: var(--green); }
 .setup .field label { color: var(--text); font-weight: 600; font-size: 14px; }
 .setup .field select { font-size: 15px; }
 .setup .alert { overflow-wrap: anywhere; }

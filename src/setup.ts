@@ -12,16 +12,25 @@ export function presetName(preset: BindingPreset) {
 }
 
 export function presetExplanation(preset: BindingPreset) {
-  switch (preset.id) {
-    case "xbox360_default":
-      return "Analog steering and pedals. Turn the wheel or press a pedal halfway for partial input.";
-    case "keyboard_wasd":
-      return "Steering and pedals act like keys. Once you cross a threshold, the key is fully pressed. There’s no gradual steering or braking.";
-    case "hybrid_sim":
-      return "Steering is analog. The pedals act like keys, so acceleration and braking are either on or off.";
-    default:
-      return preset.description;
+  const targets = (signal: string) => {
+    const types = new Set(preset.bindings.filter(b => b.enabled && b.signal === signal).map(b => b.target.type));
+    return types.size === 1 ? [...types][0] : undefined;
+  };
+  const steering = targets("steering_angle");
+  const accelerator = targets("accelerator");
+  const brake = targets("brake");
+  if (steering === "gamepad_axis" && accelerator === "gamepad_axis" && brake === "gamepad_axis") {
+    return "Analog steering and pedals. Turn the wheel or press a pedal halfway for partial input.";
   }
+  if (accelerator === "keyboard_key" && brake === "keyboard_key") {
+    if (steering === "gamepad_axis") {
+      return "Steering is analog. The pedals act like keys, so acceleration and braking are either on or off.";
+    }
+    if (steering === "keyboard_key") {
+      return "Steering and pedals act like keys. Once you cross a threshold, the key is fully pressed. There’s no gradual steering or braking.";
+    }
+  }
+  return "Controller axes allow gradual input. Keys and buttons are either on or off. Check your mappings in Controls.";
 }
 
 export function previewIssue(

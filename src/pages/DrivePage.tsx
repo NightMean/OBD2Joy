@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Gamepad2, Sliders } from "lucide-react";
-import { formatKeyLabel, formatTargetBadge } from "../controlLabels";
+import { formatKeyLabel, targetLabels } from "../controlLabels";
 import { presetName } from "../setup";
+import { VehicleButtons } from "../components/VehicleButtons";
 import { VehicleSetup } from "../components/VehicleSetup";
 import { SteeringWheelSvg } from "../components/SteeringWheelSvg";
 import { HelpPopover } from "../components/HelpPopover";
@@ -108,12 +109,9 @@ export function DrivePage(props: Props) {
   const preset = presets.find(p => p.id === selectedPresetId);
   const bindings = preset?.bindings.filter(b => b.enabled && activeProfile?.signals[b.signal]?.enabled) ?? [];
   const gamepad = bindings.some(b => b.target.type !== "keyboard_key");
-  const targets = (signal: string) => bindings.filter(b => b.signal === signal)
-    .map(b => formatTargetBadge(b.target).label).join(" / ") || "Unmapped";
   const missing = (key: string) => activeProfile?.signals[key]?.enabled ? "No reading" : "Unavailable";
   const angle = telemetry.signals.steering_angle;
   const usesStick = bindings.some(b => b.signal === "steering_angle" && b.target.type === "gamepad_axis" && b.target.axis === "left_stick_x");
-  const carButtons = Object.keys(telemetry.digital_signals).filter(id => telemetry.digital_signals[id]);
   const pressed = [
     ...telemetry.output.gamepad_buttons.map(b => b.toUpperCase()),
     ...telemetry.output.keyboard_keys.map(formatKeyLabel),
@@ -138,7 +136,7 @@ export function DrivePage(props: Props) {
           <h2>Steering</h2>
           {angle === undefined ? <span className="muted">{missing("steering_angle")}</span> :
             <SteeringWheelSvg angleDeg={angle} steerX={usesStick ? telemetry.output.left_stick_x : undefined}/>}
-          <span className="muted">{angle !== undefined && targets("steering_angle")}</span>
+          <span className="muted">{angle !== undefined && targetLabels(preset, "steering_angle")}</span>
         </section>
         <section>
           <h2>Pedals</h2>
@@ -155,19 +153,19 @@ export function DrivePage(props: Props) {
                     <div className="pedal-fill" style={{ height: `${pct}%`, background: brake ? "var(--red)" : "var(--green)" }}/>
                   </div>
                   <span className="mono">{pct}%</span>
-                  <span className="muted">{targets(key)}</span>
+                  <span className="muted">{targetLabels(preset, key)}</span>
                 </>}
               </div>;
             })}
           </div>
         </section>
       </div>
+      {activeProfile && <VehicleButtons profile={activeProfile} preset={preset} readings={telemetry.digital_signals}/>}
       <div className="row setup-actions">
         <div className="row">
           <span className="muted">{telemetry.live ? "Active buttons" : "Button preview"}</span>
           {pressed.length ? pressed.map((key,i) => <span key={i} className="chip on">{key}</span>) : <span className="muted">None</span>}
         </div>
-        {carButtons.length > 0 && <span className="muted">Vehicle buttons · {carButtons.map(id => activeProfile?.signals[id]?.label ?? id).join(", ")}</span>}
         {gamepad && (
           <div className="row" style={{ gap: 6 }}>
             <select

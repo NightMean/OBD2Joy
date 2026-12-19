@@ -39,6 +39,8 @@
 5. When the controls respond correctly, select **Enable game output** in the top bar on any tab. Accept the parked-use notice. Select **Don’t show again** to skip it on this device. The app does not check the parking state. Check **Settings** for missing drivers.
 6. **Stop output** returns to preview from any tab. **Disconnect** also closes the vehicle session. If the adapter reconnects after an error, check the inputs and enable output again.
 
+**Buttons and switches** appear on the Dashboard when your vehicle profile defines digital inputs. To map one, open **Controls → Add Binding**, select the **Car Input**, then choose **Keyboard** or **Xbox Button** and save the preset. Check the on/off state in preview. A switch that stays on will hold the mapped key or button. The bundled profiles do not include Mute or A/C mappings.
+
 The app sends diagnostic read requests to the car, including during preview. It restricts the allowed addresses and operations in the [Rust read policy](src-tauri/src/vehicle/policy.rs). A response alone cannot confirm correct sensor identification. Preview keeps virtual keyboard and controller output off.
 
 > [!TIP]

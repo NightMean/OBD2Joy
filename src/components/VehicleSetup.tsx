@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Bluetooth, Check, ChevronRight, RefreshCw, Sliders, Usb } from "lucide-react";
+import { VehicleButtons } from "./VehicleButtons";
 import { api } from "../api";
 import type { BindingPreset, DetectionReport, PlatformCapabilities, PrerequisiteItem, SerialPortInfo, VehicleProfile } from "../types";
 import { baudRates, outputIssue, presetExplanation, presetName } from "../setup";
@@ -121,6 +122,7 @@ export function VehicleSetup(p: Props) {
             </div>;
           })}
         </div>
+        <VehicleButtons profile={profile} preset={preset} probes={match?.live_probes}/>
         <div className="field">
           <label htmlFor="preset">Control preset</label>
           <select id="preset" disabled={connecting} value={p.selectedPresetId} onChange={e => p.onSelectPreset(e.target.value)}>
