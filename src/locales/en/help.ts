@@ -1,22 +1,30 @@
 export const help = {
   title: "Help",
-  search: "Search questions and adapters",
+  search: "Search questions",
+  searchAdapters: "Search by adapter, connection or vehicle",
   clear: "Clear search",
   empty: "No matches. Try “Bluetooth”, “brake” or “Hz”.",
-  adapter: "OBD-II adapter",
+  adapters: "Supported OBD adapters",
+  adapter: "Adapter model",
+  connection: "Connection",
+  connections: { bluetooth: "Bluetooth (SPP)", usb: "USB" },
+  allConnections: "All connections",
+  noAdapters: "No matching adapters.",
+  reset: "Reset filters",
+  previous: "Previous",
+  next: "Next",
+  range: (first: number, last: number, total: number) => `${first}–${last} of ${total}`,
   vehicle: "Tested vehicle",
   rate: "Reported rate",
-  reportNote: "The adapter worked with this vehicle. The estimated rate still needs verification in the car.",
-  faq: "Frequently asked questions",
+  rateValue: (hz: string, estimated?: boolean) => estimated ? `${hz} Hz (estimate)` : `${hz} Hz`,
+  noRate: "Not recorded",
+  reportNote: "Each row shows a tested setup. Update rates can vary with the vehicle, profile and connection.",
+  faq: "FAQ",
   hzTitle: "Controller update rate (Hz)",
   hzExplanation: "Hz counts completed controller updates per second. One update can include several vehicle readings.",
   interval: (ms: number) => `About ${ms} ms between updates at this rate.`,
-  open: "See adapter reports and tips",
+  open: "View supported OBD adapters",
 };
-
-export const adapterReports = [
-  { model: "Vgate iCar Pro Bluetooth 5.0", vehicle: "Škoda Octavia Mk3 (5E)", rate: "About 3–5 Hz" },
-];
 
 export const questions = [
   {
@@ -30,7 +38,7 @@ export const questions = [
   },
   {
     question: "Which OBD-II adapters work?",
-    answer: "Use an ELM327-compatible adapter that provides a serial port over USB or Bluetooth Classic (SPP). Check the exact model before buying. Bluetooth version alone cannot confirm support. OBD2Joy cannot connect directly to Bluetooth Low Energy (BLE) or Wi-Fi adapters.",
+    answer: "See Supported OBD adapters for tested setups. Use an ELM327-compatible adapter that provides a serial port over USB or Bluetooth Classic (SPP). Check the exact model before buying. Bluetooth version alone cannot confirm support. OBD2Joy cannot connect directly to Bluetooth Low Energy (BLE) or Wi-Fi adapters.",
     keywords: "obd2 connector dongle STN wifi",
   },
   {

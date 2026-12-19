@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/built%20with-Tauri%20v2%20%2B%20Rust-orange" alt="Built with Tauri v2 and Rust">
 </p>
 
-[Getting started](#getting-started) · [Adapter reports](#adapter-reports) · [FAQ](#faq) · [Build from source](#building-from-source)
+[Getting started](#getting-started) · [Supported OBD adapters](#supported-obd-adapters) · [FAQ](#faq) · [Build from source](#building-from-source)
 
 ## Features
 
@@ -32,17 +32,17 @@
 - **Windows Xbox 360 mode:** Requires the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (not required for Keyboard or Preview mode).
 - **Linux virtual input:** Requires read/write access to `/dev/uinput` (via `udev` rule or group membership).
 
-## Adapter reports
+## Supported OBD adapters
 
 | Adapter | Connection | Tested vehicle | Reported update rate |
 | --- | --- | --- | --- |
-| Vgate iCar Pro Bluetooth 5.0 | Bluetooth serial | Škoda Octavia Mk3 (5E) | About 3–5 Hz, user estimate |
+| Vgate iCar Pro Bluetooth 5.0 | Bluetooth (SPP) | Škoda Octavia Mk3 (5E) | About 3–5 Hz, user estimate |
 
 The [Octavia profile](profiles/vag/skoda_octavia_mk3.json) records a successful test with this adapter. The rate still needs a repeat test in the car. Other vehicles, profiles and connections can give different results.
 
 **What does Hz mean?** OBD2Joy counts completed controller updates per second. One update can include several vehicle readings. At 5 Hz, updates are about 200 ms apart. At 3 Hz, they are about 333 ms apart. Steering may feel uneven at that speed. Individual sensors can update less often. The counter cannot measure the full delay between moving the wheel and seeing the game respond.
 
-Select **[?]** beside Hz for the estimated time between updates. Open **Help** to search the FAQ and adapter reports offline.
+Select **[?]** beside Hz for the estimated time between updates. Open **Help → Supported OBD adapters** to search offline by model, connection or vehicle. The connection filter appears when the list includes more than one connection type. Only tested combinations are listed.
 
 ## Getting Started
 
