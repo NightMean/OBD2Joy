@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { Gauge, Sliders, Car, Radar, Settings, ScrollText, CircleHelp } from "lucide-react";
+import { Gauge, Sliders, Car, Wrench, Settings, ScrollText, CircleHelp } from "lucide-react";
 import appIcon from "../assets/icon.svg";
 import { api } from "./api";
 import { lastSetup, outputIssue, previewIssue, rememberSetup } from "./setup";
@@ -10,6 +10,7 @@ import { EnableOutput } from "./components/EnableOutput";
 import { DrivePage } from "./pages/DrivePage";
 import { BindingsPage } from "./pages/BindingsPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
+import { discovery } from "./locales/en/discovery";
 import { DiscoveryPage } from "./pages/DiscoveryPage";
 import { LogsPage } from "./pages/LogsPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -317,7 +318,7 @@ export default function App() {
         </button>
 
         {developer && <button className={`nav-btn ${tab === "discovery" ? "active" : ""}`} onClick={() => setTab("discovery")}>
-          <Radar size={16} /> Discovery
+          <Wrench size={16} /> {discovery.page}
         </button>}
 
         <button className={`nav-btn nav-help ${inHelp ? "active" : ""}`} onClick={() => setTab("faq")}>
@@ -439,7 +440,7 @@ export default function App() {
 
           {tab === "logs" && <LogsPage logs={logs} onClear={handleClearLogs} />}
 
-          {developer && tab === "discovery" && (telemetry.running || connecting ? <div className="alert warn">Finish setup or disconnect before using Discovery.</div> : (
+          {developer && tab === "discovery" && (telemetry.running || connecting ? <div className="alert warn">{discovery.busy}</div> : (
             <DiscoveryPage
               selectedPort={selectedPort}
               baudRate={baudRate}

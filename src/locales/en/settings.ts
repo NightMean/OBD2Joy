@@ -1,6 +1,6 @@
 export const settings = {
-  developer: "Developer tools",
-  developerInfo: "Show Discovery in the sidebar to inspect readings and create vehicle profiles.",
+  developer: "Show Developer Tools",
+  developerInfo: "Add a sidebar shortcut to inspect live readings and create vehicle profiles.",
   unsupportedKey: (key: string) => `This system cannot send ${key || "that key"}. Choose a different key in Controls.`,
   check: "Check for Updates",
   checking: "Checking for updates…",

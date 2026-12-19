@@ -9,7 +9,7 @@ You are helping me create a valid OBD2Joy vehicle profile JSON for my car.
 My car is: <INSERT MAKE, MODEL, YEAR, ENGINE/TRIM>
 My OBD adapter is: <INSERT ADAPTER, e.g., Vgate iCar Pro BT 5.0 / ELM327>
 
-Please guide me step by step using the OBD2Joy app's Discovery page (enable Settings → Developer tools first):
+Guide me through Developer Tools in OBD2Joy. If the sidebar entry is missing, help me turn on Settings → Show Developer Tools first.
 1. First, tell me whether my car likely has a diagnostic CAN gateway firewall (use UDS 0x22 polling) or broadcasts raw frames on the OBD-II port (use Passive CAN ATMA).
 2. Use only approved read routes. Service 01 uses 7E0/7E8. Service 22 supports 7E0/7E8, 710/77A, 712/77C, 713/77D and 714/77E. If no approved route applies, stop and explain the limitation. Suggest small DID ranges for:
    - Identification: UDS 22 F1 87 (ECU part number) only. The app handles VIN detection. Never ask for a VIN, serial number or full scan.

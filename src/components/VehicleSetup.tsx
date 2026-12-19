@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Bluetooth, Check, ChevronRight, RefreshCw, Sliders, Usb } from "lucide-react";
+import { discovery } from "../locales/en/discovery";
 import { vehicles } from "../locales/en/vehicles";
 import { AdditionalInputs } from "./AdditionalInputs";
 import { api } from "../api";
@@ -82,7 +83,7 @@ export function VehicleSetup(p: Props) {
         {connecting ? <p role="status">Checking the adapter and reading vehicle data…</p> :
           selectedPort && <div className="row">
             {browse}
-            {p.error && p.onDiscovery && <button className="btn btn-sm" onClick={p.onDiscovery}>Open Discovery</button>}
+            {p.error && p.onDiscovery && <button className="btn btn-sm" onClick={p.onDiscovery}>{discovery.open}</button>}
           </div>}
         <button className="btn btn-primary" disabled={connecting || !selectedPort} onClick={p.onScanVehicle}>
           {connecting ? "Connecting…" : "Connect & identify"} <ChevronRight size={16}/>
@@ -145,7 +146,7 @@ export function VehicleSetup(p: Props) {
           <button className="btn" onClick={p.onOpenControls} disabled={connecting}><Sliders size={14}/> Customize controls</button>
           <button className="btn btn-primary" disabled={connecting || !preset || !Object.values(profile.signals).some(s => s.enabled)}
             onClick={p.onConfirmAndStart}>{connecting ? "Starting…" : "Test controls"} <ChevronRight size={16}/></button>
-        </div> : p.onDiscovery && <button className="btn btn-primary" onClick={p.onDiscovery}>Open Discovery</button>}
+        </div> : p.onDiscovery && <button className="btn btn-primary" onClick={p.onDiscovery}>{discovery.open}</button>}
       </div>
     </section>
   );

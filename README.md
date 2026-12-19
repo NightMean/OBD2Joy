@@ -17,7 +17,7 @@
 - **Modular Vehicle Profiles:** Community-extensible JSON vehicle definitions with `extends` platform inheritance (for example, `vag/skoda_octavia_mk3` extends `vag/mqb_base`), strictly separated from game control bindings.
 - **Gamepad, Keyboard, and Hybrid Bindings:** Map any vehicle signal to virtual Xbox 360 axes and buttons, keyboard keys (with interactive click-to-capture binding), or both simultaneously — with per-binding deadzone, curve, invert, and hysteresis thresholds.
 - **Live Telemetry HUD:** Real-time rotating steering wheel, brake and accelerator gauges, controller update rate (`Hz`), and active output indicators.
-- **Signal Discovery & Sniffer:** Built-in UDS DID scanner and live UDS or Passive CAN (`ATMA`) byte-diff watcher with a vehicle profile template you can complete and test.
+- **Developer Tools** let you scan UDS sensor IDs, watch UDS or passive CAN readings change, and build a vehicle profile.
 - **Input preview** shows the readings and mapped controls before you enable game output.
 
 ## Requirements and Compatibility
@@ -48,7 +48,7 @@ Select **[?]** beside Hz for the estimated time between updates. Open **Help →
 
 1. Secure the vehicle with the parking brake. Keep the engine and propulsion off, including READY mode on a hybrid or EV. Follow the vehicle manual for accessory power. Never play while driving.
 2. Open **Dashboard**. Connect a USB adapter or pair a Bluetooth serial adapter. On Windows, **Open Bluetooth settings** opens the pairing page. Return to the app and check the suggested port. Change **Adapter speed** only if required.
-3. Select **Connect & identify**. Check the detected model and signal responses. Use **Select vehicle manually** to search the vehicle database. For advanced troubleshooting, enable **Settings → Developer tools** to show **Discovery**.
+3. Select **Connect & identify**. Check the detected model and signal responses. Use **Select vehicle manually** to search the vehicle database. For advanced troubleshooting, turn on **Settings → Show Developer Tools**.
 4. The app restores your last usable preset. On first use it prefers **Xbox 360** for analog steering and pedals. **Keyboard** uses on/off key presses. **Hybrid** combines analog steering with keyboard pedals. Use **Customize controls** to edit the mappings. Select **Test controls** and verify that each physical control moves the right indicator. A previously matched setup can return directly to preview after a fresh scan.
 5. When the controls respond correctly, select **Enable game output** in the top bar on any tab. Accept the parked-use notice. Select **Don’t show again** to skip it on this device. The app does not check the parking state. Check **Settings** for missing drivers.
 6. **Stop output** returns to preview from any tab. **Disconnect** also closes the vehicle session. If the adapter reconnects after an error, check the inputs and enable output again.
@@ -80,7 +80,7 @@ Check **Enabled controls**, then use **Dashboard → Connect & identify → Test
 
 ### How do I add my vehicle?
 
-Disconnect first. If you have a profile, use **Vehicles → Import JSON**. To create one, turn on **Settings → Developer tools** and open **Discovery**. Enter the make and model. Select **Copy AI instructions** for guided assistance or use **Live Watch** to add a button or a single-byte analog input. Export the JSON to Downloads. An empty template needs input definitions. Follow the [signal discovery guide](guides/SIGNAL-DISCOVERY.md) and [contribution steps](CONTRIBUTING.md).
+Disconnect first. If you have a profile, use **Vehicles → Import JSON**. To create one, turn on **Settings → Show Developer Tools** and open **Developer Tools** in the sidebar. Enter the make and model. Select **Copy AI instructions** for guided assistance or use **Live Watch** to add a button or a single-byte analog input. Export the JSON to Downloads. An empty template needs input definitions. Follow the [Developer Tools guide](guides/SIGNAL-DISCOVERY.md) and [contribution steps](CONTRIBUTING.md).
 
 ### Why is my adapter missing or failing to connect?
 
@@ -130,7 +130,7 @@ Pushes, tags and pull requests do not start a build. Run the checks above locall
 
 ## Contributing a Vehicle Profile
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the vehicle profile JSON schema and PR workflow, [guides/SIGNAL-DISCOVERY.md](guides/SIGNAL-DISCOVERY.md) for a step-by-step discovery walkthrough, or [guides/LLM-MAPPING-PROMPT.md](guides/LLM-MAPPING-PROMPT.md) to map an unsupported car with an LLM.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the vehicle profile JSON schema and PR workflow, [Developer Tools guide](guides/SIGNAL-DISCOVERY.md) for a walkthrough, or [guides/LLM-MAPPING-PROMPT.md](guides/LLM-MAPPING-PROMPT.md) to map an unsupported car with an LLM.
 
 ## License
 

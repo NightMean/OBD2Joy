@@ -1,4 +1,4 @@
-//! One read policy for the catalog checker, local profiles, Discovery and the serial boundary.
+//! One read policy for the catalog checker, local profiles, Developer Tools and the serial boundary.
 use super::schema::{
     SignalDecode, SignalKind, SignalSource, TransportConfig, VehicleProfile,
     SUPPORTED_SCHEMA_VERSION,

@@ -1,4 +1,9 @@
 export const discovery = {
+  page: "Developer Tools",
+  open: "Open Developer Tools",
+  busy: "Finish setup or disconnect before using Developer Tools.",
+  guide: "Inspect sensor readings to troubleshoot a profile or map a new vehicle.",
+  assistance: "For help from an AI assistant, enter the make and model below and select Copy AI instructions.",
   optionalTips: "Vehicle tips (optional)", about: "Applies to ", general: "Entire vehicle",
   addTip: "Add tip", question: "Question", answer: "Answer",
   photo: "Optional photo. Use your own image and remove personal details before sharing.",

@@ -1,8 +1,8 @@
-# Signal Discovery Guide (Mapping an Unsupported Car)
+# Map a vehicle with Developer Tools
 
 Most users do not need this page — if your car is already in the **Vehicles** database (or shares a platform like VAG MQB), use **Connect & identify** on the **Dashboard**.
 
-Enable **Settings → Developer tools** and open **Discovery** only when your car is not yet supported and you want to create a new vehicle profile.
+To troubleshoot a profile or add a new vehicle, turn on **Settings → Show Developer Tools**. Open **Developer Tools** in the sidebar.
 
 > [!TIP]
 > Want an AI assistant (ChatGPT, Claude, Gemini) to walk you through this step-by-step? Paste [LLM-MAPPING-PROMPT.md](LLM-MAPPING-PROMPT.md) into your chat and share only the vehicle details and relevant control samples. Remove serial numbers, VINs and other identifiers first.
@@ -28,13 +28,13 @@ Enable **Settings → Developer tools** and open **Discovery** only when your ca
 
 ---
 
-## 3. Step-by-Step Discovery Workflow
+## 3. Find the signals
 
 ### Step A — Check Standard Accelerator First
-Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Select a serial port on **Dashboard**, choose **Select vehicle manually** and search for **Generic OBD-II Standard Fallback**. Choose **Use This Vehicle → Test controls** and check the accelerator in preview. Select **Disconnect** before opening Discovery.
+Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Select a serial port on **Dashboard**, choose **Select vehicle manually** and search for **Generic OBD-II Standard Fallback**. Choose **Use This Vehicle → Test controls** and check the accelerator in preview. Select **Disconnect** before opening **Developer Tools**.
 
 ### Step B — Scan an ECU for Readable DIDs
-1. Open **Discovery** (keep **Passive CAN** unchecked for gateway cars).
+1. Open **Developer Tools** (keep **Passive CAN** unchecked for gateway cars).
 2. Use only [approved diagnostic pairs](../src-tauri/src/vehicle/policy.rs) and at most 256 DIDs per scan. Enter the target ECU's **TX Header** and **RX Header**, and a small **DID Range** (for example, `1800-1820`).
 3. Click **Scan Range** to see which DIDs respond and how many bytes they return.
 

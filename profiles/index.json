@@ -6,7 +6,7 @@
       "path": "generic/obd2_generic.json",
       "schema_version": 1,
       "min_app_version": "0.1.0",
-      "sha256": "b893349442d6d7cd908e058d55ce57410e3351557560280caecebc86226e299c"
+      "sha256": "efc2214f1008610305d216be1618209b97c4ca19d32e3cf82cec811c21cbd806"
     },
     {
       "id": "vag/mqb_base",
