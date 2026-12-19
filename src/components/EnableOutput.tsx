@@ -12,7 +12,7 @@ export function EnableOutput({ disabled, onEnable }: { disabled: boolean; onEnab
   }, [disabled]);
 
   return <>
-    <button className="btn btn-primary" disabled={disabled} onClick={() => {
+    <button className="btn btn-sm btn-primary" disabled={disabled} onClick={() => {
       if (localStorage.getItem(hideNotice) === "1") onEnable();
       else dialog.current?.showModal();
     }}>
@@ -20,7 +20,7 @@ export function EnableOutput({ disabled, onEnable }: { disabled: boolean; onEnab
     </button>
     <dialog ref={dialog} className="output-notice" aria-labelledby="output-title" onClose={() => setRemember(false)}>
       <h2 id="output-title">Enable game output?</h2>
-      <p>Keep the vehicle parked with the parking brake applied and propulsion off. Your controls will send input to the computer.</p>
+      <p>Your vehicle’s controls will send input to this computer. Only use them while the vehicle is stationary and parked.</p>
       <label className="row">
         <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}/>
         Don’t show again

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Bluetooth, Check, ChevronRight, RefreshCw, Sliders, Usb } from "lucide-react";
 import { api } from "../api";
 import type { BindingPreset, DetectionReport, PlatformCapabilities, PrerequisiteItem, SerialPortInfo, VehicleProfile } from "../types";
-import { baudRates, outputIssue, presetName } from "../setup";
+import { baudRates, outputIssue, presetExplanation, presetName } from "../setup";
 
 interface Props {
   ports: SerialPortInfo[];
@@ -27,7 +27,6 @@ interface Props {
   onOpenVehicles: () => void;
   onOpenControls: () => void;
   onDiscovery: () => void;
-  onManual: () => void;
 }
 
 export function VehicleSetup(p: Props) {
@@ -37,7 +36,7 @@ export function VehicleSetup(p: Props) {
   const issue = outputIssue(preset, p.capabilities, p.prerequisites);
   const match = detection?.matches.find(m => m.profile_id === profile?.id);
   const feedback = (p.error || settingsError) && <div role="alert" className="alert err">{p.error || settingsError}</div>;
-  const browse = <button className="btn" onClick={p.onOpenVehicles} disabled={connecting}>Choose another vehicle</button>;
+  const browse = <button className="btn" onClick={p.onOpenVehicles} disabled={connecting}>Select vehicle manually</button>;
 
   if (!detection) return (
     <section className="center-stage setup">
@@ -77,16 +76,16 @@ export function VehicleSetup(p: Props) {
           </select>
         </details>
       </div>
-      <div className="row setup-actions">
-        <p role="status">{connecting ? "Checking the adapter and reading vehicle data…" : "Read-only diagnostics. Game output stays off."}</p>
+      <div className="row setup-actions connect-actions">
+        {connecting ? <p role="status">Checking the adapter and reading vehicle data…</p> :
+          selectedPort && <div className="row">
+            {browse}
+            {p.error && <button className="btn btn-sm" onClick={p.onDiscovery}>Open Discovery</button>}
+          </div>}
         <button className="btn btn-primary" disabled={connecting || !selectedPort} onClick={p.onScanVehicle}>
           {connecting ? "Connecting…" : "Connect & identify"} <ChevronRight size={16}/>
         </button>
       </div>
-      {selectedPort && !connecting && <div className="row">
-        <button className="btn btn-sm" onClick={p.onManual}>Select vehicle manually</button>
-        {p.error && <button className="btn btn-sm" onClick={p.onDiscovery}>Open Discovery</button>}
-      </div>}
     </section>
   );
 
@@ -103,10 +102,10 @@ export function VehicleSetup(p: Props) {
         <div>
           <h1>{profile ? `${profile.meta.make} ${profile.meta.model}` : "No supported controls found"}</h1>
           <p>{!profile ? "Choose a known vehicle profile or use Discovery to investigate available signals." :
-            !match ? "Manual selection · Check the controls in preview" :
-            partial ? "Partial support · Check the available controls" :
-            match.tier === "verified" ? "Vehicle matched · Check the controls in preview" :
-            "Possible match · Verify each control in preview"}</p>
+            !match || detection.recommended_profile_id !== profile.id ? "Selected manually from the vehicle database." :
+            match.tier === "generic_fallback" ? "Partial support. Only standard OBD-II readings were found." :
+            match.tier === "verified" ? "Detected automatically using the vehicle database." :
+            "Possible match from the vehicle database. Check each control in preview."}</p>
         </div>
         {browse}
       </div>
@@ -127,7 +126,8 @@ export function VehicleSetup(p: Props) {
           <select id="preset" disabled={connecting} value={p.selectedPresetId} onChange={e => p.onSelectPreset(e.target.value)}>
             {p.presets.map(pr => <option key={pr.id} value={pr.id}>{presetName(pr)}</option>)}
           </select>
-          <p>{preset ? (partial ? "Only available inputs can be mapped. Check your bindings before enabling output." : preset.description) : "No presets available. Check the installation."}</p>
+          <p>{preset ? presetExplanation(preset) : "No presets available. Check the installation."}</p>
+          {partial && <p>Only available inputs can be mapped.</p>}
         </div>
         {issue && <div className="alert warn">{issue}
           <button className="btn btn-sm" onClick={p.onRefreshPrereqs}>Re-check</button>

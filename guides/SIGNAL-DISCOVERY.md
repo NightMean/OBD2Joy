@@ -1,6 +1,6 @@
 # Signal Discovery Guide (Mapping an Unsupported Car)
 
-Most users do not need this page — if your car is already in the **Vehicles** database (or shares a platform like VAG MQB), use **Connect & identify** on the **Drive** screen.
+Most users do not need this page — if your car is already in the **Vehicles** database (or shares a platform like VAG MQB), use **Connect & identify** on the **Dashboard**.
 
 Use **Advanced → Signal Discovery** only when your car is not yet supported and you want to create a new vehicle profile.
 
@@ -24,7 +24,7 @@ Use **Advanced → Signal Discovery** only when your car is not yet supported an
 
 1. **Park the car safely** (gear in Park/Neutral, handbrake engaged).
 2. Keep propulsion off. Follow the vehicle manual for accessory power. Stop if the controls cannot be used safely.
-3. **Always test in Preview Only mode first** so your car does not send unintended gamepad or keyboard inputs while you calibrate.
+3. **Always test in Input preview mode first** so your car does not send unintended gamepad or keyboard inputs while you calibrate.
 
 ---
 
@@ -49,4 +49,4 @@ Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU 
 ### Step D — Export & Share Your Profile
 1. Enter your car's **Make** and **Model** at the bottom of the Discovery page and click **Save & Copy PR JSON**.
 2. Fill in `signals` (decoded byte offset, length, signedness, endianness, scale) and `identification` (`vin_wmi`, `ecu_fingerprints` from `22 F1 87`) following [vehicle-profile.schema.json](../profiles/schema/vehicle-profile.schema.json).
-3. Test it via **Vehicles → Import JSON** in **Preview Only** mode, then open a Pull Request (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
+3. Test it via **Vehicles → Import JSON** in **Input preview** mode, then open a Pull Request (see [CONTRIBUTING.md](../CONTRIBUTING.md)).

@@ -1,4 +1,4 @@
-import type { BindingPreset, PlatformCapabilities, PrerequisiteItem } from "./types";
+import type { BindingPreset, PlatformCapabilities, PrerequisiteItem, VehicleProfile, TelemetrySnapshot } from "./types";
 
 export const baudRates = [38400, 115200, 230400, 500000];
 
@@ -9,6 +9,34 @@ export function presetName(preset: BindingPreset) {
     case "hybrid_sim": return "Hybrid";
     default: return preset.name;
   }
+}
+
+export function presetExplanation(preset: BindingPreset) {
+  switch (preset.id) {
+    case "xbox360_default":
+      return "Analog steering and pedals. Turn the wheel or press a pedal halfway for partial input.";
+    case "keyboard_wasd":
+      return "Steering and pedals act like keys. Once you cross a threshold, the key is fully pressed. There’s no gradual steering or braking.";
+    case "hybrid_sim":
+      return "Steering is analog. The pedals act like keys, so acceleration and braking are either on or off.";
+    default:
+      return preset.description;
+  }
+}
+
+export function previewIssue(
+  preset: BindingPreset | null,
+  profile: VehicleProfile | null,
+  telemetry: TelemetrySnapshot,
+  capabilities: PlatformCapabilities | null,
+  prerequisites: PrerequisiteItem[],
+) {
+  if (!telemetry.connected) return "Waiting for the vehicle to reconnect.";
+  const issue = outputIssue(preset ?? undefined, capabilities, prerequisites);
+  if (issue) return issue;
+  const mapped = preset?.bindings.some(({enabled, signal}) => enabled && profile?.signals[signal]?.enabled &&
+    (Object.hasOwn(telemetry.signals, signal) || Object.hasOwn(telemetry.digital_signals, signal)));
+  return mapped ? null : "No mapped input is responding. Check the vehicle and controls.";
 }
 
 export function outputIssue(preset: BindingPreset | undefined, capabilities: PlatformCapabilities | null, prerequisites: PrerequisiteItem[]) {

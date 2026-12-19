@@ -2,8 +2,9 @@ import { useEffect, useState, useCallback } from "react";
 import { Gauge, Sliders, Car, Radar, Settings, ScrollText } from "lucide-react";
 import appIcon from "../assets/icon.svg";
 import { api } from "./api";
-import { lastSetup, outputIssue, rememberSetup } from "./setup";
+import { lastSetup, outputIssue, previewIssue, rememberSetup } from "./setup";
 import { HelpPopover } from "./components/HelpPopover";
+import { EnableOutput } from "./components/EnableOutput";
 import { DrivePage } from "./pages/DrivePage";
 import { BindingsPage } from "./pages/BindingsPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
@@ -53,6 +54,7 @@ export default function App() {
   const [ports, setPorts] = useState<SerialPortInfo[]>([]);
   const [selectedPort, setSelectedPort] = useState("");
   const [baudRate, setBaudRate] = useState(() => lastSetup()?.baud ?? 115200);
+  const [capturing, setCapturing] = useState(false);
   const [commandError, setCommandError] = useState("");
 
   const [profiles, setProfiles] = useState<LoadedProfile[]>([]);
@@ -110,7 +112,8 @@ export default function App() {
         const saved = lastSetup()?.preset;
         const preferred = [saved, "xbox360_default", "keyboard_wasd"];
         const usable = preferred.find(id => !outputIssue(list.find(p => p.id === id), caps, required));
-        setSelectedPresetId(cur => cur || usable || list[0]?.id || "");
+        const fallback = list.find(p => p.id === (caps.supports_gamepad ? "xbox360_default" : "keyboard_wasd"));
+        setSelectedPresetId(cur => cur || usable || fallback?.id || list[0]?.id || "");
       }).catch(e => setTelemetry(prev => ({ ...prev, error: String(e) })));
 
     let unlistenTelemetry: (() => void) | undefined;
@@ -149,6 +152,9 @@ export default function App() {
   const activeProfile =
     profiles.find((p) => p.profile.id === selectedProfileId)?.profile ?? null;
   const activePreset = presets.find((p) => p.id === selectedPresetId) ?? null;
+  const blocked = telemetry.running && !telemetry.live
+    ? previewIssue(activePreset, activeProfile, telemetry, capabilities, prerequisites)
+    : null;
   const errorLogCount = logs.filter((l) => l.level === "error").length;
 
   const startPreview = async (profileId: string) => {
@@ -231,6 +237,10 @@ export default function App() {
       await api.stopSession();
       setTelemetry(EMPTY_TELEMETRY);
     }
+    if (selectedPort && !connecting && (!telemetry.running || nextId !== selectedProfileId)) {
+      setDetection({ matches: detection?.matches ?? [], ecu_part_numbers: detection?.ecu_part_numbers ?? {} });
+      setTelemetry({ ...EMPTY_TELEMETRY, status: "Manual setup" });
+    }
     setSelectedProfileId(nextId);
   });
 
@@ -281,7 +291,7 @@ export default function App() {
         </div>
 
         <button className={`nav-btn ${tab === "drive" ? "active" : ""}`} onClick={() => setTab("drive")}>
-          <Gauge size={16} /> Drive
+          <Gauge size={16} /> Dashboard
         </button>
         <button
           className={`nav-btn ${tab === "bindings" ? "active" : ""}`}
@@ -332,7 +342,13 @@ export default function App() {
                   title="Update Rate (Hz)"
                   body="Completed controller updates per second. Each update can include several vehicle readings."
                 />
-                {telemetry.live && <button className="btn btn-danger btn-sm" onClick={() => runCommand(() => api.setSessionDryRun(true))}>Stop output</button>}
+                {telemetry.live ? (
+                  <button className="btn btn-danger btn-sm" onClick={() => runCommand(() => api.setSessionDryRun(true))}>
+                    Stop output
+                  </button>
+                ) : (
+                  <EnableOutput disabled={!!blocked || capturing} onEnable={() => runCommand(() => api.setSessionDryRun(false))}/>
+                )}
                 <button className="btn btn-sm" onClick={handleDisconnect}>Disconnect</button>
               </>
             )}
@@ -342,6 +358,7 @@ export default function App() {
         <main className="page-scroll">
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
           {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
+          {blocked && !telemetry.error && <div role="status" className="alert warn">{blocked}</div>}
           {tab === "drive" && (
             <DrivePage
               ports={ports}
@@ -349,7 +366,6 @@ export default function App() {
               setSelectedPort={setSelectedPort}
               baudRate={baudRate}
               setBaudRate={setBaudRate}
-              onEnable={() => runCommand(() => api.setSessionDryRun(false))}
               profiles={profiles}
               selectedProfileId={selectedProfileId}
               presets={presets}
@@ -364,17 +380,11 @@ export default function App() {
               onRefreshPrereqs={() => refreshPrereqs().catch(e => setTelemetry(prev => ({ ...prev, error: String(e) })))}
               onOpenVehicles={() => setTab("profiles")}
               onDiscovery={() => setTab("discovery")}
-              onManual={() => {
-                setDetection({ matches: [], ecu_part_numbers: {} });
-                setTelemetry({ ...EMPTY_TELEMETRY, status: "Manual setup" });
-                if (!selectedProfileId) setTab("profiles");
-              }}
               onScanVehicle={handleScanVehicle}
               onConfirmAndStart={() => handleConfirmAndStart(selectedProfileId)}
               onCancelDetection={() => {
                 setDetection(null);
                 setTelemetry(EMPTY_TELEMETRY);
-
               }}
               onTapA={() => runCommand(api.triggerTapA)}
               onOpenControls={() => setTab("bindings")}
@@ -391,6 +401,7 @@ export default function App() {
               onSelectPreset={handleSelectPreset}
               onChangePreset={handleChangePreset}
               onSavePreset={handleSavePreset}
+              onCaptureChange={setCapturing}
               onGoToDrive={() => setTab("drive")}
               onOpenVehicles={() => setTab("profiles")}
             />

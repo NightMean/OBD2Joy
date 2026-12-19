@@ -33,10 +33,10 @@
 ## Getting Started
 
 1. Secure the vehicle with the parking brake. Keep the engine and propulsion off, including READY mode on a hybrid or EV. Follow the vehicle manual for accessory power. Never play while driving.
-2. Connect a USB adapter or pair a Bluetooth serial adapter. On Windows, **Open Bluetooth settings** opens the pairing page. Return to the app and check the suggested port. Change **Adapter speed** only if required.
-3. Select **Connect & identify**. Check the detected model and signal responses. Use **Choose another vehicle** for the searchable catalog. If detection fails, use **Select vehicle manually** for a known profile or **Discovery** for advanced troubleshooting.
-4. Choose Xbox 360, Keyboard or Hybrid. Use **Customize controls** to edit the mappings. Select **Test controls** and verify that each physical control moves the right indicator. A previously matched setup can return directly to preview after a fresh scan.
-5. Select **Enable game output** when the controls respond correctly. Accept the parked-use notice. Select **Don’t show again** to skip it on this device. The app does not check the parking state. Check **Settings** for missing drivers.
+2. Open **Dashboard**. Connect a USB adapter or pair a Bluetooth serial adapter. On Windows, **Open Bluetooth settings** opens the pairing page. Return to the app and check the suggested port. Change **Adapter speed** only if required.
+3. Select **Connect & identify**. Check the detected model and signal responses. Use **Select vehicle manually** to search the vehicle database. Use **Discovery** for advanced troubleshooting.
+4. The app restores your last usable preset. On first use it prefers **Xbox 360** for analog steering and pedals. **Keyboard** uses on/off key presses. **Hybrid** combines analog steering with keyboard pedals. Use **Customize controls** to edit the mappings. Select **Test controls** and verify that each physical control moves the right indicator. A previously matched setup can return directly to preview after a fresh scan.
+5. When the controls respond correctly, select **Enable game output** in the top bar on any tab. Accept the parked-use notice. Select **Don’t show again** to skip it on this device. The app does not check the parking state. Check **Settings** for missing drivers.
 6. **Stop output** returns to preview from any tab. **Disconnect** also closes the vehicle session. If the adapter reconnects after an error, check the inputs and enable output again.
 
 The app sends diagnostic read requests to the car, including during preview. It restricts the allowed addresses and operations in the [Rust read policy](src-tauri/src/vehicle/policy.rs). A response alone cannot confirm correct sensor identification. Preview keeps virtual keyboard and controller output off.
