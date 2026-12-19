@@ -36,7 +36,7 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "../profiles/**/*": "profiles/",
+      "../profiles/": "vehicle-profiles/",
       "../presets/**/*": "presets/"
     }
   },

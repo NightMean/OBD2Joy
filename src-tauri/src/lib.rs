@@ -44,7 +44,8 @@ pub struct AppBuildInfo {
 
 fn resolve_resource_dir(app: &AppHandle, sub: &str) -> PathBuf {
     if let Ok(res_dir) = app.path().resource_dir() {
-        let candidate = res_dir.join(sub);
+        // Use the directory bundle, ignoring flattened files left by earlier installs.
+        let candidate = res_dir.join(if sub == "profiles" { "vehicle-profiles" } else { sub });
         if candidate.exists() {
             return candidate;
         }
