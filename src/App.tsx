@@ -1,8 +1,10 @@
 import { useEffect, useState, useCallback } from "react";
-import { Gauge, Sliders, Car, Radar, Settings, ScrollText } from "lucide-react";
+import { Gauge, Sliders, Car, Radar, Settings, ScrollText, CircleHelp } from "lucide-react";
 import appIcon from "../assets/icon.svg";
 import { api } from "./api";
 import { lastSetup, outputIssue, previewIssue, rememberSetup } from "./setup";
+import { help } from "./locales/en/help";
+import { HelpPage } from "./pages/HelpPage";
 import { HelpPopover } from "./components/HelpPopover";
 import { EnableOutput } from "./components/EnableOutput";
 import { DrivePage } from "./pages/DrivePage";
@@ -23,7 +25,7 @@ import type {
   TelemetrySnapshot,
 } from "./types";
 
-type Tab = "drive" | "bindings" | "profiles" | "logs" | "settings" | "discovery";
+type Tab = "drive" | "bindings" | "profiles" | "logs" | "settings" | "discovery" | "help";
 
 const EMPTY_TELEMETRY: TelemetrySnapshot = {
   running: false,
@@ -316,6 +318,9 @@ export default function App() {
           <Radar size={16} /> Discovery
         </button>
 
+        <button className={`nav-btn nav-help ${tab === "help" ? "active" : ""}`} onClick={() => setTab("help")}>
+          <CircleHelp size={16} /> {help.title}
+        </button>
         <div className="sidebar-footer">
           <span className="mono">{buildInfo ? `v${buildInfo.version}` : "v0.1.0"}</span>
           <span>{capabilities ? capabilities.os : ""}</span>
@@ -335,12 +340,15 @@ export default function App() {
           <div className="row" style={{ gap: 10 }}>
             {telemetry.running && (
               <>
-                <span className="mono muted" title="Controller update rate">
+                <span className="mono muted" title={help.hzTitle}>
                   {telemetry.hz.toFixed(1)} Hz
                 </span>
                 <HelpPopover
-                  title="Update Rate (Hz)"
-                  body="Completed controller updates per second. Each update can include several vehicle readings."
+                  title={help.hzTitle}
+                  body={telemetry.hz > 0
+                    ? `${help.hzExplanation} ${help.interval(Math.round(1000 / telemetry.hz))}`
+                    : help.hzExplanation}
+                  action={tab === "help" ? undefined : { label: help.open, onClick: () => setTab("help") }}
                 />
                 {telemetry.live ? (
                   <button className="btn btn-danger btn-sm" onClick={() => runCommand(() => api.setSessionDryRun(true))}>
@@ -423,6 +431,8 @@ export default function App() {
               onImportProfileJson={handleImportProfileJson}
             />
           )}
+
+          {tab === "help" && <HelpPage />}
 
           {tab === "logs" && <LogsPage logs={logs} onClear={handleClearLogs} />}
 

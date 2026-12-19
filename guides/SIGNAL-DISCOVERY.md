@@ -2,7 +2,7 @@
 
 Most users do not need this page — if your car is already in the **Vehicles** database (or shares a platform like VAG MQB), use **Connect & identify** on the **Dashboard**.
 
-Use **Advanced → Signal Discovery** only when your car is not yet supported and you want to create a new vehicle profile.
+Use **Advanced → Discovery** only when your car is not yet supported and you want to create a new vehicle profile.
 
 > [!TIP]
 > Want an AI assistant (ChatGPT, Claude, Gemini) to walk you through this step-by-step? Paste [LLM-MAPPING-PROMPT.md](LLM-MAPPING-PROMPT.md) into your chat and share your car's make, model, year, and scan output.
@@ -31,10 +31,10 @@ Use **Advanced → Signal Discovery** only when your car is not yet supported an
 ## 3. Step-by-Step Discovery Workflow
 
 ### Step A — Check Standard Accelerator First
-Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Select **Generic OBD-II Standard Fallback** from the vehicle catalog and press the gas pedal to confirm.
+Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Select a serial port on **Dashboard**, choose **Select vehicle manually** and search for **Generic OBD-II Standard Fallback**. Choose **Use This Vehicle → Test controls** and check the accelerator in preview. Select **Disconnect** before opening Discovery.
 
 ### Step B — Scan an ECU for Readable DIDs
-1. Open **Advanced → Signal Discovery** (keep **Passive CAN** unchecked for gateway cars).
+1. Open **Advanced → Discovery** (keep **Passive CAN** unchecked for gateway cars).
 2. Use only [approved diagnostic pairs](../src-tauri/src/vehicle/policy.rs) and at most 256 DIDs per scan. Enter the target ECU's **TX Header** and **RX Header**, and a small **DID Range** (for example, `1800-1820`).
 3. Click **Scan Range** to see which DIDs respond and how many bytes they return.
 
@@ -47,6 +47,6 @@ Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU 
    - **Motor / rotor angle:** Stays offset (e.g., `-80°`) when the wheel is straight. Center should read near `0`.
 
 ### Step D — Export & Share Your Profile
-1. Enter your car's **Make** and **Model** at the bottom of the Discovery page and click **Save & Copy PR JSON**.
+1. Stop Live Watch. Enter your car's **Make** and **Model** and select **Save & Copy Template**. Choose a unique name because this replaces any local profile with the same ID. Paste the template into a JSON file in a text editor. It has no signal definitions yet.
 2. Fill in `signals` (decoded byte offset, length, signedness, endianness, scale) and `identification` (`vin_wmi`, `ecu_fingerprints` from `22 F1 87`) following [vehicle-profile.schema.json](../profiles/schema/vehicle-profile.schema.json).
 3. Test it via **Vehicles → Import JSON** in **Input preview** mode, then open a Pull Request (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
