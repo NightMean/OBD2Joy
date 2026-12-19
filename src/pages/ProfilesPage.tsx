@@ -59,6 +59,7 @@ export function ProfilesPage({
   const enabledSignals = Object.entries(inspected?.profile.signals ?? {}).filter(([, signal]) => signal.enabled);
 
   const handleSync = async () => {
+    setSyncReport(null);
     setSyncing(true);
     setError(null);
     setNotice(null);
@@ -73,6 +74,7 @@ export function ProfilesPage({
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSyncReport(null);
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -162,15 +164,10 @@ export function ProfilesPage({
       {syncReport && (
         <div className="alert">
           <div>
-            Synced {syncReport.synced_ids.length} profile(s) from GitHub.
+            {vehicles.syncResult(syncReport.synced_ids.length, syncReport.retained)}
             {syncReport.requires_app_update.length > 0 && (
               <div style={{ marginTop: 4, color: "#fde047" }}>
                 Requires newer OBD2Joy version: {syncReport.requires_app_update.join(", ")}
-              </div>
-            )}
-            {syncReport.errors.length > 0 && (
-              <div style={{ marginTop: 4, color: "#fca5a5" }}>
-                Errors: {syncReport.errors.join("; ")}
               </div>
             )}
           </div>
@@ -279,6 +276,7 @@ export function ProfilesPage({
                 </span>
               </div>
 
+              {inspected.layer === "retained" && <div className="alert">{vehicles.retained}</div>}
               {inspected.profile.meta.notes && (
                 <p className="muted" style={{ lineHeight: 1.55, fontSize: 13 }}>
                   {inspected.profile.meta.notes}

@@ -1,5 +1,5 @@
 export type ProfileStatus = "verified" | "community" | "experimental" | "base" | "generic";
-export type ProfileLayer = "bundled" | "synced" | "user";
+export type ProfileLayer = "bundled" | "synced" | "retained" | "user";
 export type MatchTier = "verified" | "compatible_unverified" | "generic_fallback";
 
 export interface ProfileMeta {
@@ -263,5 +263,5 @@ export interface SnifferDiffEvent {
 export interface ProfileSyncReport {
   synced_ids: string[];
   requires_app_update: string[];
-  errors: string[];
+  retained: number;
 }

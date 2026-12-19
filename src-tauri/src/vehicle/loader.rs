@@ -30,6 +30,7 @@ pub enum ProfileError {
 pub enum ProfileLayer {
     Bundled,
     Synced,
+    Retained,
     User,
 }
 
@@ -41,9 +42,9 @@ pub struct LoadedProfile {
 }
 
 /// Manages layered vehicle profile directories and resolves `extends` inheritance.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct ProfileRepository {
-    raw: BTreeMap<String, LoadedProfile>,
+    pub(crate) raw: BTreeMap<String, LoadedProfile>,
 }
 
 impl ProfileRepository {
@@ -54,6 +55,15 @@ impl ProfileRepository {
     /// Recursively load all `.json` vehicle profiles from `dir` into `layer`,
     /// skipping `index.json` and anything inside `schema/`.
     pub fn load_dir(&mut self, dir: &Path, layer: ProfileLayer) -> Result<usize, ProfileError> {
+        self.load_files(dir, layer, &mut |err| Err(err))
+    }
+
+    pub fn load_files(
+        &mut self,
+        dir: &Path,
+        layer: ProfileLayer,
+        on_invalid: &mut impl FnMut(ProfileError) -> Result<(), ProfileError>,
+    ) -> Result<usize, ProfileError> {
         if !dir.exists() {
             return Ok(0);
         }
@@ -85,31 +95,51 @@ impl ProfileRepository {
                     continue;
                 }
 
-                let text = fs::read_to_string(&path).map_err(|source| ProfileError::Io {
-                    path: path.clone(),
-                    source,
-                })?;
-                let profile: VehicleProfile =
-                    serde_json::from_str(&text).map_err(|source| ProfileError::Json {
+                let result = fs::read_to_string(&path)
+                    .map_err(|source| ProfileError::Io {
                         path: path.clone(),
                         source,
-                    })?;
-                policy::profile(&profile).map_err(|reason| ProfileError::Invalid {
-                    id: profile.id.clone(),
-                    reason,
-                })?;
-                self.raw.insert(
-                    profile.id.clone(),
-                    LoadedProfile {
-                        profile,
-                        layer,
-                        source_path: path,
-                    },
-                );
+                    })
+                    .and_then(|text| self.insert(&text, layer, path));
+                if let Err(error) = result {
+                    on_invalid(error)?;
+                    continue;
+                }
                 count += 1;
             }
         }
         Ok(count)
+    }
+
+    pub fn insert(
+        &mut self,
+        text: &str,
+        layer: ProfileLayer,
+        path: PathBuf,
+    ) -> Result<(), ProfileError> {
+        let mut profile: VehicleProfile =
+            serde_json::from_str(text).map_err(|source| ProfileError::Json {
+                path: path.clone(),
+                source,
+            })?;
+        policy::profile(&profile).map_err(|reason| ProfileError::Invalid {
+            id: profile.id.clone(),
+            reason,
+        })?;
+        if layer == ProfileLayer::User
+            && profile.meta.status == super::schema::ProfileStatus::Verified
+        {
+            profile.meta.status = super::schema::ProfileStatus::Community;
+        }
+        self.raw.insert(
+            profile.id.clone(),
+            LoadedProfile {
+                profile,
+                layer,
+                source_path: path,
+            },
+        );
+        Ok(())
     }
 
     pub fn list_ids(&self) -> Vec<String> {
@@ -135,6 +165,12 @@ impl ProfileRepository {
         id: &str,
         visited: &mut HashSet<String>,
     ) -> Result<LoadedProfile, ProfileError> {
+        if visited.len() >= 32 {
+            return Err(ProfileError::Invalid {
+                id: id.into(),
+                reason: "Profile inheritance exceeds 32 levels.".into(),
+            });
+        }
         if !visited.insert(id.to_string()) {
             return Err(ProfileError::InheritanceCycle { id: id.to_string() });
         }
@@ -209,7 +245,11 @@ mod tests {
         );
 
         let base = repo.raw.get_mut("vag/mqb_base").unwrap();
-        base.profile.transport.as_mut().unwrap().low_priority_every_n = 13;
+        base.profile
+            .transport
+            .as_mut()
+            .unwrap()
+            .low_priority_every_n = 13;
         let octavia = repo.resolve("vag/skoda_octavia_mk3").unwrap();
         assert_eq!(octavia.profile.transport.unwrap().low_priority_every_n, 13);
         let child = repo.raw.get_mut("vag/skoda_octavia_mk3").unwrap();
