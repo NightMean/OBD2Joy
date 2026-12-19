@@ -173,6 +173,7 @@ export interface PlatformCapabilities {
   os: string;
   supports_gamepad: boolean;
   supports_keyboard: boolean;
+  keyboard_codes: string[];
   gamepad_note?: string;
 }
 

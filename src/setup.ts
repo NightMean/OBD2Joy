@@ -1,3 +1,4 @@
+import { settings } from "./locales/en/settings";
 import { bindingAvailable } from "./bindings";
 import type { BindingPreset, PlatformCapabilities, PrerequisiteItem, VehicleProfile, TelemetrySnapshot } from "./types";
 
@@ -49,8 +50,22 @@ export function previewIssue(
   return mapped ? null : "No mapped input is responding. Check the vehicle and controls.";
 }
 
+export function unsupportedKey(preset: BindingPreset, capabilities: PlatformCapabilities | null, profile?: VehicleProfile | null) {
+  if (!capabilities) return null;
+  for (const binding of preset.bindings) {
+    if (!binding.enabled || (profile && !bindingAvailable(profile, binding))) continue;
+    const target = binding.target;
+    if (target.type === "keyboard_key" && !capabilities.keyboard_codes.includes(target.key)) {
+      return settings.unsupportedKey(target.key);
+    }
+  }
+  return null;
+}
+
 export function outputIssue(preset: BindingPreset | undefined, capabilities: PlatformCapabilities | null, prerequisites: PrerequisiteItem[], profile?: VehicleProfile | null) {
   if (!preset) return "Choose a control preset.";
+  const keyIssue = unsupportedKey(preset, capabilities, profile);
+  if (keyIssue) return keyIssue;
   const gamepad = preset.bindings.some(b => b.enabled && (!profile || bindingAvailable(profile, b)) && b.target.type !== "keyboard_key");
   if (gamepad && capabilities && !capabilities.supports_gamepad) return capabilities.gamepad_note || "Gamepad output unavailable.";
   const missing = prerequisites.find(item => item.status === "missing" && (gamepad || item.id !== "vigembus"));

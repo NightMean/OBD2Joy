@@ -403,6 +403,7 @@ export default function App() {
 
           {tab === "bindings" && (
             <BindingsPage
+              capabilities={capabilities}
               connected={telemetry.running}
               telemetry={telemetry}
               presets={presets}
