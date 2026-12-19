@@ -49,6 +49,7 @@ pub struct ControllerRuntime {
 impl ControllerRuntime {
     pub fn start(app: AppHandle, cfg: SessionConfig) -> Result<Self, String> {
         crate::vehicle::policy::profile(&cfg.profile)?;
+        let adapter_config = cfg.profile.transport.clone().ok_or("Resolve the vehicle profile before starting preview.")?;
         let stop_flag = Arc::new(AtomicBool::new(false));
         let dry_run = Arc::new(AtomicBool::new(cfg.dry_run));
         let engine = Arc::new(Mutex::new(MappingEngine::new(cfg.preset.clone())));
@@ -75,7 +76,7 @@ impl ControllerRuntime {
                     ))
                 };
 
-                if let Err(err) = transport.initialize(&cfg.profile.transport) {
+                if let Err(err) = transport.initialize(&adapter_config) {
                     let _ = app.emit(
                         "telemetry",
                         TelemetrySnapshot {
@@ -94,11 +95,11 @@ impl ControllerRuntime {
                     return;
                 }
 
-                let passive_mode = cfg.profile.transport.mode == TransportMode::PassiveCan;
+                let passive_mode = adapter_config.mode == TransportMode::PassiveCan;
                 if passive_mode {
                     if let Err(err) = transport.start_passive_monitor(
-                        &cfg.profile.transport.passive_can_filter,
-                        &cfg.profile.transport.passive_can_mask,
+                        &adapter_config.passive_can_filter,
+                        &adapter_config.passive_can_mask,
                     ) {
                         let _ = app.emit(
                             "telemetry",
@@ -128,7 +129,7 @@ impl ControllerRuntime {
                 let mut hz_start = Instant::now();
                 let mut last_hz = 0.0;
                 let mut last_emit = Instant::now();
-                let low_every = cfg.profile.transport.low_priority_every_n.max(1) as u64;
+                let low_every = adapter_config.low_priority_every_n.max(1) as u64;
 
                 while !stop_clone.load(Ordering::Relaxed) {
                     let now = Instant::now();
@@ -252,11 +253,11 @@ impl ControllerRuntime {
                         );
                         transport.close();
                         thread::sleep(Duration::from_secs(1));
-                        let retry = transport.initialize(&cfg.profile.transport).and_then(|_| {
+                        let retry = transport.initialize(&adapter_config).and_then(|_| {
                             if passive_mode {
                                 transport.start_passive_monitor(
-                                    &cfg.profile.transport.passive_can_filter,
-                                    &cfg.profile.transport.passive_can_mask,
+                                    &adapter_config.passive_can_filter,
+                                    &adapter_config.passive_can_mask,
                                 )
                             } else {
                                 Ok(())
