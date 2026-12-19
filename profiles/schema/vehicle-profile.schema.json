@@ -50,7 +50,20 @@
           "type": "array",
           "items": { "type": "string" }
         },
-        "notes": { "type": "string" }
+        "notes": { "type": "string" },
+        "tips": {
+          "type": "array", "maxItems": 12,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["question", "answer"],
+            "properties": {
+              "question": { "type": "string", "maxLength": 160, "pattern": "\\S" },
+              "answer": { "type": "string", "maxLength": 1200, "pattern": "\\S" },
+              "signal": { "type": "string", "minLength": 1 },
+              "jpeg": { "type": "string", "maxLength": 200000, "pattern": "^/9j/[A-Za-z0-9+/]*={0,2}$" }
+            }
+          }
+        }
       }
     },
     "identification": {

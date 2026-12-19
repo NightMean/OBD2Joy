@@ -72,6 +72,8 @@ The app sends diagnostic read requests to the car, including during preview. It 
 
 To test a contribution, download the **Raw** JSON file from the proposed change on GitHub. Disconnect and select **Vehicles → Import JSON**. Check any replacement prompt, select **Use This Vehicle** and test the controls in preview. An imported file cannot grant itself verified status. For a profile that depends on an unavailable base, ask the contributor for **Vehicles → Export JSON**. This saves a standalone copy in Downloads with the inherited inputs included. Review notes and pictures before sharing the file.
 
+Open **Vehicle tips** in Vehicles for model-specific questions. Tips for one input also appear under **Car Input** in Controls. Expand a question to see its answer and optional picture. Pictures travel inside the JSON and work offline.
+
 Search **Vehicles** by make, model, platform or tested transmission. For example, search for `Octavia DSG`. **Vehicles → Technical details** shows which transmissions have been tested. The [Octavia Mk3 profile](profiles/vag/skoda_octavia_mk3.json) was tested with DSG. This describes the test car. OBD2Joy does not detect your gearbox or exclude other transmissions.
 
 Check **Enabled controls**, then use **Dashboard → Connect & identify → Test controls**. Check each input separately. If detection chooses the wrong profile, select the vehicle manually. The generic profile tries the accelerator only. Steering, brake and cabin buttons need vehicle-specific readings.

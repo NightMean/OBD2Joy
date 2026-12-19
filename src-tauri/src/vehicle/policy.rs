@@ -84,6 +84,37 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
                 .into(),
         );
     }
+    if p.meta.tips.len() > 12 {
+        return Err("A vehicle can have at most 12 tips.".into());
+    }
+    for tip in &p.meta.tips {
+        if tip.question.trim().is_empty()
+            || tip.answer.trim().is_empty()
+            || tip.question.chars().count() > 160
+            || tip.answer.chars().count() > 1200
+        {
+            return Err("Provide a short question and answer for each vehicle tip.".into());
+        }
+        if let Some(jpeg) = &tip.jpeg {
+            if jpeg.len() > 200_000
+                || !jpeg.starts_with("/9j/")
+                || jpeg.len() % 4 != 0
+                || !jpeg
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'/' | b'+' | b'='))
+            {
+                return Err("Use a small embedded JPEG for each control picture.".into());
+            }
+        }
+        if p.extends.is_none()
+            && tip
+                .signal
+                .as_ref()
+                .is_some_and(|id| !p.signals.contains_key(id))
+        {
+            return Err("Vehicle tip refers to an unknown input.".into());
+        }
+    }
     if let Some(config) = &p.transport {
         transport(config)?;
     }

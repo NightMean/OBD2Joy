@@ -2,7 +2,15 @@ export type ProfileStatus = "verified" | "community" | "experimental" | "base" |
 export type ProfileLayer = "bundled" | "synced" | "retained" | "user";
 export type MatchTier = "verified" | "compatible_unverified" | "generic_fallback";
 
+export interface VehicleTip {
+  question: string;
+  answer: string;
+  signal?: string;
+  jpeg?: string;
+}
+
 export interface ProfileMeta {
+  tips?: VehicleTip[];
   make: string;
   model: string;
   years?: [number, number];
