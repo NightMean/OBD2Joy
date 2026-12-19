@@ -276,12 +276,13 @@ fn start_sniffer(
     app: AppHandle,
     state: State<'_, AppState>,
     request: SnifferRequest,
+    on_error: tauri::ipc::Channel<()>,
 ) -> Result<(), String> {
     let mut guard = state.sniffer.lock().map_err(|e| e.to_string())?;
     if let Some(mut existing) = guard.take() {
         existing.stop();
     }
-    *guard = Some(SnifferHandle::start(app, request)?);
+    *guard = Some(SnifferHandle::start(app, request, on_error)?);
     Ok(())
 }
 

@@ -3,6 +3,7 @@ export const discovery = {
   addTip: "Add tip", question: "Question", answer: "Answer",
   photo: "Optional photo. Use your own image and remove personal details before sharing.",
   photoError: "Choose a smaller JPEG or PNG under 8 MB.",
+  stopped: "Live Watch stopped. Check the adapter and the selected port on Dashboard, then try again.",
   title: "Create a vehicle profile",
   intro: "Name the vehicle and add inputs from Live Watch, or copy instructions for an AI assistant. Nothing is sent automatically.",
   make: "Make", model: "Model and generation", input: "Control name", source: "Reading",
