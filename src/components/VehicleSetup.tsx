@@ -28,7 +28,7 @@ interface Props {
   onCancelDetection: () => void;
   onOpenVehicles: () => void;
   onOpenControls: () => void;
-  onDiscovery: () => void;
+  onDiscovery?: () => void;
 }
 
 export function VehicleSetup(p: Props) {
@@ -82,7 +82,7 @@ export function VehicleSetup(p: Props) {
         {connecting ? <p role="status">Checking the adapter and reading vehicle data…</p> :
           selectedPort && <div className="row">
             {browse}
-            {p.error && <button className="btn btn-sm" onClick={p.onDiscovery}>Open Discovery</button>}
+            {p.error && p.onDiscovery && <button className="btn btn-sm" onClick={p.onDiscovery}>Open Discovery</button>}
           </div>}
         <button className="btn btn-primary" disabled={connecting || !selectedPort} onClick={p.onScanVehicle}>
           {connecting ? "Connecting…" : "Connect & identify"} <ChevronRight size={16}/>
@@ -106,7 +106,7 @@ export function VehicleSetup(p: Props) {
       <div className="row setup-actions">
         <div>
           <h1>{profile ? `${profile.meta.make} ${profile.meta.model}` : "No supported controls found"}</h1>
-          <p>{!profile ? "Choose a known vehicle profile or use Discovery to investigate available signals." :
+          <p>{!profile ? vehicles.unsupported :
             !match || detection.recommended_profile_id !== profile.id ? "Selected manually from the vehicle database." :
             match.tier === "generic_fallback" ? "Partial support. Only standard OBD-II readings were found." :
             match.tier === "verified" ? "Detected automatically using the vehicle database." :
@@ -145,7 +145,7 @@ export function VehicleSetup(p: Props) {
           <button className="btn" onClick={p.onOpenControls} disabled={connecting}><Sliders size={14}/> Customize controls</button>
           <button className="btn btn-primary" disabled={connecting || !preset || !Object.values(profile.signals).some(s => s.enabled)}
             onClick={p.onConfirmAndStart}>{connecting ? "Starting…" : "Test controls"} <ChevronRight size={16}/></button>
-        </div> : <button className="btn btn-primary" onClick={p.onDiscovery}>Open Discovery</button>}
+        </div> : p.onDiscovery && <button className="btn btn-primary" onClick={p.onDiscovery}>Open Discovery</button>}
       </div>
     </section>
   );

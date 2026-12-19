@@ -42,7 +42,7 @@ interface Props {
   onTapA: () => void;
   onOpenControls: () => void;
   onOpenVehicles: () => void;
-  onDiscovery: () => void;
+  onDiscovery?: () => void;
 }
 
 function normalizePercent(val: number, min: number, max: number): number {

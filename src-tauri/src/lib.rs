@@ -157,7 +157,6 @@ fn save_user_preset(app: AppHandle, preset: BindingPreset) -> Result<(), String>
     fs::write(dir.join(format!("{safe_id}.json")), json).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
 fn save_user_profile(app: AppHandle, profile: VehicleProfile) -> Result<String, String> {
     let state = app.state::<AppState>();
     let _guard = state.catalog.try_lock().map_err(|_| "A vehicle update is in progress.")?;
@@ -417,7 +416,6 @@ pub fn run() {
             list_profiles,
             list_presets,
             save_user_preset,
-            save_user_profile,
             import_user_profile_json,
             export_vehicle_profile,
             list_serial_ports,

@@ -1,0 +1,17 @@
+export const discovery = {
+  title: "Create a vehicle profile",
+  intro: "Name the vehicle and add inputs from Live Watch, or copy instructions for an AI assistant. Nothing is sent automatically.",
+  make: "Make", model: "Model and generation", input: "Control name", source: "Reading",
+  add: "Add input", byte: "Byte (from 0)", type: "Input type", button: "Button", axis: "Analog (one byte)",
+  bit: "Bit (from 0)", inverted: "Active when clear", min: "Minimum", max: "Maximum",
+  prompt: "Copy AI instructions", export: "Export JSON", remove: "Remove", template: "Export template",
+  copied: "Instructions copied. Review them before sharing. Only the vehicle name and inputs you added are included.",
+  exported: (path: string) => `Saved to ${path}. Import the file in Vehicles to test it in preview.`,
+  empty: "An empty template needs input definitions before you can use it in a game.",
+  watch: "Stop Live Watch to select a reading. Only add an input after you check what the byte or bit does.",
+  separate: "Export these inputs before changing transport mode.",
+  invalid: "Choose a unique control name, a valid byte and bit, or an increasing range from 0 to 255.",
+  name: "Enter the make and model using at least one letter or number in each field.",
+  clipboard: "Clipboard unavailable. See guides/LLM-MAPPING-PROMPT.md.",
+  inputHint: "Use Accelerator, Brake or Clutch for pedals. Ask the assistant about multi-byte inputs such as steering.",
+};

@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import { Radio, Search, Square, Download, HelpCircle } from "lucide-react";
+import { Radio, Search, Square, HelpCircle } from "lucide-react";
 import { api } from "../api";
-import type { DiscoveredDid, SnifferDiffEvent, VehicleProfile } from "../types";
+import { ProfileBuilder } from "../components/ProfileBuilder";
+import type { DiscoveredDid, SnifferDiffEvent } from "../types";
 
 interface Props {
   selectedPort: string;
   baudRate: number;
   simulate: boolean;
-  onProfileSaved: () => void;
 }
 
-export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved }: Props) {
+export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
   const [passiveCan, setPassiveCan] = useState(false);
   const [txHeader, setTxHeader] = useState("712");
   const [rxHeader, setRxHeader] = useState("77C");
@@ -25,20 +25,18 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
   const [error, setError] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(true);
 
-  // Quick profile export fields
-  const [make, setMake] = useState("");
-  const [model, setModel] = useState("");
-  const [exportMsg, setExportMsg] = useState<string | null>(null);
-
   useEffect(() => {
+    let disposed = false;
     let unlisten: (() => void) | undefined;
     api.onDiscoveryDiff((ev) => {
       setDiffs((prev) => [ev, ...prev].slice(0, 60));
     }).then((fn) => {
-      unlisten = fn;
+      if (disposed) fn(); else unlisten = fn;
     });
     return () => {
+      disposed = true;
       unlisten?.();
+      void api.stopSniffer().catch(e => console.error("Could not stop Discovery", e));
     };
   }, []);
 
@@ -65,8 +63,8 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
   const handleToggleWatch = async () => {
     setError(null);
     if (watching) {
-      await api.stopSniffer();
-      setWatching(false);
+      try { await api.stopSniffer(); setWatching(false); }
+      catch (e) { setError(String(e)); }
     } else {
       setDiffs([]);
       try {
@@ -88,51 +86,9 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
     }
   };
 
-  const handleExportTemplate = async () => {
-    const slug = (s: string) =>
-      s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "custom";
-    const id = `${slug(make)}/${slug(model)}`;
-    const draft: VehicleProfile = {
-      schema_version: 1,
-      min_app_version: "0.1.0",
-      id,
-      meta: {
-        make: make.trim() || "Custom Make",
-        model: model.trim() || "Custom Model",
-        status: "community",
-        contributors: [],
-        notes: "Created with OBD2Joy Discovery Wizard.",
-      },
-      identification: {
-        vin_wmi: [],
-        vin_regex: [],
-        ecu_fingerprints: [],
-      },
-      transport: {
-        protocol: "iso15765_11bit_500k",
-        mode: passiveCan ? "passive_can" : "uds_poll",
-        adaptive_timing: "ATAT2",
-        st_timeout_hex: "19",
-        low_priority_every_n: 5,
-        passive_can_filter: canFilter,
-        passive_can_mask: canMask,
-      },
-      signals: {},
-    };
-    try {
-      const json = await api.saveUserProfile(draft);
-      await navigator.clipboard?.writeText(json);
-      setExportMsg(`Saved template '${id}' locally. Add signal definitions and identification before importing the completed profile.`);
-      onProfileSaved();
-    } catch (e) {
-      setError(String(e));
-    }
-  };
-
   return (
     <>
       {error && <div className="alert err">{error}</div>}
-      {exportMsg && <div className="alert">{exportMsg}</div>}
 
       <div className="card">
         <div className="card-header">
@@ -152,8 +108,8 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
               <input
                 type="checkbox"
                 checked={passiveCan}
-                disabled={watching}
-                onChange={(e) => setPassiveCan(e.target.checked)}
+                disabled={watching || scanning}
+                onChange={(e) => { setDiffs([]); setScanResults([]); setPassiveCan(e.target.checked); }}
               />
               Passive CAN (ATMA)
             </label>
@@ -177,11 +133,11 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
             <>
               <div className="field" style={{ width: 100 }}>
                 <label>TX Header</label>
-                <input type="text" value={txHeader} onChange={(e) => setTxHeader(e.target.value)} />
+                <input type="text" value={txHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setTxHeader(e.target.value); }} />
               </div>
               <div className="field" style={{ width: 100 }}>
                 <label>RX Header</label>
-                <input type="text" value={rxHeader} onChange={(e) => setRxHeader(e.target.value)} />
+                <input type="text" value={rxHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setRxHeader(e.target.value); }} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label>DIDs / Range</label>
@@ -200,7 +156,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
                   type="text"
                   placeholder="e.g. 080"
                   value={canFilter}
-                  onChange={(e) => setCanFilter(e.target.value)}
+                  disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setCanFilter(e.target.value); }}
                 />
               </div>
               <div className="field" style={{ width: 140 }}>
@@ -209,7 +165,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
                   type="text"
                   placeholder="e.g. 7F0"
                   value={canMask}
-                  onChange={(e) => setCanMask(e.target.value)}
+                  disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setCanMask(e.target.value); }}
                 />
               </div>
             </>
@@ -217,6 +173,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
 
           <button
             className={`btn ${watching ? "btn-danger" : "btn-primary"}`}
+            disabled={scanning}
             onClick={handleToggleWatch}
           >
             {watching ? <Square size={14} /> : <Radio size={14} />}
@@ -293,37 +250,8 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
         )}
       </div>
 
-      <div className="card">
-        <div className="card-header">
-          <div className="card-title">Create a vehicle profile template</div>
-        </div>
-        <p className="muted" style={{ marginBottom: 12 }}>
-          Choose a unique make and model. This template replaces any local profile with the same ID.
-        </p>
-        <div className="row" style={{ alignItems: "flex-end" }}>
-          <div className="field" style={{ flex: 1 }}>
-            <label>Make</label>
-            <input
-              type="text"
-              placeholder="e.g. Ford"
-              value={make}
-              onChange={(e) => setMake(e.target.value)}
-            />
-          </div>
-          <div className="field" style={{ flex: 1 }}>
-            <label>Model</label>
-            <input
-              type="text"
-              placeholder="e.g. Focus Mk4"
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-            />
-          </div>
-          <button className="btn btn-primary" onClick={handleExportTemplate}>
-            <Download size={14} /> Save &amp; Copy Template
-          </button>
-        </div>
-      </div>
+      <ProfileBuilder passive={passiveCan} tx={txHeader} rx={rxHeader} filter={canFilter} mask={canMask}
+        disabled={watching || scanning} readings={diffs} />
     </>
   );
 }
