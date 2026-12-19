@@ -39,12 +39,13 @@
 2. Connect a USB adapter or pair a Bluetooth serial adapter. On Windows, **Open Bluetooth settings** opens the pairing page. Return to the app and check the suggested port. Change **Adapter speed** only if required.
 3. Select **Connect & identify**. Check the detected model and signal responses. Use **Choose another vehicle** for the searchable catalog. If detection fails, use **Select vehicle manually** for a known profile or **Discovery** for advanced troubleshooting.
 4. Choose Xbox 360, Keyboard or Hybrid. Use **Customize controls** to edit the mappings. Select **Test controls** and verify that each physical control moves the right indicator. A previously matched setup can return directly to preview after a fresh scan.
-5. Enable game output only when the controls respond correctly. Check **Settings** for missing drivers.
+5. Select **Enable game output** when the controls respond correctly. Accept the parked-use notice. Select **Don’t show again** to skip it on this device. The app does not check the parking state. Check **Settings** for missing drivers.
+6. **Stop output** returns to preview from any tab. **Disconnect** also closes the vehicle session. If the adapter reconnects after an error, check the inputs and enable output again.
 
 The app sends diagnostic read requests to the car, including during preview. It restricts the allowed addresses and operations in the [Rust read policy](src-tauri/src/vehicle/policy.rs). A response alone cannot confirm correct sensor identification. Preview keeps virtual keyboard and controller output off.
 
 > [!TIP]
-> When using remote-desktop or game-streaming software that supports controllers (such as Parsec or Moonlight), click **Tap A (3s)** in the HUD and switch focus to the remote window so the host registers Controller 1.
+> When using remote-desktop or game-streaming software that supports controllers (such as Parsec or Moonlight), enable controller output, select a 3s delay and click **Tap A** in the HUD and switch focus to the remote window so the host registers Controller 1.
 
 ## Building from Source
 

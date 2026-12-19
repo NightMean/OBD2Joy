@@ -1,6 +1,6 @@
+use super::game_output::GameOutput;
 use crate::mapping::engine::{MappingEngine, OutputFrame};
 use crate::mapping::schema::BindingPreset;
-use crate::output::create_output_backend;
 use crate::transport::elm327::Elm327Transport;
 use crate::transport::simulator::SimulatorTransport;
 use crate::transport::ObdTransport;
@@ -28,6 +28,7 @@ pub struct SessionConfig {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TelemetrySnapshot {
+    pub live: bool,
     pub running: bool,
     pub connected: bool,
     pub status: String,
@@ -52,18 +53,10 @@ impl ControllerRuntime {
         let dry_run = Arc::new(AtomicBool::new(cfg.dry_run));
         let engine = Arc::new(Mutex::new(MappingEngine::new(cfg.preset.clone())));
 
-        let enable_gamepad = engine
-            .lock()
-            .map(|e| e.preset_uses_gamepad())
-            .unwrap_or(false);
-        let enable_keyboard = engine
-            .lock()
-            .map(|e| e.preset_uses_keyboard())
-            .unwrap_or(false);
-
-        let mut output = create_output_backend(enable_gamepad, enable_keyboard, cfg.dry_run)
-            .map_err(|e| e.to_string())?;
-
+        if !cfg.dry_run {
+            return Err("Start in preview before enabling game output.".into());
+        }
+        let mut output = GameOutput::default();
         let stop_clone = Arc::clone(&stop_flag);
         let dry_run_clone = Arc::clone(&dry_run);
         let engine_clone = Arc::clone(&engine);
@@ -82,18 +75,11 @@ impl ControllerRuntime {
                     ))
                 };
 
-                let mode_label = if cfg.simulate {
-                    "Simulation"
-                } else if cfg.dry_run {
-                    "Preview (Dry-Run)"
-                } else {
-                    "Live"
-                };
-
                 if let Err(err) = transport.initialize(&cfg.profile.transport) {
                     let _ = app.emit(
                         "telemetry",
                         TelemetrySnapshot {
+                            live: false,
                             running: false,
                             connected: false,
                             status: "Connection failed".to_string(),
@@ -104,7 +90,7 @@ impl ControllerRuntime {
                             output: OutputFrame::default(),
                         },
                     );
-                    output.reset();
+                    output.stop();
                     return;
                 }
 
@@ -117,6 +103,7 @@ impl ControllerRuntime {
                         let _ = app.emit(
                             "telemetry",
                             TelemetrySnapshot {
+                                live: false,
                                 running: false,
                                 connected: false,
                                 status: "Passive CAN failed".to_string(),
@@ -128,17 +115,13 @@ impl ControllerRuntime {
                             },
                         );
                         transport.close();
-                        output.reset();
+                        output.stop();
                         return;
                     }
                 }
 
-                info!(
-                    "Controller runtime started (profile={}, mode={mode_label})",
-                    cfg.profile.id
-                );
-
-                let mut last_dry_run = cfg.dry_run;
+                info!("Controller preview started (profile={})", cfg.profile.id);
+                let mut last_seen = BTreeMap::new();
                 let mut decoded: BTreeMap<String, DecodedValue> = BTreeMap::new();
                 let mut cycle: u64 = 0;
                 let mut hz_cycles: u64 = 0;
@@ -152,6 +135,11 @@ impl ControllerRuntime {
                     let mut read_error: Option<String> = None;
 
                     if passive_mode {
+                        decoded.retain(|name, _| {
+                            last_seen
+                                .get(name)
+                                .is_some_and(|t| now.duration_since(*t) < Duration::from_secs(1))
+                        });
                         match transport.read_passive_frame() {
                             Ok(Some((can_id, data))) => {
                                 for (sig_name, sig_def) in &cfg.profile.signals {
@@ -165,6 +153,7 @@ impl ControllerRuntime {
                                             if let Some(val) = decode_signal(&data, &sig_def.decode)
                                             {
                                                 decoded.insert(sig_name.clone(), val);
+                                                last_seen.insert(sig_name.clone(), now);
                                             }
                                         }
                                     }
@@ -182,6 +171,12 @@ impl ControllerRuntime {
                             BTreeMap::new();
 
                         for (sig_name, sig_def) in &cfg.profile.signals {
+                            if stop_clone.load(Ordering::Relaxed) {
+                                break;
+                            }
+                            if dry_run_clone.load(Ordering::Relaxed) {
+                                output.stop();
+                            }
                             if !sig_def.enabled {
                                 continue;
                             }
@@ -218,6 +213,7 @@ impl ControllerRuntime {
                                         }
                                     }
                                 };
+                                decoded.remove(sig_name);
                                 if let Some(bytes) = payload {
                                     if let Some(val) = decode_signal(&bytes, &sig_def.decode) {
                                         decoded.insert(sig_name.clone(), val);
@@ -227,11 +223,19 @@ impl ControllerRuntime {
                         }
                     }
 
+                    if stop_clone.load(Ordering::Relaxed) {
+                        break;
+                    }
                     if let Some(err_msg) = read_error {
+                        output.stop();
+                        dry_run_clone.store(true, Ordering::Relaxed);
+                        decoded.clear();
+                        last_seen.clear();
                         warn!("Transport error ({err_msg}); attempting reconnect in 1s...");
                         let _ = app.emit(
                             "telemetry",
                             TelemetrySnapshot {
+                                live: false,
                                 running: true,
                                 connected: false,
                                 status: "Reconnecting...".to_string(),
@@ -244,44 +248,52 @@ impl ControllerRuntime {
                         );
                         transport.close();
                         thread::sleep(Duration::from_secs(1));
-                        let _ = transport.initialize(&cfg.profile.transport);
-                        if passive_mode {
-                            let _ = transport.start_passive_monitor(
-                                &cfg.profile.transport.passive_can_filter,
-                                &cfg.profile.transport.passive_can_mask,
-                            );
+                        let retry = transport.initialize(&cfg.profile.transport).and_then(|_| {
+                            if passive_mode {
+                                transport.start_passive_monitor(
+                                    &cfg.profile.transport.passive_can_filter,
+                                    &cfg.profile.transport.passive_can_mask,
+                                )
+                            } else {
+                                Ok(())
+                            }
+                        });
+                        if let Err(e) = retry {
+                            output.error = Some(format!(
+                                "Reconnect failed. Check the adapter and try again. {e}"
+                            ));
+                            break;
                         }
+                        dry_run_clone.store(true, Ordering::Relaxed);
                         continue;
                     }
 
-                    let current_dry_run = dry_run_clone.load(Ordering::Relaxed);
-                    if current_dry_run != last_dry_run {
-                        output.reset();
-                        let (use_gp, use_kb) = engine_clone
-                            .lock()
-                            .map(|e| (e.preset_uses_gamepad(), e.preset_uses_keyboard()))
-                            .unwrap_or((false, false));
-                        match create_output_backend(use_gp, use_kb, current_dry_run) {
-                            Ok(next_out) => {
-                                output = next_out;
-                                last_dry_run = current_dry_run;
-                            }
-                            Err(err) => {
-                                dry_run_clone.store(true, Ordering::Relaxed);
-                                last_dry_run = true;
-                                warn!("Cannot enable live output: {err}");
-                            }
-                        }
-                    }
-
-                    let frame = {
+                    let (frame, targets, has_input) = {
                         let mut eng = engine_clone.lock().expect("engine mutex poisoned");
-                        eng.evaluate(&decoded, &cfg.profile, now)
+                        let targets = (eng.preset_uses_gamepad(), eng.preset_uses_keyboard());
+                        let has_input = eng
+                            .preset()
+                            .bindings
+                            .iter()
+                            .any(|b| b.enabled && decoded.contains_key(&b.signal));
+                        (
+                            eng.evaluate(&decoded, &cfg.profile, now),
+                            targets,
+                            has_input,
+                        )
                     };
-                    if !last_dry_run {
-                        if let Err(e) = output.apply(&frame) {
-                            warn!("Output apply error: {e}");
-                        }
+                    if dry_run_clone.load(Ordering::Relaxed) {
+                        output.stop();
+                    } else if !has_input {
+                        output.stop();
+                        output.error = Some(
+                            "No mapped inputs are responding. Check the vehicle and controls."
+                                .into(),
+                        );
+                        dry_run_clone.store(true, Ordering::Relaxed);
+                    } else if let Err(e) = output.send(targets, &frame) {
+                        dry_run_clone.store(true, Ordering::Relaxed);
+                        warn!("Output stopped: {e}");
                     }
 
                     cycle += 1;
@@ -316,11 +328,14 @@ impl ControllerRuntime {
                             TelemetrySnapshot {
                                 running: true,
                                 connected: true,
-                                status: format!(
-                                    "{mode_label} • {} {}",
-                                    cfg.profile.meta.make, cfg.profile.meta.model
-                                ),
-                                error: None,
+                                live: output.live(),
+                                status: if output.live() {
+                                    "Game output on"
+                                } else {
+                                    "Input preview"
+                                }
+                                .into(),
+                                error: output.error.clone(),
                                 hz: last_hz,
                                 signals: analog_map,
                                 digital_signals: digital_map,
@@ -331,15 +346,20 @@ impl ControllerRuntime {
                     }
                 }
 
-                output.reset();
+                output.stop();
                 transport.close();
                 let _ = app.emit(
                     "telemetry",
                     TelemetrySnapshot {
+                        live: false,
                         running: false,
                         connected: false,
                         status: "Disconnected".to_string(),
-                        error: None,
+                        error: if stop_clone.load(Ordering::Relaxed) {
+                            None
+                        } else {
+                            output.error
+                        },
                         hz: 0.0,
                         signals: BTreeMap::new(),
                         digital_signals: BTreeMap::new(),
