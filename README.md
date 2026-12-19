@@ -34,15 +34,15 @@
 
 ## Supported OBD adapters
 
-| Adapter | Connection | Tested vehicle | Reported update rate |
-| --- | --- | --- | --- |
-| Vgate iCar Pro Bluetooth 5.0 | Bluetooth (SPP) | Škoda Octavia Mk3 (5E) | About 3–5 Hz, user estimate |
+| Adapter | Connection | Reported update rate |
+| --- | --- | --- |
+| Vgate iCar Pro Bluetooth 5.0 | Bluetooth (SPP) | About 3–5 Hz, user estimate |
 
-The [Octavia profile](profiles/vag/skoda_octavia_mk3.json) records a successful test with this adapter. The rate still needs a repeat test in the car. Other vehicles, profiles and connections can give different results.
+The estimated rate still needs a repeat test in the car. Update rates vary with the vehicle, profile and connection.
 
 **What does Hz mean?** OBD2Joy counts completed controller updates per second. One update can include several vehicle readings. At 5 Hz, updates are about 200 ms apart. At 3 Hz, they are about 333 ms apart. Steering may feel uneven at that speed. Individual sensors can update less often. The counter cannot measure the full delay between moving the wheel and seeing the game respond.
 
-Select **[?]** beside Hz for the estimated time between updates. Open **Help → Supported OBD adapters** to search offline by model, connection or vehicle. The connection filter appears when the list includes more than one connection type. Only tested combinations are listed.
+Select **[?]** beside Hz for the estimated time between updates. Open **Help → Supported OBD adapters** to search offline by adapter model or connection. The connection filter appears when the list includes more than one connection type. The list covers tested adapter connections.
 
 ## Getting Started
 
