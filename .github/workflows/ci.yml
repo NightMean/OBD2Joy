@@ -1,22 +1,22 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
     inputs:
-      run_cross_os_rust:
-        description: "Run cross-OS Rust tests (Windows 2x, macOS 10x minutes)"
-        type: boolean
-        default: false
+      rust_tests:
+        description: "Additional desktop Rust tests"
+        type: choice
+        options:
+          - none
+          - linux
+          - all
+        default: none
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Fast, low-cost Linux-only check (~30s, 1x multiplier) on every push/PR
   frontend-and-profiles:
     runs-on: ubuntu-latest
     steps:
@@ -32,13 +32,12 @@ jobs:
       - name: Check read-only requests, inheritance and catalog manifest
         run: cargo test --locked --manifest-path profile-check/Cargo.toml
 
-  # Manual-only to preserve free GitHub Actions minutes (Windows=2x, macOS=10x)
   rust-tests:
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.rust_tests == 'linux' || inputs.rust_tests == 'all'
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ inputs.run_cross_os_rust && fromJson('["ubuntu-22.04", "windows-latest", "macos-latest"]') || fromJson('["ubuntu-22.04"]') }}
+        os: ${{ inputs.rust_tests == 'all' && fromJson('["ubuntu-22.04", "windows-latest", "macos-latest"]') || fromJson('["ubuntu-22.04"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

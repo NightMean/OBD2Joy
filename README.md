@@ -5,9 +5,6 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/NightMean/OBD2Joy/actions/workflows/ci.yml">
-    <img src="https://github.com/NightMean/OBD2Joy/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status">
-  </a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blue" alt="Supported platforms">
   <img src="https://img.shields.io/badge/built%20with-Tauri%20v2%20%2B%20Rust-orange" alt="Built with Tauri v2 and Rust">
 </p>
@@ -65,6 +62,13 @@ cargo test --locked --manifest-path profile-check/Cargo.toml
 cargo test --manifest-path src-tauri/Cargo.toml
 npm run tauri dev
 ```
+
+## Manual GitHub Actions
+
+Pushes, tags and pull requests do not start a build. Run the checks above locally to conserve Actions minutes.
+
+- For hosted checks, choose **Actions → CI → Run workflow** and select the branch. The default runs the frontend build and profile checks. Choose `linux` or `all` to include desktop Rust tests.
+- To build a draft release, use `gh workflow run release.yml --ref <version-tag>` with an existing `v*` tag that contains the manual workflow. The release job skips branches and other tags.
 
 ## Contributing a Vehicle Profile
 
