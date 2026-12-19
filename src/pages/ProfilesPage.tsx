@@ -1,5 +1,6 @@
+import { api } from "../api";
 import { useMemo, useRef, useState } from "react";
-import { CloudDownload, Upload, Check, Sliders, ChevronDown, ChevronRight } from "lucide-react";
+import { CloudDownload, Download, Upload, Check, Sliders, ChevronDown, ChevronRight } from "lucide-react";
 import { TestedTransmissions } from "../components/TestedTransmissions";
 import { vehicles } from "../locales/en/vehicles";
 import { searchTerms } from "../search";
@@ -32,6 +33,8 @@ export function ProfilesPage({
   const [syncReport, setSyncReport] = useState<ProfileSyncReport | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ id: string; text: string; local: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const makes = useMemo(() => {
@@ -73,21 +76,52 @@ export function ProfilesPage({
     }
   };
 
+  const importFile = async (text: string) => {
+    setBusy(true);
+    setPending(null);
+    try {
+      const id = await onImportProfileJson(text);
+      setQuery("");
+      setMakeFilter("all");
+      setStatusFilter("all");
+      setInspectedId(id);
+      setNotice(vehicles.imported);
+    } catch (err) {
+      setError(String(err));
+    } finally { setBusy(false); }
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSyncReport(null);
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     setError(null);
     setNotice(null);
+    setPending(null);
+    setSyncReport(null);
+    if (file.size > 2 * 1024 * 1024) return setError(vehicles.tooLarge);
     try {
       const text = await file.text();
-      const id = await onImportProfileJson(text);
-      setInspectedId(id);
-      setNotice(`Imported profile '${id}'.`);
-    } catch (err) {
-      setError(String(err));
+      const id = JSON.parse(text)?.id;
+      if (typeof id !== "string") return setError(vehicles.invalidFile);
+      const old = profiles.find(p => p.profile.id === id);
+      if (old) setPending({ id, text, local: old.layer === "user" });
+      else await importFile(text);
+    } catch {
+      setError(vehicles.invalidFile);
     }
+  };
+
+  const exportFile = async () => {
+    if (!inspected) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    setSyncReport(null);
+    try {
+      setNotice(vehicles.exported(await api.exportVehicleProfile(inspected.profile)));
+    } catch (e) { setError(String(e)); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -138,16 +172,24 @@ export function ProfilesPage({
             style={{ display: "none" }}
             onChange={handleFileChange}
           />
-          <button className="btn" onClick={() => fileInputRef.current?.click()}>
+          <button className="btn" disabled={busy || syncing} onClick={() => fileInputRef.current?.click()}>
             <Upload size={14} />
             Import JSON
           </button>
-          <button className="btn btn-primary" disabled={syncing} onClick={handleSync}>
+          <button className="btn btn-primary" disabled={syncing || busy || !!pending} onClick={handleSync}>
             <CloudDownload size={14} />
             {syncing ? "Syncing..." : "Sync from GitHub"}
           </button>
         </div>
       </div>
+
+      {pending && <div className="alert warn" style={{ flexWrap: "wrap" }}>
+        <span>{vehicles.existing(pending.id, pending.local)}</span>
+        <button className="btn btn-sm" disabled={busy} onClick={() => setPending(null)}>{vehicles.cancel}</button>
+        <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => importFile(pending.text)}>
+          {pending.local ? vehicles.replace : vehicles.override}
+        </button>
+      </div>}
 
       {error && (
         <div className="alert err">
@@ -157,7 +199,7 @@ export function ProfilesPage({
 
       {notice && (
         <div className="alert">
-          <span>{notice}</span>
+          <span style={{ overflowWrap: "anywhere" }}>{notice}</span>
         </div>
       )}
 
@@ -338,11 +380,15 @@ export function ProfilesPage({
                 className="row"
                 style={{
                   marginTop: "auto",
+                  flexWrap: "wrap",
                   paddingTop: 14,
                   borderTop: "1px solid var(--border)",
                   justifyContent: "flex-end",
                 }}
               >
+                <button className="btn btn-sm" disabled={busy || syncing} onClick={exportFile}>
+                  <Download size={14} /> {vehicles.exportFile}
+                </button>
                 <button
                   className="btn"
                   onClick={() => onConfigureControls(inspected.profile.id)}
