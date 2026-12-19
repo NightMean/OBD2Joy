@@ -1,39 +1,26 @@
 {
   "manifest_version": 1,
-  "generated_at": "2026-12-16T22:00:00Z",
   "profiles": [
     {
       "id": "generic/obd2_generic",
       "path": "generic/obd2_generic.json",
       "schema_version": 1,
       "min_app_version": "0.1.0",
-      "version": 1,
-      "make": "Generic",
-      "model": "OBD-II Standard Fallback",
-      "platform": "SAE J1979 / ISO 15765-4",
-      "status": "generic"
+      "sha256": "b893349442d6d7cd908e058d55ce57410e3351557560280caecebc86226e299c"
     },
     {
       "id": "vag/mqb_base",
       "path": "vag/mqb_base.json",
       "schema_version": 1,
       "min_app_version": "0.1.0",
-      "version": 1,
-      "make": "VAG (VW / Škoda / SEAT / Audi)",
-      "model": "MQB Platform (Base)",
-      "platform": "VAG MQB",
-      "status": "base"
+      "sha256": "4ffbafec0217565d7783329c11dcb3c4e80739a881519feae6559b2b20db92e4"
     },
     {
       "id": "vag/skoda_octavia_mk3",
       "path": "vag/skoda_octavia_mk3.json",
       "schema_version": 1,
       "min_app_version": "0.1.0",
-      "version": 1,
-      "make": "Škoda",
-      "model": "Octavia Mk3 (5E)",
-      "platform": "VAG MQB",
-      "status": "verified"
+      "sha256": "b7f64e6b1f4e24cf42dd32b5c47365a8abd3213e0c4f3ba82e01cb9e16152c70"
     }
   ]
 }

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "catalog": "node scripts/catalog.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri"

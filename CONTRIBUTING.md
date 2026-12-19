@@ -1,6 +1,6 @@
 # Contributing Vehicle Profiles
 
-Add a JSON file under `profiles/<brand>/<model>.json` and an entry in `profiles/index.json`. Use existing diagnostic routes where possible.
+Add a JSON file under `profiles/<brand>/<model>.json` and run `npm run catalog` to generate the index and checksums. Use existing diagnostic routes where possible.
 
 ## Design Rules
 
@@ -47,4 +47,4 @@ Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repo
    - For non-gateway or tapped CAN buses, enable **Passive CAN (ATMA)** and watch changing bytes.
 3. Select **Save & Copy Template** with a unique make and model. Add the confirmed signals to the empty `signals` section. Follow the [discovery guide](guides/SIGNAL-DISCOVERY.md) to test the profile.
 4. Fill in `identification` (`vin_wmi`, optional `vin_regex`, and `ecu_fingerprints` from `22 F1 87`) so other owners of the same car get instant auto-detection.
-5. Add the file to `profiles/<brand>/<model>.json`, register it in `profiles/index.json`, and open a Pull Request. Run the local read-only checks before submission. Pushes and pull requests do not start CI. A maintainer can run **Actions → CI → Run workflow** on the relevant branch. The default checks the frontend and profiles. Choose `linux` or `all` for additional desktop Rust tests.
+5. Add the file to `profiles/<brand>/<model>.json`, run `npm run catalog` and include the generated index, and open a Pull Request. Run the local read-only checks before submission. Pushes and pull requests do not start CI. A maintainer can run **Actions → CI → Run workflow** on the relevant branch. The default checks the frontend and profiles. Choose `linux` or `all` for additional desktop Rust tests.
