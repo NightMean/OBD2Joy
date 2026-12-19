@@ -137,8 +137,9 @@ code {
   color: var(--muted);
 }
 
+.nav-help { margin-top: auto; }
+
 .sidebar-footer {
-  margin-top: auto;
   padding: 12px 8px 2px;
   border-top: 1px solid var(--border);
   font-size: 11px;
@@ -298,6 +299,7 @@ code {
   white-space: nowrap;
 }
 
+input[type="search"],
 input[type="text"],
 input[type="number"],
 select {
@@ -460,6 +462,42 @@ select:disabled {
 .help-popover.align-left {
   left: 0;
 }
+
+.help-popover .btn { margin-top: 10px; }
+
+.help-page {
+  display: grid;
+  gap: 24px;
+  max-width: 800px;
+  width: 100%;
+  margin: 0 auto;
+  user-select: text;
+}
+.help-page > .row { justify-content: space-between; }
+.help-page h1 { font-size: 24px; }
+.help-page label { position: relative; width: min(100%, 340px); }
+.help-page label svg { position: absolute; left: 12px; top: 10px; color: var(--muted); }
+.help-page input { padding-left: 36px; background: var(--surface); }
+.help-page .table { background: var(--surface); font-size: 14px; }
+.help-page .table th { font-size: 13px; }
+.help-page .table td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.help-page .table-wrap p { margin-top: 8px; line-height: 1.5; font-size: 13px; }
+.help-page h2 { font-size: 16px; margin-bottom: 10px; }
+.help-page details { border-top: 1px solid var(--border); }
+.help-page summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  padding: 13px 0;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.help-page summary::-webkit-details-marker { display: none; }
+.help-page summary:hover, .help-page details[open] summary { color: var(--accent-hover); }
+.help-page details[open] svg { transform: rotate(180deg); }
+.help-page details p { font-size: 14px; line-height: 1.6; max-width: 76ch; margin: 0 24px 16px 0; }
 
 .help-popover-title {
   font-size: 12.5px;
@@ -991,7 +1029,7 @@ select:disabled {
   .sidebar {
     grid-row: 2;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     border-right: none;
     border-top: 1px solid var(--border);
     padding: 6px 4px;
@@ -1007,6 +1045,7 @@ select:disabled {
   }
 
   .nav-btn {
+    margin-top: 0;
     width: 100%;
     flex-direction: column;
     justify-content: center;

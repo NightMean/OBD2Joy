@@ -20,6 +20,6 @@ Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repo
 2. Open the **Discovery** tab in the app:
    - For gateway-protected cars, scan UDS DID ranges (`tx` / `rx` headers) and use **Start Live Watch** while turning the wheel or pressing pedals.
    - For non-gateway or tapped CAN buses, enable **Passive CAN (ATMA)** and watch changing bytes.
-3. Click **Save & Copy PR JSON** to generate a valid Schema v1 template.
+3. Select **Save & Copy Template** with a unique make and model. Add the confirmed signals to the empty `signals` section. Follow the [discovery guide](guides/SIGNAL-DISCOVERY.md) to test the profile.
 4. Fill in `identification` (`vin_wmi`, optional `vin_regex`, and `ecu_fingerprints` from `22 F1 87`) so other owners of the same car get instant auto-detection.
 5. Add the file to `profiles/<brand>/<model>.json`, register it in `profiles/index.json`, and open a Pull Request. Run the local read-only checks before submission. Pushes and pull requests do not start CI. A maintainer can run **Actions → CI → Run workflow** on the relevant branch. The default checks the frontend and profiles. Choose `linux` or `all` for additional desktop Rust tests.

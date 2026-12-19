@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 interface Props {
   title: string;
   body: string;
+  action?: { label: string; onClick: () => void };
   align?: "left" | "right";
 }
 
@@ -10,7 +11,7 @@ interface Props {
  * Clickable bracketed `[?]` help trigger that opens an anchored explanation popover.
  * Closes on outside click or Escape key.
  */
-export function HelpPopover({ title, body, align = "right" }: Props) {
+export function HelpPopover({ title, body, action, align = "right" }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement | null>(null);
 
@@ -52,6 +53,10 @@ export function HelpPopover({ title, body, align = "right" }: Props) {
         >
           <div className="help-popover-title">{title}</div>
           <p className="help-popover-body">{body}</p>
+          {action && <button className="btn btn-sm" onClick={() => {
+            setOpen(false);
+            action.onClick();
+          }}>{action.label}</button>}
         </div>
       )}
     </span>

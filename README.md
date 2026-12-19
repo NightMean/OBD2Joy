@@ -9,13 +9,15 @@
   <img src="https://img.shields.io/badge/built%20with-Tauri%20v2%20%2B%20Rust-orange" alt="Built with Tauri v2 and Rust">
 </p>
 
+[Getting started](#getting-started) · [Adapter reports](#adapter-reports) · [FAQ](#faq) · [Build from source](#building-from-source)
+
 ## Features
 
 - **Vehicle detection** uses the VIN, a limited set of ECU identifiers and live signal checks to recommend a vehicle profile.
 - **Modular Vehicle Profiles:** Community-extensible JSON vehicle definitions with `extends` platform inheritance (for example, `vag/skoda_octavia_mk3` extends `vag/mqb_base`), strictly separated from game control bindings.
 - **Gamepad, Keyboard, and Hybrid Bindings:** Map any vehicle signal to virtual Xbox 360 axes and buttons, keyboard keys (with interactive click-to-capture binding), or both simultaneously — with per-binding deadzone, curve, invert, and hysteresis thresholds.
-- **Live Telemetry HUD:** Real-time rotating steering wheel, brake and accelerator gauges, polling rate (`Hz`), and active output indicators.
-- **Signal Discovery & Sniffer:** Built-in UDS DID scanner and live UDS or Passive CAN (`ATMA`) byte-diff watcher with one-click export of PR-ready vehicle profile JSON.
+- **Live Telemetry HUD:** Real-time rotating steering wheel, brake and accelerator gauges, controller update rate (`Hz`), and active output indicators.
+- **Signal Discovery & Sniffer:** Built-in UDS DID scanner and live UDS or Passive CAN (`ATMA`) byte-diff watcher with a vehicle profile template you can complete and test.
 - **Input preview** shows the readings and mapped controls before you enable game output.
 
 ## Requirements and Compatibility
@@ -29,6 +31,18 @@
 - **Hardware:** ELM327 v2.3+ or STN-based OBD-II adapter (USB or Bluetooth SPP).
 - **Windows Xbox 360 mode:** Requires the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (not required for Keyboard or Preview mode).
 - **Linux virtual input:** Requires read/write access to `/dev/uinput` (via `udev` rule or group membership).
+
+## Adapter reports
+
+| Adapter | Connection | Tested vehicle | Reported update rate |
+| --- | --- | --- | --- |
+| Vgate iCar Pro Bluetooth 5.0 | Bluetooth serial | Škoda Octavia Mk3 (5E) | About 3–5 Hz, user estimate |
+
+The [Octavia profile](profiles/vag/skoda_octavia_mk3.json) records a successful test with this adapter. The rate still needs a repeat test in the car. Other vehicles, profiles and connections can give different results.
+
+**What does Hz mean?** OBD2Joy counts completed controller updates per second. One update can include several vehicle readings. At 5 Hz, updates are about 200 ms apart. At 3 Hz, they are about 333 ms apart. Steering may feel uneven at that speed. Individual sensors can update less often. The counter cannot measure the full delay between moving the wheel and seeing the game respond.
+
+Select **[?]** beside Hz for the estimated time between updates. Open **Help** to search the FAQ and adapter reports offline.
 
 ## Getting Started
 
@@ -45,6 +59,32 @@ The app sends diagnostic read requests to the car, including during preview. It 
 
 > [!TIP]
 > When using remote-desktop or game-streaming software that supports controllers (such as Parsec or Moonlight), enable controller output, select a 3s delay and click **Tap A** in the HUD and switch focus to the remote window so the host registers Controller 1.
+
+## FAQ
+
+### Is my vehicle compatible?
+
+Search **Vehicles** by make, model or platform. Check **Enabled controls**, then use **Dashboard → Connect & identify → Test controls**. Check each input separately. If detection chooses the wrong profile, select the vehicle manually. The generic profile tries the accelerator only. Steering, brake and cabin buttons need vehicle-specific readings.
+
+### How do I add my vehicle?
+
+Disconnect first. If you have a profile, use **Vehicles → Import JSON**. Otherwise, select your adapter on **Dashboard**, open **Discovery** and follow the [signal discovery guide](guides/SIGNAL-DISCOVERY.md). **Save & Copy Template** saves a local draft with no signal definitions. Choose a unique name to avoid replacing an existing profile. Add the readings and identification details, import the completed file and test it in preview. See [Contributing](CONTRIBUTING.md) to share it.
+
+### Why is my adapter missing or failing to connect?
+
+Check power and pairing, then select **Refresh** on Dashboard. On Windows, try the outgoing Bluetooth COM port. Close other diagnostic apps that may hold the port. If initialization fails, check **Adapter speed** against the adapter manual. OBD2Joy needs a serial port. A Bluetooth version number alone cannot confirm compatibility. Direct BLE-only and Wi-Fi connections are unsupported.
+
+### Why is the polling rate low? Would another adapter help?
+
+The vehicle response times, number of requests and connection all affect Hz. Look for missing readings in preview and connection errors in **Logs**. Changing the game preset leaves vehicle polling unchanged. To compare adapters, keep the same vehicle, computer and profile. Change one thing at a time.
+
+### Why does preview work but the game ignores my controls?
+
+Check for at least one enabled mapping with a reading. Finish assigning keys and check **Settings** for missing drivers or permissions. Select **Enable game output**, focus the game and check the input type it expects. After a reconnect, test the controls and enable output again.
+
+### How do I report an adapter or a problem?
+
+Let the preview settle and watch Hz for 30 seconds. Record the usual range, adapter model, connection, OS, app version, vehicle profile and enabled inputs. Include the steps to reproduce any failure. Remove VINs, device identifiers and personal information before sharing logs.
 
 ## Building from Source
 

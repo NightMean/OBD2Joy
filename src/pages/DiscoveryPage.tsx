@@ -122,7 +122,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
     try {
       const json = await api.saveUserProfile(draft);
       await navigator.clipboard?.writeText(json);
-      setExportMsg(`Saved '${id}' locally and copied PR-ready JSON to clipboard.`);
+      setExportMsg(`Saved template '${id}' locally. Add signal definitions and identification before importing the completed profile.`);
       onProfileSaved();
     } catch (e) {
       setError(String(e));
@@ -295,8 +295,11 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
 
       <div className="card">
         <div className="card-header">
-          <div className="card-title">Contribute a New Vehicle Profile</div>
+          <div className="card-title">Create a vehicle profile template</div>
         </div>
+        <p className="muted" style={{ marginBottom: 12 }}>
+          Choose a unique make and model. This template replaces any local profile with the same ID.
+        </p>
         <div className="row" style={{ alignItems: "flex-end" }}>
           <div className="field" style={{ flex: 1 }}>
             <label>Make</label>
@@ -317,7 +320,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate, onProfileSaved
             />
           </div>
           <button className="btn btn-primary" onClick={handleExportTemplate}>
-            <Download size={14} /> Save &amp; Copy PR JSON
+            <Download size={14} /> Save &amp; Copy Template
           </button>
         </div>
       </div>

@@ -1,0 +1,86 @@
+export const help = {
+  title: "Help",
+  search: "Search questions and adapters",
+  clear: "Clear search",
+  empty: "No matches. Try “Bluetooth”, “brake” or “Hz”.",
+  adapter: "OBD-II adapter",
+  vehicle: "Tested vehicle",
+  rate: "Reported rate",
+  reportNote: "The adapter worked with this vehicle. The estimated rate still needs verification in the car.",
+  faq: "Frequently asked questions",
+  hzTitle: "Controller update rate (Hz)",
+  hzExplanation: "Hz counts completed controller updates per second. One update can include several vehicle readings.",
+  interval: (ms: number) => `About ${ms} ms between updates at this rate.`,
+  open: "See adapter reports and tips",
+};
+
+export const adapterReports = [
+  { model: "Vgate iCar Pro Bluetooth 5.0", vehicle: "Škoda Octavia Mk3 (5E)", rate: "About 3–5 Hz" },
+];
+
+export const questions = [
+  {
+    question: "What does the polling rate (Hz) mean?",
+    answer: `${help.hzExplanation} At 5 Hz, updates arrive about 200 ms apart. At 3 Hz, it takes about 333 ms. This can make steering feel uneven. Individual sensors may update less often. Hz alone cannot tell you the total delay in a game.`,
+  },
+  {
+    question: "Why is my update rate low or steering slow?",
+    answer: "The adapter, connection, vehicle response times and number of requests all affect the rate. Check for missing readings in preview and connection errors in Logs. Compare adapters with the same car, computer and profile. Changing a key binding leaves the vehicle requests unchanged.",
+    keywords: "lag latency delay performance slow polling hz",
+  },
+  {
+    question: "Which OBD-II adapters work?",
+    answer: "Use an ELM327-compatible adapter that provides a serial port over USB or Bluetooth Classic (SPP). Check the exact model before buying. Bluetooth version alone cannot confirm support. OBD2Joy cannot connect directly to Bluetooth Low Energy (BLE) or Wi-Fi adapters.",
+    keywords: "obd2 connector dongle STN wifi",
+  },
+  {
+    question: "Why is my adapter missing or unable to connect?",
+    answer: "Check adapter power. Pair Bluetooth in system settings or reconnect the USB cable. Return to Dashboard and select Refresh. On Windows, try the outgoing COM port. Close other diagnostic apps using that port. Check Adapter speed against the manufacturer’s baud setting if the port opens but initialization fails.",
+    keywords: "no serial ports found pairing busy ELM327 acknowledgement timeout failed",
+  },
+  {
+    question: "Is my vehicle compatible?",
+    answer: "Search Vehicles by make, model or platform. Check Enabled controls, then use Connect & identify on Dashboard. If detection picks the wrong model, choose Select vehicle manually. Use Test controls and check each input in preview. A response alone cannot confirm the correct mapping.",
+    keywords: "supported cars database detect",
+  },
+  {
+    question: "Why does only the accelerator work?",
+    answer: "The generic OBD-II profile tries the accelerator only. Steering and brake need vehicle-specific readings. Check the selected profile in Vehicles. Unavailable means the profile lacks that enabled input. No reading means the app has no usable value for it.",
+    keywords: "pedals steering wheel missing unsupported partial",
+  },
+  {
+    question: "How do I add an unsupported vehicle?",
+    answer: "Disconnect first. If you have a profile, use Vehicles → Import JSON. To build one, select the adapter on Dashboard, then open Discovery and follow the guide. Watch one control at a time. Use Save & Copy Template with a unique name. Add signal definitions and identification in a text editor, import the completed JSON and test it in preview.",
+    keywords: "car create new profile scan CAN UDS",
+  },
+  {
+    question: "Can I map Mute, A/C or another switch?",
+    answer: "Look for Buttons and switches on Dashboard. If your profile defines the input, use Controls → Add Binding, select Car Input and choose Keyboard or Xbox Button. Save the preset. A switch that stays on can hold the key down.",
+    keywords: "button air conditioning climate",
+  },
+  {
+    question: "Which control preset should I use?",
+    answer: "Choose Xbox 360 for gradual steering and pedals. Keyboard sends on/off key presses. Hybrid keeps steering analog and sends key presses for the pedals. Check that the game supports the selected input types.",
+    keywords: "WASD gamepad",
+  },
+  {
+    question: "Why is Enable game output disabled?",
+    answer: "Finish assigning keys, then check that at least one enabled binding has a reading in preview. Check Settings for missing drivers or permissions. Windows controller output needs ViGEmBus. Linux needs access to /dev/uinput. On macOS, use Keyboard and allow Accessibility access.",
+    keywords: "greyed out grayed out controller",
+  },
+  {
+    question: "Preview works. Why doesn’t the game respond?",
+    answer: "Select Enable game output, switch to the game and check its input settings. After a reconnect, test the controls and enable output again. For Parsec, select a 3s delay on Dashboard, click Tap A and focus the remote window before the countdown ends.",
+    keywords: "remote streaming disconnected controller",
+  },
+  {
+    question: "Does the app write to the car?",
+    answer: "OBD2Joy sends diagnostic read requests to the vehicle. Profiles cannot issue arbitrary commands. Preview keeps game input off. Enable game output sends the mapped inputs to your computer. Use the app only while parked. It does not check the parking state.",
+    keywords: "read only safety OBD CAN",
+  },
+  {
+    question: "How can I report an adapter or a problem?",
+    answer: "In preview, let the Hz reading settle and note the typical range over 30 seconds. Include the exact adapter model, connection, OS, app version, vehicle profile and enabled inputs. For errors, check Logs. Remove VINs, device identifiers and personal information before sharing.",
+    keywords: "troubleshooting support benchmark",
+  },
+];
