@@ -147,7 +147,9 @@ impl ProfileRepository {
             })?;
 
         let Some(parent_id) = child.profile.extends.as_deref() else {
-            return Ok(child.clone());
+            let mut root = child.clone();
+            root.profile.transport.get_or_insert_with(Default::default);
+            return Ok(root);
         };
 
         let parent = self
@@ -161,6 +163,9 @@ impl ProfileRepository {
             })?;
 
         let mut merged = child.profile.clone();
+        if merged.transport.is_none() {
+            merged.transport = parent.profile.transport;
+        }
 
         // Merge signals: parent signals first, child signals override or extend
         let mut signals = parent.profile.signals;
@@ -203,7 +208,14 @@ mod tests {
             "expected at least 3 bundled profiles, got {count}"
         );
 
+        let base = repo.raw.get_mut("vag/mqb_base").unwrap();
+        base.profile.transport.as_mut().unwrap().low_priority_every_n = 13;
         let octavia = repo.resolve("vag/skoda_octavia_mk3").unwrap();
+        assert_eq!(octavia.profile.transport.unwrap().low_priority_every_n, 13);
+        let child = repo.raw.get_mut("vag/skoda_octavia_mk3").unwrap();
+        child.profile.transport = Some(Default::default());
+        let explicit = repo.resolve("vag/skoda_octavia_mk3").unwrap();
+        assert_eq!(explicit.profile.transport.unwrap().low_priority_every_n, 5);
         assert_eq!(octavia.profile.meta.make, "Škoda");
         // Inherited from vag/mqb_base
         assert!(octavia.profile.signals.contains_key("steering_angle"));

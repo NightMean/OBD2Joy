@@ -16,8 +16,8 @@ pub struct VehicleProfile {
     pub meta: ProfileMeta,
     #[serde(default)]
     pub identification: VehicleIdentification,
-    #[serde(default)]
-    pub transport: TransportConfig,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport: Option<TransportConfig>,
     #[serde(default)]
     pub signals: BTreeMap<String, SignalDefinition>,
 }

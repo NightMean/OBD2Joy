@@ -5,7 +5,7 @@ Add a JSON file under `profiles/<brand>/<model>.json` and an entry in `profiles/
 ## Design Rules
 
 1. **Vehicles define signals only.** Do not include Xbox buttons or keyboard keys inside a vehicle profile; game controls live in user Binding Presets.
-2. **Use `extends` for shared platforms.** If your car shares ECUs with an existing platform base (for example, `vag/mqb_base`), set `"extends": "vag/mqb_base"` and only add your car's identification metadata and extra/overridden signals.
+2. **Use `extends` for shared platforms.** If your car shares ECUs with an existing platform base (for example, `vag/mqb_base`), set `"extends": "vag/mqb_base"` and only add your car's identification metadata and extra/overridden signals. Omit the entire `transport` object to inherit the parent settings. An explicit object replaces the parent settings and uses defaults for omitted fields.
 3. **Record tested transmissions on the model.** If known, add `"tested_transmissions": ["DSG"]` under `meta` using the names of the transmissions you tested. Omit the field if unknown. This information appears under **Vehicles → Technical details**. It does not affect detection or carry over from a base profile.
 4. **Describe available controls.** Use `clutch` for pedal travel (analog, with a calibrated range) or a pedal switch (digital). Use separate digital signals for paddle buttons. Only include readings you can verify. A transmission label alone does not establish that an input is available.
 5. **Follow the JSON Schema.** Every profile must conform to `profiles/schema/vehicle-profile.schema.json`.

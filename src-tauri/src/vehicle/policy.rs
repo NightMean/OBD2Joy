@@ -84,7 +84,9 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
                 .into(),
         );
     }
-    transport(&p.transport)?;
+    if let Some(config) = &p.transport {
+        transport(config)?;
+    }
     for fp in &p.identification.ecu_fingerprints {
         read(&fp.tx, &fp.rx, "22", &fp.did, 0)?;
     }
