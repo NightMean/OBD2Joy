@@ -29,7 +29,6 @@ export const api = {
   listProfiles: () => invoke<LoadedProfile[]>("list_profiles"),
   listPresets: () => invoke<BindingPreset[]>("list_presets"),
   saveUserPreset: (preset: BindingPreset) => invoke<void>("save_user_preset", { preset }),
-  saveUserProfile: (profile: VehicleProfile) => invoke<string>("save_user_profile", { profile }),
   exportVehicleProfile: (profile: VehicleProfile) => invoke<string>("export_vehicle_profile", { profile }),
   importUserProfileJson: (rawJson: string) =>
     invoke<string>("import_user_profile_json", { rawJson }),

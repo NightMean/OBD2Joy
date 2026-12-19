@@ -1,4 +1,6 @@
 export const settings = {
+  developer: "Developer tools",
+  developerInfo: "Show Discovery in the sidebar to inspect readings and create vehicle profiles.",
   check: "Check for Updates",
   checking: "Checking for updates…",
   latest: "You have the latest version.",

@@ -1,0 +1,139 @@
+import { useState } from "react";
+import { Copy, Download, Plus } from "lucide-react";
+import { api } from "../api";
+import { discovery as t } from "../locales/en/discovery";
+import type { SignalDefinition, SnifferDiffEvent, VehicleProfile } from "../types";
+import guide from "../../guides/LLM-MAPPING-PROMPT.md?raw";
+
+interface Props {
+  passive: boolean;
+  tx: string;
+  rx: string;
+  filter: string;
+  mask: string;
+  readings: SnifferDiffEvent[];
+  disabled: boolean;
+}
+
+function slug(value: string) {
+  return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+}
+
+export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabled }: Props) {
+  const [make, setMake] = useState("");
+  const [model, setModel] = useState("");
+  const [label, setLabel] = useState("");
+  const [source, setSource] = useState("");
+  const [byte, setByte] = useState("0");
+  const [bit, setBit] = useState("0");
+  const [analog, setAnalog] = useState(false);
+  const [low, setLow] = useState(false);
+  const [min, setMin] = useState("0");
+  const [max, setMax] = useState("255");
+  const [signals, setSignals] = useState<VehicleProfile["signals"]>({});
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const ids = [...new Set(readings.map(r => r.source_id))];
+  const sample = readings.find(r => r.source_id === source) ?? readings[0];
+  const entries = Object.entries(signals);
+  const mixed = entries.some(([,s]) => (s.source.type === "passive_can") !== passive);
+
+  function add() {
+    setError(""); setMessage("");
+    const key = slug(label);
+    const id = sample?.source_id.split("0x")[1];
+    if (!key || Object.hasOwn(signals, key) || !id || !byte || !Number.isInteger(+byte) ||
+        +byte < 0 || +byte >= sample.bytes.length || (analog
+          ? !min || !max || !(+min >= 0 && +max <= 255 && +min < +max)
+          : !bit || !Number.isInteger(+bit) || +bit < 0 || +bit > 7)) {
+      return setError(t.invalid);
+    }
+    const signal: SignalDefinition = {
+      label: label.trim(), enabled: true, priority: "high", kind: analog ? "analog" : "digital",
+      source: passive ? { type: "passive_can", can_id: id }
+        : { type: "uds", tx, rx, service: "22", id, expected_frames: 1 },
+      decode: analog
+        ? { type: "numeric", byte_offset: +byte, byte_length: 1, signed: false, endian: "big", scale: 1, bias: 0 }
+        : { type: "bitmask", byte_index: +byte, bit_mask: 1 << +bit, active_low: low },
+      ...(analog && { range: { min: +min, max: +max, rest: +min } }),
+    };
+    setSignals({ ...signals, [key]: signal });
+    setLabel("");
+  }
+
+  async function share(copy: boolean) {
+    setError(""); setMessage("");
+    if (!slug(make) || !slug(model)) return setError(t.name);
+    const draft: VehicleProfile = {
+      schema_version: 1, min_app_version: "0.1.0", id: slug(make) + "/" + slug(model),
+      meta: { make: make.trim(), model: model.trim(), status: "community", contributors: [] },
+      identification: { vin_wmi: [], vin_regex: [], ecu_fingerprints: [] },
+      transport: { protocol: "iso15765_11bit_500k", mode: passive ? "passive_can" : "uds_poll",
+        adaptive_timing: "ATAT2", st_timeout_hex: "19", low_priority_every_n: 5,
+        passive_can_filter: passive ? filter : "", passive_can_mask: passive ? mask : "" },
+      signals,
+    };
+    setSaving(true);
+    try {
+      if (copy) {
+        const prompt = guide.split("```text")[1].split("```")[0]
+          .replace("<INSERT MAKE, MODEL, YEAR, ENGINE/TRIM>", make.trim() + " " + model.trim());
+        await navigator.clipboard.writeText(prompt + "\nMy current profile draft:\n" + JSON.stringify(draft, null, 2));
+        setMessage(t.copied);
+      } else {
+        setMessage(t.exported(await api.exportVehicleProfile(draft)));
+      }
+    } catch (e) { setError(copy ? t.clipboard : String(e)); }
+    finally { setSaving(false); }
+  }
+
+  return <section className="card" style={{ display: "grid", gap: 14 }}>
+    <div className="card-title">{t.title}</div>
+    <p className="muted">{t.intro}</p>
+    <div className="grid-2">
+      <label className="field">{t.make}<input type="text" value={make} onChange={e => setMake(e.target.value)} /></label>
+      <label className="field">{t.model}<input type="text" value={model} onChange={e => setModel(e.target.value)} /></label>
+    </div>
+    {entries.map(([key, signal]) => <div key={key} className="row">
+      <strong>{signal.label}</strong><span className="muted">{signal.kind}</span>
+      <button className="btn btn-sm" onClick={() => {
+        const next = { ...signals }; delete next[key]; setSignals(next);
+      }}>{t.remove}</button>
+    </div>)}
+    {mixed ? <div className="alert warn">{t.separate}</div> : disabled || !sample ?
+      <p className="muted">{t.watch}</p> : <>
+      <div className="row" style={{ alignItems: "end" }}>
+        <label className="field">{t.source}<select value={sample.source_id} onChange={e => setSource(e.target.value)}>
+          {ids.map(id => <option key={id}>{id}</option>)}
+        </select></label>
+        <label className="field">{t.input}<input type="text" value={label} onChange={e => setLabel(e.target.value)} /></label>
+        <label className="field">{t.type}<select value={analog ? "axis" : "button"} onChange={e => setAnalog(e.target.value === "axis")}>
+          <option value="button">{t.button}</option><option value="axis">{t.axis}</option>
+        </select></label>
+      </div>
+      <div className="row" style={{ alignItems: "end" }}>
+        <label className="field">{t.byte}<input type="number" min={0} max={sample.bytes.length - 1} value={byte} onChange={e => setByte(e.target.value)} /></label>
+        {analog ? <>
+          <label className="field">{t.min}<input type="number" min={0} max={255} value={min} onChange={e => setMin(e.target.value)} /></label>
+          <label className="field">{t.max}<input type="number" min={0} max={255} value={max} onChange={e => setMax(e.target.value)} /></label>
+        </> : <>
+          <label className="field">{t.bit}<input type="number" min={0} max={7} value={bit} onChange={e => setBit(e.target.value)} /></label>
+          <label className="toggle"><input type="checkbox" checked={low} onChange={e => setLow(e.target.checked)} />{t.inverted}</label>
+        </>}
+        <button className="btn" onClick={add}><Plus size={14}/>{t.add}</button>
+      </div>
+      <p className="muted">{t.inputHint}</p>
+    </>}
+    {!entries.length && <span className="muted">{t.empty}</span>}
+    <div className="row">
+      <button className="btn" disabled={saving || mixed} onClick={() => share(true)}><Copy size={14}/>{t.prompt}</button>
+      <button className="btn btn-primary" disabled={saving || mixed} onClick={() => share(false)}>
+        <Download size={14}/>{entries.length ? t.export : t.template}
+      </button>
+    </div>
+    {error && <div role="alert" className="alert err">{error}</div>}
+    {message && <div role="status" className="alert" style={{ overflowWrap: "anywhere" }}>{message}</div>}
+  </section>;
+}

@@ -48,6 +48,7 @@ const EMPTY_TELEMETRY: TelemetrySnapshot = {
 };
 
 export default function App() {
+  const [developer, setDeveloper] = useState(() => localStorage.getItem("obd2joy.developer") === "on");
   const [tab, setTab] = useState<Tab>("drive");
   const [buildInfo, setBuildInfo] = useState<AppBuildInfo | null>(null);
   const [capabilities, setCapabilities] = useState<PlatformCapabilities | null>(null);
@@ -315,9 +316,9 @@ export default function App() {
           <Settings size={16} /> Settings
         </button>
 
-        <button className={`nav-btn ${tab === "discovery" ? "active" : ""}`} onClick={() => setTab("discovery")}>
+        {developer && <button className={`nav-btn ${tab === "discovery" ? "active" : ""}`} onClick={() => setTab("discovery")}>
           <Radar size={16} /> Discovery
-        </button>
+        </button>}
 
         <button className={`nav-btn nav-help ${inHelp ? "active" : ""}`} onClick={() => setTab("faq")}>
           <CircleHelp size={16} /> {help.title}
@@ -388,7 +389,7 @@ export default function App() {
               onRefreshPorts={refreshPorts}
               onRefreshPrereqs={() => refreshPrereqs().catch(e => setTelemetry(prev => ({ ...prev, error: String(e) })))}
               onOpenVehicles={() => setTab("profiles")}
-              onDiscovery={() => setTab("discovery")}
+              onDiscovery={developer ? () => setTab("discovery") : undefined}
               onScanVehicle={handleScanVehicle}
               onConfirmAndStart={() => handleConfirmAndStart(selectedProfileId)}
               onCancelDetection={() => {
@@ -437,17 +438,20 @@ export default function App() {
 
           {tab === "logs" && <LogsPage logs={logs} onClear={handleClearLogs} />}
 
-          {tab === "discovery" && (telemetry.running || connecting ? <div className="alert warn">Finish setup or disconnect before using Discovery.</div> : (
+          {developer && tab === "discovery" && (telemetry.running || connecting ? <div className="alert warn">Finish setup or disconnect before using Discovery.</div> : (
             <DiscoveryPage
               selectedPort={selectedPort}
               baudRate={baudRate}
               simulate={false}
-              onProfileSaved={() => loadProfiles().catch(() => {})}
             />
           ))}
 
           {tab === "settings" && (
-            <SettingsPage buildInfo={buildInfo} prerequisites={prerequisites} />
+            <SettingsPage buildInfo={buildInfo} prerequisites={prerequisites}
+              developer={developer} onDeveloperChange={value => {
+                localStorage.setItem("obd2joy.developer", value ? "on" : "off");
+                setDeveloper(value);
+              }} />
           )}
         </main>
       </div>

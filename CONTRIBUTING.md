@@ -42,9 +42,9 @@ Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repo
 ## Recommended Workflow
 
 1. Connect your ELM327/STN adapter to the car (ignition ON, parked).
-2. Open the **Discovery** tab in the app:
+2. Enable **Settings → Developer tools**, then open **Discovery**.
    - For gateway-protected cars, scan UDS DID ranges (`tx` / `rx` headers) and use **Start Live Watch** while turning the wheel or pressing pedals.
    - For non-gateway or tapped CAN buses, enable **Passive CAN (ATMA)** and watch changing bytes.
-3. Select **Save & Copy Template** with a unique make and model. Add the confirmed signals to the empty `signals` section. Follow the [discovery guide](guides/SIGNAL-DISCOVERY.md) to test the profile.
+3. Stop Live Watch and enter the make and model. Add the confirmed inputs or select **Copy AI instructions** for help. Follow the [discovery guide](guides/SIGNAL-DISCOVERY.md) to export and test a standalone JSON file before submitting it.
 4. Fill in `identification` (`vin_wmi`, optional `vin_regex`, and `ecu_fingerprints` from `22 F1 87`) so other owners of the same car get instant auto-detection.
 5. Add the file to `profiles/<brand>/<model>.json`, run `npm run catalog` and include the generated index, and open a Pull Request. Run the local read-only checks before submission. Pushes and pull requests do not start CI. A maintainer can run **Actions → CI → Run workflow** on the relevant branch. The default checks the frontend and profiles. Choose `linux` or `all` for additional desktop Rust tests.

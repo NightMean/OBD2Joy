@@ -6,11 +6,13 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import type { AppBuildInfo, PrerequisiteItem } from "../types";
 
 interface Props {
+  developer: boolean;
+  onDeveloperChange: (enabled: boolean) => void;
   buildInfo: AppBuildInfo | null;
   prerequisites: PrerequisiteItem[];
 }
 
-export function SettingsPage({ buildInfo, prerequisites }: Props) {
+export function SettingsPage({ buildInfo, prerequisites, developer, onDeveloperChange }: Props) {
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -71,6 +73,17 @@ export function SettingsPage({ buildInfo, prerequisites }: Props) {
             {available ? settings.install : settings.check}
           </button>
         </div>
+      </div>
+
+      <div className="card">
+        <label className="settings-update-row" style={{ cursor: "pointer" }}>
+          <span>
+            <strong className="card-title" style={{ display: "block", marginBottom: 4 }}>{settings.developer}</strong>
+            <span className="muted">{settings.developerInfo}</span>
+          </span>
+          <input type="checkbox" aria-label={settings.developer} checked={developer}
+            onChange={event => onDeveloperChange(event.target.checked)} />
+        </label>
       </div>
 
       <div className="card">

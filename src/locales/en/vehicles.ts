@@ -14,6 +14,7 @@ export const vehicles = {
     ? `Replace your saved ${id} profile? Export it first if you want to keep a backup.`
     : `A profile for ${id} already exists. This local copy will take priority over catalog updates.`,
   imported: "Profile imported. Select Use This Vehicle and check the inputs in preview.",
+  unsupported: "Select a vehicle manually or import a community profile in Vehicles.",
   search: "Search make, model, platform or transmission",
   searchHint: "Model or transmission",
   position: "Position",
