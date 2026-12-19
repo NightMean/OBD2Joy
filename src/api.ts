@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppBuildInfo,
@@ -80,7 +80,11 @@ export const api = {
     did_spec: string;
     can_filter: string;
     can_mask: string;
-  }) => invoke<void>("start_sniffer", { request }),
+  }, onFailure: () => void) => {
+    const onError = new Channel<void>();
+    onError.onmessage = onFailure;
+    return invoke<void>("start_sniffer", { request, onError });
+  },
 
   stopSniffer: () => invoke<void>("stop_sniffer"),
 

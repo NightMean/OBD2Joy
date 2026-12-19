@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { discovery } from "../locales/en/discovery";
+import { useEffect, useRef, useState } from "react";
 import { Radio, Search, Square, HelpCircle } from "lucide-react";
 import { api } from "../api";
 import { ProfileBuilder } from "../components/ProfileBuilder";
@@ -20,6 +21,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
 
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<DiscoveredDid[]>([]);
+  const generation = useRef(0);
   const [watching, setWatching] = useState(false);
   const [diffs, setDiffs] = useState<SnifferDiffEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +37,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
     });
     return () => {
       disposed = true;
+      generation.current++;
       unlisten?.();
       void api.stopSniffer().catch(e => console.error("Could not stop Discovery", e));
     };
@@ -63,10 +66,12 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
   const handleToggleWatch = async () => {
     setError(null);
     if (watching) {
-      try { await api.stopSniffer(); setWatching(false); }
+      try { await api.stopSniffer(); generation.current++; setWatching(false); }
       catch (e) { setError(String(e)); }
     } else {
       setDiffs([]);
+      const current = ++generation.current;
+      setWatching(true);
       try {
         await api.startSniffer({
           port_name: selectedPort || null,
@@ -78,9 +83,14 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
           did_spec: didSpec,
           can_filter: canFilter,
           can_mask: canMask,
+        }, () => {
+          if (current !== generation.current) return;
+          setWatching(false);
+          setError(discovery.stopped);
         });
-        setWatching(true);
       } catch (e) {
+        if (current !== generation.current) return;
+        setWatching(false);
         setError(String(e));
       }
     }

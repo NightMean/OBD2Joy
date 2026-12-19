@@ -69,7 +69,9 @@ pub fn parse_did_list(spec: &str) -> Result<Vec<String>, String> {
                 return Err(format!("DID range end {b} < start {a}"));
             }
             if (end - start) > 256 {
-                return Err("Keep a single DID scan range <= 256 entries to avoid long stalls.".to_string());
+                return Err(
+                    "Keep a single DID scan range <= 256 entries to avoid long stalls.".to_string(),
+                );
             }
             for v in start..=end {
                 out.push(format!("{v:04X}"));
@@ -104,8 +106,9 @@ pub fn run_uds_scan(req: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
 
     let mut found = Vec::new();
     for did in dids {
-        if let Ok(Some(payload)) =
-            transport.read_uds(&req.tx_header, &req.rx_header, "22", &did, 0)
+        if let Some(payload) = transport
+            .read_uds(&req.tx_header, &req.rx_header, "22", &did, 0)
+            .map_err(|_| "Scan stopped. Check the adapter connection and try again.")?
         {
             let u16_be = if payload.len() >= 2 {
                 Some(u16::from_be_bytes([payload[0], payload[1]]))
@@ -141,7 +144,11 @@ pub struct SnifferHandle {
 }
 
 impl SnifferHandle {
-    pub fn start(app: AppHandle, req: SnifferRequest) -> Result<Self, String> {
+    pub fn start(
+        app: AppHandle,
+        req: SnifferRequest,
+        on_error: tauri::ipc::Channel<()>,
+    ) -> Result<Self, String> {
         let dids = if req.passive_can {
             policy::filters(&req.can_filter, &req.can_mask)?;
             Vec::new()
@@ -165,47 +172,49 @@ impl SnifferHandle {
                     ))
                 };
 
-                if transport.initialize(&TransportConfig::default()).is_err() {
-                    return;
-                }
-
-                let mut prev: HashMap<String, Vec<u8>> = HashMap::new();
-
-                if req.passive_can {
-                    if transport
-                        .start_passive_monitor(&req.can_filter, &req.can_mask)
-                        .is_err()
-                    {
-                        transport.close();
-                        return;
-                    }
-                    while !stop_clone.load(Ordering::Relaxed) {
-                        if let Ok(Some((can_id, data))) = transport.read_passive_frame() {
-                            emit_if_changed(&app, &mut prev, format!("CAN 0x{can_id}"), data);
-                        }
-                    }
-                } else {
-                    while !stop_clone.load(Ordering::Relaxed) {
-                        for did in &dids {
-                            if stop_clone.load(Ordering::Relaxed) {
-                                break;
-                            }
-                            if let Ok(Some(data)) =
-                                transport.read_uds(&req.tx_header, &req.rx_header, "22", did, 1)
-                            {
-                                emit_if_changed(
-                                    &app,
-                                    &mut prev,
-                                    format!("{} 0x{did}", req.tx_header.to_ascii_uppercase()),
-                                    data,
-                                );
+                let result = (|| -> Result<(), crate::transport::TransportError> {
+                    transport.initialize(&TransportConfig::default())?;
+                    let mut prev = HashMap::new();
+                    if req.passive_can {
+                        transport.start_passive_monitor(&req.can_filter, &req.can_mask)?;
+                        while !stop_clone.load(Ordering::Relaxed) {
+                            if let Some((can_id, data)) = transport.read_passive_frame()? {
+                                emit_if_changed(&app, &mut prev, format!("CAN 0x{can_id}"), data);
                             }
                         }
-                        thread::sleep(Duration::from_millis(40));
+                    } else {
+                        while !stop_clone.load(Ordering::Relaxed) {
+                            for did in &dids {
+                                if stop_clone.load(Ordering::Relaxed) {
+                                    break;
+                                }
+                                if let Some(data) = transport.read_uds(
+                                    &req.tx_header,
+                                    &req.rx_header,
+                                    "22",
+                                    did,
+                                    1,
+                                )? {
+                                    emit_if_changed(
+                                        &app,
+                                        &mut prev,
+                                        format!("{} 0x{did}", req.tx_header.to_ascii_uppercase()),
+                                        data,
+                                    );
+                                }
+                            }
+                            thread::sleep(Duration::from_millis(40));
+                        }
                     }
-                }
-
+                    Ok(())
+                })();
                 transport.close();
+                if result.is_err() && !stop_clone.load(Ordering::Relaxed) {
+                    log::warn!("Discovery stopped after an adapter error");
+                    if on_error.send(()).is_err() {
+                        log::warn!("Discovery page no longer available");
+                    }
+                }
             })
             .map_err(|e| format!("Failed to spawn sniffer thread: {e}"))?;
 
