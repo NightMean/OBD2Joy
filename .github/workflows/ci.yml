@@ -29,6 +29,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          npm run catalog -- --check
       - name: Check read-only requests, inheritance and catalog manifest
         run: cargo test --locked --manifest-path profile-check/Cargo.toml
 
