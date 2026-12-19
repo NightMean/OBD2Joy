@@ -11,7 +11,7 @@ My OBD adapter is: <INSERT ADAPTER, e.g., Vgate iCar Pro BT 5.0 / ELM327>
 
 Please guide me step by step using the OBD2Joy app's Advanced -> Signal Discovery tool:
 1. First, tell me whether my car likely has a diagnostic CAN gateway firewall (use UDS 0x22 polling) or broadcasts raw frames on the OBD-II port (use Passive CAN ATMA).
-2. Give me the most likely TX/RX CAN headers and DID ranges to test for:
+2. Use only the app's approved diagnostic TX/RX pairs and read-only services. If no approved route applies, stop and explain the limitation. Suggest small DID ranges for:
    - Identification: UDS 22 F1 87 (ECU part number) and OBD-II 09 02 (VIN)
    - Steering wheel angle (warn me how to distinguish real angle from steering torque/velocity)
    - Accelerator pedal (check standard OBD-II 01 49 on 7E0/7E8 first)

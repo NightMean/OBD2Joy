@@ -1,4 +1,4 @@
-use crate::vehicle::schema::{VehicleProfile, SUPPORTED_SCHEMA_VERSION};
+use super::{policy, schema::VehicleProfile};
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,8 +16,8 @@ pub enum ProfileError {
         path: PathBuf,
         source: serde_json::Error,
     },
-    #[error("Unsupported schema_version {found} in profile '{id}' (max supported: {SUPPORTED_SCHEMA_VERSION})")]
-    UnsupportedSchema { id: String, found: u32 },
+    #[error("Invalid profile '{id}': {reason}")]
+    Invalid { id: String, reason: String },
     #[error("Profile '{id}' extends unknown base profile '{parent}'")]
     MissingParent { id: String, parent: String },
     #[error("Inheritance cycle detected involving profile '{id}'")]
@@ -94,12 +94,10 @@ impl ProfileRepository {
                         path: path.clone(),
                         source,
                     })?;
-                if profile.schema_version > SUPPORTED_SCHEMA_VERSION {
-                    return Err(ProfileError::UnsupportedSchema {
-                        id: profile.id,
-                        found: profile.schema_version,
-                    });
-                }
+                policy::profile(&profile).map_err(|reason| ProfileError::Invalid {
+                    id: profile.id.clone(),
+                    reason,
+                })?;
                 self.raw.insert(
                     profile.id.clone(),
                     LoadedProfile {
@@ -140,10 +138,13 @@ impl ProfileRepository {
         if !visited.insert(id.to_string()) {
             return Err(ProfileError::InheritanceCycle { id: id.to_string() });
         }
-        let child = self.raw.get(id).ok_or_else(|| ProfileError::MissingParent {
-            id: id.to_string(),
-            parent: id.to_string(),
-        })?;
+        let child = self
+            .raw
+            .get(id)
+            .ok_or_else(|| ProfileError::MissingParent {
+                id: id.to_string(),
+                parent: id.to_string(),
+            })?;
 
         let Some(parent_id) = child.profile.extends.as_deref() else {
             return Ok(child.clone());
@@ -176,6 +177,10 @@ impl ProfileRepository {
             merged.identification.vin_wmi = parent.profile.identification.vin_wmi;
         }
 
+        policy::profile(&merged).map_err(|reason| ProfileError::Invalid {
+            id: merged.id.clone(),
+            reason,
+        })?;
         Ok(LoadedProfile {
             profile: merged,
             layer: child.layer,
@@ -193,7 +198,10 @@ mod tests {
         let profiles_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles");
         let mut repo = ProfileRepository::new();
         let count = repo.load_dir(&profiles_dir, ProfileLayer::Bundled).unwrap();
-        assert!(count >= 3, "expected at least 3 bundled profiles, got {count}");
+        assert!(
+            count >= 3,
+            "expected at least 3 bundled profiles, got {count}"
+        );
 
         let octavia = repo.resolve("vag/skoda_octavia_mk3").unwrap();
         assert_eq!(octavia.profile.meta.make, "Škoda");

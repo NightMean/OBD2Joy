@@ -1,6 +1,7 @@
 use crate::transport::elm327::Elm327Transport;
 use crate::transport::simulator::SimulatorTransport;
 use crate::transport::ObdTransport;
+use crate::vehicle::policy;
 use crate::vehicle::schema::TransportConfig;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -78,10 +79,14 @@ pub fn parse_did_list(spec: &str) -> Result<Vec<String>, String> {
             out.push(format!("{v:04X}"));
         }
     }
+    if out.is_empty() || out.len() > 256 {
+        return Err("Choose between 1 and 256 DIDs.".into());
+    }
     Ok(out)
 }
 
 pub fn run_uds_scan(req: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
+    policy::route(&req.tx_header, &req.rx_header)?;
     let dids = parse_did_list(&req.did_spec)?;
     let mut transport: Box<dyn ObdTransport> = if req.simulate {
         Box::new(SimulatorTransport::new())
@@ -138,8 +143,10 @@ pub struct SnifferHandle {
 impl SnifferHandle {
     pub fn start(app: AppHandle, req: SnifferRequest) -> Result<Self, String> {
         let dids = if req.passive_can {
+            policy::filters(&req.can_filter, &req.can_mask)?;
             Vec::new()
         } else {
+            policy::route(&req.tx_header, &req.rx_header)?;
             parse_did_list(&req.did_spec)?
         };
         let stop_flag = Arc::new(AtomicBool::new(false));

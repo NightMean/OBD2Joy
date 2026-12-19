@@ -23,9 +23,7 @@ Use **Advanced → Signal Discovery** only when your car is not yet supported an
 ## 2. Before You Start (Safety & Power)
 
 1. **Park the car safely** (gear in Park/Neutral, handbrake engaged).
-2. **Ignition ON (Engine OFF) vs. Engine Running:**
-   - Ignition ON wakes up most ECUs, but power steering assist is off (heavy wheel) and the brake booster loses vacuum after 2–3 presses.
-   - Ignition ON draws ~10–15A from the 12V battery. Turn off headlights/HVAC or idle the engine outdoors for long sessions.
+2. Keep propulsion off. Follow the vehicle manual for accessory power. Stop if the controls cannot be used safely.
 3. **Always test in Preview Only mode first** so your car does not send unintended gamepad or keyboard inputs while you calibrate.
 
 ---
@@ -37,7 +35,7 @@ Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU 
 
 ### Step B — Scan an ECU for Readable DIDs
 1. Open **Advanced → Signal Discovery** (keep **Passive CAN** unchecked for gateway cars).
-2. Enter the target ECU's **TX Header** and **RX Header**, and a small **DID Range** (for example, `1800-1820`).
+2. Use only [approved diagnostic pairs](../src-tauri/src/vehicle/policy.rs) and at most 256 DIDs per scan. Enter the target ECU's **TX Header** and **RX Header**, and a small **DID Range** (for example, `1800-1820`).
 3. Click **Scan Range** to see which DIDs respond and how many bytes they return.
 
 ### Step C — Watch Live Byte Changes

@@ -1,0 +1,124 @@
+//! One read policy for the catalog checker, local profiles, Discovery and the serial boundary.
+use super::schema::{SignalSource, TransportConfig, VehicleProfile, SUPPORTED_SCHEMA_VERSION};
+
+fn hex(value: &str, width: usize) -> bool {
+    value.len() == width && value.bytes().all(|c| c.is_ascii_hexdigit())
+}
+
+pub fn profile_id(id: &str) -> bool {
+    let Some((brand, model)) = id.split_once('/') else {
+        return false;
+    };
+    [brand, model].iter().all(|part| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+    })
+}
+
+// Valid CAN IDs can address non-diagnostic systems. Review new physical routes in code.
+pub fn route(tx: &str, rx: &str) -> Result<(), String> {
+    match (
+        tx.to_ascii_uppercase().as_str(),
+        rx.to_ascii_uppercase().as_str(),
+    ) {
+        ("7E0", "7E8") | ("710", "77A") | ("712", "77C") | ("713", "77D") | ("714", "77E") => {
+            Ok(())
+        }
+        _ => Err("Unsupported diagnostic TX/RX pair. Choose an approved route.".into()),
+    }
+}
+
+pub fn read(tx: &str, rx: &str, service: &str, id: &str, frames: u8) -> Result<(), String> {
+    route(tx, rx)?;
+    let valid = match service {
+        "01" => tx.eq_ignore_ascii_case("7E0") && hex(id, 2),
+        "22" => hex(id, 4),
+        _ => false,
+    };
+    if !valid || frames > 15 {
+        return Err("Expected an OBD 01 read with a one-byte PID or UDS 22 read with a two-byte DID and 0–15 frames.".into());
+    }
+    Ok(())
+}
+
+pub fn filters(filter: &str, mask: &str) -> Result<(), String> {
+    if [filter, mask].iter().any(|v| !v.is_empty() && !hex(v, 3)) {
+        return Err("CAN filter and mask must be empty or three hex digits.".into());
+    }
+    Ok(())
+}
+
+pub fn transport(cfg: &TransportConfig) -> Result<(), String> {
+    if !matches!(cfg.adaptive_timing.as_str(), "ATAT0" | "ATAT1" | "ATAT2")
+        || !hex(&cfg.st_timeout_hex, 2)
+        || !(1..=50).contains(&cfg.low_priority_every_n)
+    {
+        return Err("Invalid adapter timing. Expected ATAT0–2, a two-digit hex timeout and polling interval 1–50.".into());
+    }
+    filters(&cfg.passive_can_filter, &cfg.passive_can_mask)
+}
+
+pub fn profile(p: &VehicleProfile) -> Result<(), String> {
+    if !profile_id(&p.id) || p.extends.as_deref().is_some_and(|id| !profile_id(id)) {
+        return Err(
+            "Expected a lowercase brand/model ID using letters, digits and underscores.".into(),
+        );
+    }
+    if p.schema_version != SUPPORTED_SCHEMA_VERSION {
+        return Err(format!("Unsupported schema version {}", p.schema_version));
+    }
+    semver::Version::parse(&p.min_app_version)
+        .map_err(|e| format!("Invalid min_app_version: {e}"))?;
+    transport(&p.transport)?;
+    for fp in &p.identification.ecu_fingerprints {
+        read(&fp.tx, &fp.rx, "22", &fp.did, 0)?;
+    }
+    for (name, signal) in &p.signals {
+        match &signal.source {
+            SignalSource::Uds {
+                tx,
+                rx,
+                service,
+                id,
+                expected_frames,
+            } => read(tx, rx, service, id, *expected_frames).map_err(|e| format!("{name}: {e}"))?,
+            SignalSource::PassiveCan { can_id } => {
+                if !hex(can_id, 3) && !hex(can_id, 8) {
+                    return Err(format!("{name}: expected a three or eight digit CAN ID."));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_bounded_diagnostic_reads_are_accepted() {
+        for (tx, rx, service, id, frames) in [
+            ("712", "77C", "00", "180B", 1),
+            ("712", "77C", "22", "180B00", 1),
+            ("712", "77C", "22", "180B", 16),
+            ("712", "77C\r", "22", "180B", 1),
+            ("123", "77C", "22", "180B", 1),
+            ("7E0", "7E8", "01", "49\n", 1),
+            ("7DF", "7E8", "09", "02", 0),
+        ] {
+            assert!(read(tx, rx, service, id, frames).is_err());
+        }
+        assert!(read("712", "77c", "22", "180b", 1).is_ok());
+        assert!(filters("123", "70\r").is_err());
+        for (timing, timeout) in [("ATAT2\r", "19"), ("ATAT2", "1\n")] {
+            assert!(transport(&TransportConfig {
+                adaptive_timing: timing.into(),
+                st_timeout_hex: timeout.into(),
+                ..Default::default()
+            })
+            .is_err());
+        }
+    }
+}

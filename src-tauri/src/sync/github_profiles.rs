@@ -1,3 +1,4 @@
+use crate::vehicle::policy;
 use crate::vehicle::schema::{VehicleProfile, SUPPORTED_SCHEMA_VERSION};
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -96,7 +97,7 @@ pub fn sync_profiles_from_github(
         }
 
         // Prevent path traversal from remote manifest paths
-        if entry.path.contains("..") || entry.path.starts_with('/') || entry.path.starts_with('\\') {
+        if !policy::profile_id(&entry.id) || entry.path != format!("{}.json", entry.id) {
             report
                 .errors
                 .push(format!("{}: rejected unsafe path '{}'", entry.id, entry.path));
@@ -129,11 +130,17 @@ pub fn sync_profiles_from_github(
             }
         }
 
-        // Validate schema deserialization before writing to disk
-        if let Err(e) = serde_json::from_str::<VehicleProfile>(&body) {
-            report
-                .errors
-                .push(format!("{}: invalid profile JSON ({e})", entry.id));
+        let validation = serde_json::from_str::<VehicleProfile>(&body)
+            .map_err(|e| e.to_string())
+            .and_then(|p| {
+                if p.id != entry.id || p.schema_version != entry.schema_version
+                    || p.min_app_version != entry.min_app_version {
+                    return Err("Profile identity or version differs from manifest".into());
+                }
+                policy::profile(&p)
+            });
+        if let Err(e) = validation {
+            report.errors.push(format!("{}: {e}", entry.id));
             continue;
         }
 

@@ -1,12 +1,18 @@
 # Contributing Vehicle Profiles
 
-Adding a new car to **OBD2Joy** only requires a JSON file under `profiles/<brand>/<model>.json` and an entry in `profiles/index.json` — no Rust or TypeScript changes needed.
+Add a JSON file under `profiles/<brand>/<model>.json` and an entry in `profiles/index.json`. Use existing diagnostic routes where possible.
 
 ## Design Rules
 
 1. **Vehicles define signals only.** Do not include Xbox buttons or keyboard keys inside a vehicle profile; game controls live in user Binding Presets.
 2. **Use `extends` for shared platforms.** If your car shares ECUs with an existing platform base (for example, `vag/mqb_base`), set `"extends": "vag/mqb_base"` and only add your car's identification metadata and extra/overridden signals.
 3. **Follow the JSON Schema.** Every profile must conform to `profiles/schema/vehicle-profile.schema.json`.
+
+## Read-only checks
+
+Use OBD service `01` with a two-digit PID on `7E0/7E8`, or UDS `22` with a four-digit DID on a [permitted address pair](src-tauri/src/vehicle/policy.rs). New active routes require a reviewed change to the Rust policy. The adapter settings and frame counts are restricted. Profiles cannot provide arbitrary commands. The app reserves the VIN query for detection.
+
+Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repository root. CI uses the same Rust loader and read policy as the app, including inherited and disabled signals. Passing this check does not verify a physical sensor or a vehicle model.
 
 ## Recommended Workflow
 
@@ -16,4 +22,4 @@ Adding a new car to **OBD2Joy** only requires a JSON file under `profiles/<brand
    - For non-gateway or tapped CAN buses, enable **Passive CAN (ATMA)** and watch changing bytes.
 3. Click **Save & Copy PR JSON** to generate a valid Schema v1 template.
 4. Fill in `identification` (`vin_wmi`, optional `vin_regex`, and `ecu_fingerprints` from `22 F1 87`) so other owners of the same car get instant auto-detection.
-5. Add the file to `profiles/<brand>/<model>.json`, register it in `profiles/index.json`, and open a Pull Request. CI validates the schema and manifest automatically.
+5. Add the file to `profiles/<brand>/<model>.json`, register it in `profiles/index.json`, and open a Pull Request. CI checks the read policy and manifest automatically.
