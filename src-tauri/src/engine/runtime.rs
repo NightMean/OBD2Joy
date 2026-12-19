@@ -154,6 +154,10 @@ impl ControllerRuntime {
                                             {
                                                 decoded.insert(sig_name.clone(), val);
                                                 last_seen.insert(sig_name.clone(), now);
+                                            } else {
+                                                // A new invalid frame must release the previous position immediately.
+                                                decoded.remove(sig_name);
+                                                last_seen.remove(sig_name);
                                             }
                                         }
                                     }
@@ -270,12 +274,7 @@ impl ControllerRuntime {
 
                     let (frame, targets, has_input) = {
                         let mut eng = engine_clone.lock().expect("engine mutex poisoned");
-                        let targets = (eng.preset_uses_gamepad(), eng.preset_uses_keyboard());
-                        let has_input = eng
-                            .preset()
-                            .bindings
-                            .iter()
-                            .any(|b| b.enabled && decoded.contains_key(&b.signal));
+                        let (targets, has_input) = eng.input_status(&cfg.profile, &decoded);
                         (
                             eng.evaluate(&decoded, &cfg.profile, now),
                             targets,
@@ -317,7 +316,7 @@ impl ControllerRuntime {
                                 DecodedValue::Digital(b) => {
                                     digital_map.insert(k.clone(), b);
                                 }
-                                DecodedValue::RotaryRaw(r) => {
+                                DecodedValue::Selector(r) | DecodedValue::RotaryRaw(r) => {
                                     analog_map.insert(k.clone(), r as f64);
                                 }
                             }

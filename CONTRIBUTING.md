@@ -10,6 +10,29 @@ Add a JSON file under `profiles/<brand>/<model>.json` and an entry in `profiles/
 4. **Describe available controls.** Use `clutch` for pedal travel (analog, with a calibrated range) or a pedal switch (digital). Use separate digital signals for paddle buttons. Only include readings you can verify. A transmission label alone does not establish that an input is available.
 5. **Follow the JSON Schema.** Every profile must conform to `profiles/schema/vehicle-profile.schema.json`.
 
+## Selector positions
+
+Use `kind: "selector"` when the vehicle reports a distinct value for each physical position. Use a separate signal for each paddle or other independent switch. Give a gear lever the canonical signal ID `gear_selector`. Profiles describe readings only. Presets bind each position ID to a key or controller button.
+
+This synthetic `decode` example illustrates the format. Obtain the actual source and codes from verified readings for that model.
+
+```json
+{
+  "type": "selector",
+  "byte_index": 0,
+  "bit_mask": 15,
+  "positions": [
+    { "id": "neutral", "label": "Neutral", "value": 0 },
+    { "id": "first", "label": "1st", "value": 1 },
+    { "id": "second", "label": "2nd", "value": 2 },
+    { "id": "third", "label": "3rd", "value": 3 },
+    { "id": "reverse", "label": "Reverse", "value": 9 }
+  ]
+}
+```
+
+The decoder compares the byte at the zero-based index after applying the mask, without shifting bits. Use unique masked values and stable lowercase IDs across profiles even when the raw codes differ. Include neutral if the vehicle reports it. An unknown code or a short payload clears the previous reading. The existing passive CAN timeout also applies. A control that only reports neutral cannot identify individual gears.
+
 ## Read-only checks
 
 Use OBD service `01` with a two-digit PID on `7E0/7E8`, or UDS `22` with a four-digit DID on a [permitted address pair](src-tauri/src/vehicle/policy.rs). New active routes require a reviewed change to the Rust policy. The adapter settings and frame counts are restricted. Profiles cannot provide arbitrary commands. The app reserves the VIN query for detection.

@@ -35,7 +35,7 @@ export function VehicleSetup(p: Props) {
   const [settingsError, setSettingsError] = useState("");
   const { profile, detection, connecting, selectedPort } = p;
   const preset = p.presets.find(pr => pr.id === p.selectedPresetId);
-  const issue = outputIssue(preset, p.capabilities, p.prerequisites);
+  const issue = outputIssue(preset, p.capabilities, p.prerequisites, profile);
   const match = detection?.matches.find(m => m.profile_id === profile?.id);
   const feedback = (p.error || settingsError) && <div role="alert" className="alert err">{p.error || settingsError}</div>;
   const browse = <button className="btn" onClick={p.onOpenVehicles} disabled={connecting}>Select vehicle manually</button>;

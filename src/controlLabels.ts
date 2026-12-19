@@ -1,3 +1,4 @@
+import { bindingAvailable } from "./bindings";
 import type { BindingTarget, GamepadAxis, GamepadButton, VehicleProfile, BindingPreset } from "./types";
 
 export const AXES: { value: GamepadAxis; label: string }[] = [
@@ -49,6 +50,9 @@ const CANONICAL_LABELS: Record<string, string> = {
   accelerator: "Accelerator Pedal",
   brake: "Brake Pedal",
   clutch: "Clutch Pedal",
+  gear_selector: "Gear selector",
+  paddle_up: "Shift up",
+  paddle_down: "Shift down",
   handbrake: "Handbrake",
   rpm: "Engine RPM",
   vehicle_speed: "Vehicle Speed",
@@ -66,7 +70,8 @@ export function friendlySignalName(profile: VehicleProfile, signalId: string): s
     .join(" ");
 }
 
-export function targetLabels(preset: BindingPreset | undefined, signal: string) {
-  return preset?.bindings.filter(b => b.enabled && b.signal === signal)
+export function targetLabels(profile: VehicleProfile, preset: BindingPreset | undefined, signal: string, position?: string) {
+  return preset?.bindings.filter(b => b.enabled && b.signal === signal && bindingAvailable(profile, b) &&
+      (b.mode !== "selector_hold" || b.position === position))
     .map(b => formatTargetBadge(b.target).label).join(" / ") || "Unmapped";
 }

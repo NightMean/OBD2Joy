@@ -71,6 +71,11 @@ export const questions = [
     keywords: "button air conditioning climate",
   },
   {
+    question: "Can I use a clutch pedal or shifter in a game?",
+    answer: "Check Enabled controls in Vehicles. A clutch can report pedal travel or just on/off. For a gear selector, open Controls → Add Binding, choose the input and select a position. Assign a key or Xbox button for each gear. Leave neutral unmapped. The game must accept separate bindings for individual gears. Paddles use separate up and down bindings.",
+    keywords: "H pattern gearbox gear shifter pedal shift selector",
+  },
+  {
     question: "Which control preset should I use?",
     answer: "Choose Xbox 360 for gradual steering and pedals. Keyboard sends on/off key presses. Hybrid keeps steering analog and sends key presses for the pedals. Check that the game supports the selected input types.",
     keywords: "WASD gamepad",

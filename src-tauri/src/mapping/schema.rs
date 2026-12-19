@@ -18,6 +18,8 @@ pub struct BindingRule {
     pub enabled: bool,
     pub target: BindingTarget,
     pub mode: BindingMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<String>,
     #[serde(default)]
     pub deadzone: Option<f64>,
     #[serde(default)]
@@ -87,6 +89,7 @@ pub enum BindingMode {
     BipolarAxis,
     UnipolarAxis,
     DigitalHold,
+    SelectorHold,
     ThresholdHigh,
     ThresholdLow,
     RotaryInc,

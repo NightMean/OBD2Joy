@@ -1,8 +1,8 @@
 use crate::mapping::schema::{
-    BindingMode, BindingPreset, BindingTarget, GamepadAxis, GamepadButton,
+    BindingMode, BindingPreset, BindingRule, BindingTarget, GamepadAxis, GamepadButton,
 };
 use crate::vehicle::decoder::DecodedValue;
-use crate::vehicle::schema::VehicleProfile;
+use crate::vehicle::schema::{SignalDecode, SignalKind, VehicleProfile};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
@@ -39,6 +39,35 @@ pub struct MappingEngine {
     tap_a_until: Option<Instant>,
 }
 
+impl BindingRule {
+    fn available(&self, profile: &VehicleProfile) -> bool {
+        let Some(signal) = profile.signals.get(&self.signal) else {
+            return false;
+        };
+        if !self.enabled || !signal.enabled {
+            return false;
+        }
+        match self.mode {
+            BindingMode::SelectorHold => self.selector_value(profile).is_some(),
+            BindingMode::DigitalHold => signal.kind == SignalKind::Digital,
+            BindingMode::RotaryInc | BindingMode::RotaryDec => signal.kind == SignalKind::Rotary,
+            _ => signal.kind == SignalKind::Analog,
+        }
+    }
+
+    fn selector_value(&self, profile: &VehicleProfile) -> Option<u8> {
+        if matches!(self.target, BindingTarget::GamepadAxis { .. }) {
+            return None;
+        }
+        let id = self.position.as_deref()?;
+        let SignalDecode::Selector { positions, .. } = &profile.signals.get(&self.signal)?.decode
+        else {
+            return None;
+        };
+        positions.iter().find(|p| p.id == id).map(|p| p.value)
+    }
+}
+
 impl MappingEngine {
     pub fn new(preset: BindingPreset) -> Self {
         Self {
@@ -56,25 +85,20 @@ impl MappingEngine {
         self.pulse_until.clear();
     }
 
-    pub fn preset(&self) -> &BindingPreset {
-        &self.preset
-    }
-
-    pub fn preset_uses_gamepad(&self) -> bool {
-        self.preset.bindings.iter().any(|b| {
-            b.enabled
-                && matches!(
-                    b.target,
-                    BindingTarget::GamepadAxis { .. } | BindingTarget::GamepadButton { .. }
-                )
-        })
-    }
-
-    pub fn preset_uses_keyboard(&self) -> bool {
-        self.preset
-            .bindings
-            .iter()
-            .any(|b| b.enabled && matches!(b.target, BindingTarget::KeyboardKey { .. }))
+    pub fn input_status(
+        &self,
+        profile: &VehicleProfile,
+        values: &BTreeMap<String, DecodedValue>,
+    ) -> ((bool, bool), bool) {
+        let (mut gamepad, mut keyboard, mut responding) = (false, false, false);
+        for rule in self.preset.bindings.iter().filter(|r| r.available(profile)) {
+            match rule.target {
+                BindingTarget::KeyboardKey { .. } => keyboard = true,
+                _ => gamepad = true,
+            }
+            responding |= values.contains_key(&rule.signal);
+        }
+        ((gamepad, keyboard), responding)
     }
 
     /// Hold Xbox 360 A button briefly (used to claim Controller 1 in Parsec).
@@ -91,7 +115,7 @@ impl MappingEngine {
         let mut frame = OutputFrame::default();
 
         for rule in &self.preset.bindings {
-            if !rule.enabled {
+            if !rule.available(profile) {
                 continue;
             }
             let Some(val) = values.get(&rule.signal) else {
@@ -135,6 +159,13 @@ impl MappingEngine {
                         let norm = map_unipolar(v, min_v, max_v, dz, rule.invert, rule.curve);
                         if let BindingTarget::GamepadAxis { axis } = rule.target {
                             apply_unipolar_axis(&mut frame, axis, norm);
+                        }
+                    }
+                }
+                BindingMode::SelectorHold => {
+                    if let DecodedValue::Selector(code) = *val {
+                        if rule.selector_value(profile) == Some(code) {
+                            apply_digital_target(&mut frame, &rule.target);
                         }
                     }
                 }
@@ -361,6 +392,51 @@ mod tests {
         vals.insert("steering_angle".to_string(), DecodedValue::Analog(35.0));
         let f3 = engine.evaluate(&vals, &profile, now);
         assert!(!f3.keyboard_keys.contains("KeyD"));
+    }
+
+    #[test]
+    fn selector_holds_only_the_named_position_and_releases_on_lost_input() {
+        use crate::vehicle::decoder::decode_signal;
+        let mut profile = load_octavia();
+        let mut shifter = profile.signals["accelerator"].clone();
+        shifter.kind = SignalKind::Selector;
+        shifter.decode = serde_json::from_str(
+            r#"{
+            "type":"selector","byte_index":1,"bit_mask":15,
+            "positions":[{"id":"neutral","label":"N","value":0},
+                         {"id":"first","label":"1","value":7},
+                         {"id":"second","label":"2","value":3}]
+        }"#,
+        )
+        .unwrap();
+        profile.signals.insert("gear".into(), shifter);
+        let preset = serde_json::from_str(
+            r#"{"id":"test","name":"Test","bindings":[
+            {"id":"one","signal":"gear","mode":"selector_hold","position":"first",
+             "target":{"type":"keyboard_key","key":"Digit1"}},
+            {"id":"two","signal":"gear","mode":"selector_hold","position":"second",
+             "target":{"type":"gamepad_button","button":"b"}}
+        ]}"#,
+        )
+        .unwrap();
+        let mut engine = MappingEngine::new(preset);
+        for (payload, first, second, responding) in [
+            (&[0, 0x87][..], true, false, true),
+            (&[0, 3], false, true, true),
+            (&[0, 0], false, false, true),
+            (&[0, 7], true, false, true),
+            (&[0, 9], false, false, false),
+            (&[], false, false, false),
+        ] {
+            let values = decode_signal(payload, &profile.signals["gear"].decode)
+                .map(|v| ("gear".into(), v))
+                .into_iter()
+                .collect();
+            assert_eq!(engine.input_status(&profile, &values).1, responding);
+            let frame = engine.evaluate(&values, &profile, Instant::now());
+            assert_eq!(frame.keyboard_keys.contains("Digit1"), first);
+            assert_eq!(frame.gamepad_buttons.contains(&GamepadButton::B), second);
+        }
     }
 
     #[test]

@@ -1,5 +1,8 @@
 //! One read policy for the catalog checker, local profiles, Discovery and the serial boundary.
-use super::schema::{SignalSource, TransportConfig, VehicleProfile, SUPPORTED_SCHEMA_VERSION};
+use super::schema::{
+    SignalDecode, SignalKind, SignalSource, TransportConfig, VehicleProfile,
+    SUPPORTED_SCHEMA_VERSION,
+};
 
 fn hex(value: &str, width: usize) -> bool {
     value.len() == width && value.bytes().all(|c| c.is_ascii_hexdigit())
@@ -86,6 +89,50 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
         read(&fp.tx, &fp.rx, "22", &fp.did, 0)?;
     }
     for (name, signal) in &p.signals {
+        match (&signal.kind, &signal.decode) {
+            (
+                SignalKind::Selector,
+                SignalDecode::Selector {
+                    bit_mask,
+                    positions,
+                    ..
+                },
+            ) => {
+                if *bit_mask == 0 || positions.is_empty() {
+                    return Err(format!(
+                        "{name}: expected a nonzero mask and at least one selector position."
+                    ));
+                }
+                let mut ids = std::collections::HashSet::new();
+                let mut codes = std::collections::HashSet::new();
+                for position in positions {
+                    if position.id.is_empty()
+                        || !position
+                            .id
+                            .bytes()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+                        || position.label.trim().is_empty()
+                        || !ids.insert(&position.id)
+                    {
+                        return Err(format!(
+                            "{name}: expected unique lowercase position IDs and nonblank labels."
+                        ));
+                    }
+                    if position.value & !bit_mask != 0 || !codes.insert(position.value) {
+                        return Err(format!(
+                            "{name}: expected unique values within mask {bit_mask}, got {}.",
+                            position.value
+                        ));
+                    }
+                }
+            }
+            (SignalKind::Selector, _) | (_, SignalDecode::Selector { .. }) => {
+                return Err(format!(
+                    "{name}: selector kind and decoder must be used together."
+                ));
+            }
+            _ => {}
+        }
         match &signal.source {
             SignalSource::Uds {
                 tx,

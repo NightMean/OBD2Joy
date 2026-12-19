@@ -1,3 +1,4 @@
+import { bindingAvailable } from "../bindings";
 import { useEffect, useRef, useState } from "react";
 import { Gamepad2, Sliders } from "lucide-react";
 import { formatKeyLabel, targetLabels } from "../controlLabels";
@@ -108,7 +109,7 @@ export function DrivePage(props: Props) {
   }
 
   const preset = presets.find(p => p.id === selectedPresetId);
-  const bindings = preset?.bindings.filter(b => b.enabled && activeProfile?.signals[b.signal]?.enabled) ?? [];
+  const bindings = preset?.bindings.filter(b => b.enabled && activeProfile && bindingAvailable(activeProfile, b)) ?? [];
   const gamepad = bindings.some(b => b.target.type !== "keyboard_key");
   const missing = (key: string) => activeProfile?.signals[key]?.enabled ? "No reading" : "Unavailable";
   const clutch = activeProfile?.signals.clutch;
@@ -144,7 +145,7 @@ export function DrivePage(props: Props) {
           <h2>Steering</h2>
           {angle === undefined ? <span className="muted">{missing("steering_angle")}</span> :
             <SteeringWheelSvg angleDeg={angle} steerX={usesStick ? telemetry.output.left_stick_x : undefined}/>}
-          <span className="muted">{angle !== undefined && targetLabels(preset, "steering_angle")}</span>
+          <span className="muted">{angle !== undefined && activeProfile && targetLabels(activeProfile, preset, "steering_angle")}</span>
         </section>
         <section>
           <h2>Pedals</h2>
@@ -160,7 +161,7 @@ export function DrivePage(props: Props) {
                     <div className="pedal-fill" style={{ height: `${pct}%`, background: color }}/>
                   </div>
                   <span className="mono">{pct}%</span>
-                  <span className="muted">{targetLabels(preset, key)}</span>
+                  <span className="muted">{activeProfile && targetLabels(activeProfile, preset, key)}</span>
                 </>}
               </div>;
             })}

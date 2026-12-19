@@ -1,6 +1,10 @@
 export const vehicles = {
   search: "Search make, model, platform or transmission",
   searchHint: "Model or transmission",
+  position: "Position",
+  holdPosition: "Hold while selected",
+  positionHint: "Add a binding for each position. Leave neutral unmapped to release the previous gear.",
+  mappedPositions: (count: number, total: number) => `${count} of ${total} positions mapped`,
   clutch: "Clutch",
   additional: "Additional inputs",
   mapInputs: "Map in Controls → Add Binding",

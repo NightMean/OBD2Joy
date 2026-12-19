@@ -55,6 +55,10 @@ Select **[?]** beside Hz for the estimated time between updates. Open **Help →
 
 The Dashboard shows an analog clutch as a third pedal. **Additional inputs** shows switches, paddles and other readings defined by your profile. A digital clutch switch only reports on or off. To map a switch, open **Controls → Add Binding**, select the **Car Input**, then choose **Keyboard** or **Xbox Button** and save the preset. Check the on/off state in preview. A switch that stays on will hold the mapped key or button. The bundled profiles do not include Mute or A/C mappings.
 
+**Gear selectors** can send a separate key or Xbox button for each position if the vehicle profile provides a direct position reading. In **Controls → Add Binding**, select the shifter, choose **Position**, then set the output. Repeat for each gear and save the preset. The selected output stays held until the position changes or the reading expires. Leave neutral unmapped to release the gear. Configure the same bindings in a game that supports individual gears. For sequential shifts, map the two paddle switches separately.
+
+The bundled profiles have no verified clutch, paddle or shifter readings yet. The app does not infer a gear from engine or road speed. Keep automatic vehicles in Park. Use simulated data to test other selector positions.
+
 The app sends diagnostic read requests to the car, including during preview. It restricts the allowed addresses and operations in the [Rust read policy](src-tauri/src/vehicle/policy.rs). A response alone cannot confirm correct sensor identification. Preview keeps virtual keyboard and controller output off.
 
 > [!TIP]

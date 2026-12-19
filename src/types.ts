@@ -45,10 +45,16 @@ export interface SignalRange {
   unit?: string;
 }
 
+export interface SelectorPosition {
+  id: string;
+  label: string;
+  value: number;
+}
+
 export interface SignalDefinition {
   label?: string;
   enabled: boolean;
-  kind: "analog" | "digital" | "rotary";
+  kind: "analog" | "digital" | "rotary" | "selector";
   priority: "high" | "low";
   source:
     | { type: "uds"; tx: string; rx: string; service: string; id: string; expected_frames: number }
@@ -63,6 +69,7 @@ export interface SignalDefinition {
         scale: number;
         bias: number;
       }
+    | { type: "selector"; byte_index: number; bit_mask: number; positions: SelectorPosition[] }
     | { type: "bitmask"; byte_index: number; bit_mask: number; active_low: boolean }
     | { type: "rotary_counter"; byte_index: number; pulse_ms: number };
   range?: SignalRange;
@@ -118,6 +125,7 @@ export type BindingMode =
   | "bipolar_axis"
   | "unipolar_axis"
   | "digital_hold"
+  | "selector_hold"
   | "threshold_high"
   | "threshold_low"
   | "rotary_inc"
@@ -129,6 +137,7 @@ export interface BindingRule {
   enabled: boolean;
   target: BindingTarget;
   mode: BindingMode;
+  position?: string;
   deadzone?: number;
   min_override?: number;
   max_override?: number;
