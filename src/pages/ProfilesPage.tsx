@@ -58,6 +58,8 @@ export function ProfilesPage({
     filtered[0] ??
     null;
 
+  const enabledSignals = Object.entries(inspected?.profile.signals ?? {}).filter(([, signal]) => signal.enabled);
+
   const handleSync = async () => {
     setSyncing(true);
     setError(null);
@@ -285,10 +287,11 @@ export function ProfilesPage({
 
               <div>
                 <div className="detail-section-label">
-                  Supported Controls ({Object.keys(inspected.profile.signals).length})
+                  Enabled controls ({enabledSignals.length})
                 </div>
                 <div className="chip-grid">
-                  {Object.entries(inspected.profile.signals).map(([key, sig]) => (
+                  {enabledSignals.length === 0 && <span className="muted">This profile has no enabled inputs.</span>}
+                  {enabledSignals.map(([key, sig]) => (
                     <span key={key} className="chip on">
                       {sig.label ?? key}
                     </span>
