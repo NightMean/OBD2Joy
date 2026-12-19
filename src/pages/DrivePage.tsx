@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Gamepad2, Sliders } from "lucide-react";
-import { EnableOutput } from "../components/EnableOutput";
 import { formatKeyLabel, formatTargetBadge } from "../controlLabels";
-import { outputIssue, presetName } from "../setup";
+import { presetName } from "../setup";
 import { VehicleSetup } from "../components/VehicleSetup";
 import { SteeringWheelSvg } from "../components/SteeringWheelSvg";
 import { HelpPopover } from "../components/HelpPopover";
@@ -22,7 +21,6 @@ interface Props {
   setSelectedPort: (p: string) => void;
   baudRate: number;
   setBaudRate: (b: number) => void;
-  onEnable: () => void;
   profiles: LoadedProfile[];
   selectedProfileId: string;
   presets: BindingPreset[];
@@ -41,7 +39,6 @@ interface Props {
   onTapA: () => void;
   onOpenControls: () => void;
   onOpenVehicles: () => void;
-  onManual: () => void;
   onDiscovery: () => void;
 }
 
@@ -58,7 +55,6 @@ export function DrivePage(props: Props) {
     selectedPresetId,
     onSelectPreset,
     telemetry,
-    capabilities,
     onTapA,
     onOpenControls,
   } = props;
@@ -112,8 +108,6 @@ export function DrivePage(props: Props) {
   const preset = presets.find(p => p.id === selectedPresetId);
   const bindings = preset?.bindings.filter(b => b.enabled && activeProfile?.signals[b.signal]?.enabled) ?? [];
   const gamepad = bindings.some(b => b.target.type !== "keyboard_key");
-  const issue = outputIssue(preset, capabilities, props.prerequisites);
-  const mapped = bindings.some(b => b.signal in telemetry.signals || b.signal in telemetry.digital_signals);
   const targets = (signal: string) => bindings.filter(b => b.signal === signal)
     .map(b => formatTargetBadge(b.target).label).join(" / ") || "Unmapped";
   const missing = (key: string) => activeProfile?.signals[key]?.enabled ? "No reading" : "Unavailable";
@@ -205,13 +199,6 @@ export function DrivePage(props: Props) {
             />
           </div>
         )}
-      </div>
-      <div className="row setup-actions output-actions">
-        {telemetry.live ? <strong>Game output is on</strong> : <>
-          <p className="muted">{issue || (!mapped ? "Waiting for a mapped input. Check your controls." :
-            "Test each available control. Game output is off.")}</p>
-          <EnableOutput disabled={!telemetry.connected || !mapped || !!issue} onEnable={props.onEnable}/>
-        </>}
       </div>
     </div>
   );

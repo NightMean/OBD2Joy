@@ -124,6 +124,7 @@ interface Props {
   onSelectPreset: (id: string) => void;
   onChangePreset: (next: BindingPreset) => void;
   onSavePreset: (preset: BindingPreset) => Promise<void>;
+  onCaptureChange: (capturing: boolean) => void;
   onGoToDrive: () => void;
   onOpenVehicles: () => void;
 }
@@ -137,6 +138,7 @@ export function BindingsPage({
   onSelectPreset,
   onChangePreset,
   onSavePreset,
+  onCaptureChange,
   onGoToDrive,
   onOpenVehicles,
 }: Props) {
@@ -173,6 +175,7 @@ export function BindingsPage({
   useEffect(() => {
     if (!capturingRuleId || !preset) return;
 
+    onCaptureChange(true);
     const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -226,10 +229,11 @@ export function BindingsPage({
     window.addEventListener("keydown", onKeyDown, true);
     rafId = window.requestAnimationFrame(pollGamepad);
     return () => {
+      onCaptureChange(false);
       window.removeEventListener("keydown", onKeyDown, true);
       window.cancelAnimationFrame(rafId);
     };
-  }, [capturingRuleId, preset, profile]);
+  }, [capturingRuleId, preset, profile, onCaptureChange]);
 
   if (!profile) {
     return (
@@ -239,7 +243,7 @@ export function BindingsPage({
             No Vehicle Selected
           </div>
           <p className="muted" style={{ marginBottom: 20 }}>
-            Connect your OBD-II adapter on the Drive tab to auto-detect your car, or browse the Vehicles catalog to select one manually.
+            Connect your adapter on the Dashboard to detect your vehicle, or choose it manually in Vehicles.
           </p>
           <div className="row" style={{ justifyContent: "center", gap: 10 }}>
             <button className="btn btn-primary" onClick={onGoToDrive}>
