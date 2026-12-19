@@ -1,4 +1,4 @@
-# Compile only the production profile reader and policy for the Linux PR job.
+# Compile only the production profile reader and policy for the manual Linux job.
 [package]
 name = "profile-check"
 edition = "2021"
