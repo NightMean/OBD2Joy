@@ -17,5 +17,7 @@ venv/
 .env
 *.key
 *.dpapi
+*signing*.zip
+*signing*.zip.*.tmp
 .scratch/
 *.log
