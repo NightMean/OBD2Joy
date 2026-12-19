@@ -1,3 +1,4 @@
+import { bindingAvailable } from "./bindings";
 import type { BindingPreset, PlatformCapabilities, PrerequisiteItem, VehicleProfile, TelemetrySnapshot } from "./types";
 
 export const baudRates = [38400, 115200, 230400, 500000];
@@ -41,16 +42,16 @@ export function previewIssue(
   prerequisites: PrerequisiteItem[],
 ) {
   if (!telemetry.connected) return "Waiting for the vehicle to reconnect.";
-  const issue = outputIssue(preset ?? undefined, capabilities, prerequisites);
+  const issue = outputIssue(preset ?? undefined, capabilities, prerequisites, profile);
   if (issue) return issue;
-  const mapped = preset?.bindings.some(({enabled, signal}) => enabled && profile?.signals[signal]?.enabled &&
-    (Object.hasOwn(telemetry.signals, signal) || Object.hasOwn(telemetry.digital_signals, signal)));
+  const mapped = profile && preset?.bindings.some(b => b.enabled && bindingAvailable(profile, b) &&
+    (Object.hasOwn(telemetry.signals, b.signal) || Object.hasOwn(telemetry.digital_signals, b.signal)));
   return mapped ? null : "No mapped input is responding. Check the vehicle and controls.";
 }
 
-export function outputIssue(preset: BindingPreset | undefined, capabilities: PlatformCapabilities | null, prerequisites: PrerequisiteItem[]) {
+export function outputIssue(preset: BindingPreset | undefined, capabilities: PlatformCapabilities | null, prerequisites: PrerequisiteItem[], profile?: VehicleProfile | null) {
   if (!preset) return "Choose a control preset.";
-  const gamepad = preset.bindings.some(b => b.enabled && b.target.type !== "keyboard_key");
+  const gamepad = preset.bindings.some(b => b.enabled && (!profile || bindingAvailable(profile, b)) && b.target.type !== "keyboard_key");
   if (gamepad && capabilities && !capabilities.supports_gamepad) return capabilities.gamepad_note || "Gamepad output unavailable.";
   const missing = prerequisites.find(item => item.status === "missing" && (gamepad || item.id !== "vigembus"));
   return missing ? missing.detail + " See Settings for setup." : null;

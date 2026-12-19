@@ -1,3 +1,5 @@
+import { bindingAvailable, positions } from "../bindings";
+import { vehicles } from "../locales/en/vehicles";
 import { AXES, BUTTONS, formatKeyLabel, formatTargetBadge, friendlySignalName } from "../controlLabels";
 import { presetName } from "../setup";
 import { useEffect, useState } from "react";
@@ -10,6 +12,7 @@ import type {
   BindingTarget,
   GamepadAxis,
   GamepadButton,
+  SignalDefinition,
   TelemetrySnapshot,
   VehicleProfile,
 } from "../types";
@@ -38,9 +41,12 @@ function targetKey(target: BindingTarget): string {
 }
 
 function allowedModesFor(
-  signalKind: "analog" | "digital" | "rotary",
+  signalKind: SignalDefinition["kind"],
   targetType: BindingTarget["type"]
 ): { value: BindingMode; label: string }[] {
+  if (signalKind === "selector") {
+    return [{ value: "selector_hold", label: vehicles.holdPosition }];
+  }
   if (signalKind === "digital") {
     return [{ value: "digital_hold", label: "Hold While Pressed" }];
   }
@@ -78,6 +84,9 @@ function formatRuleSummary(rule: BindingRule): string {
       break;
     case "threshold_low":
       parts.push(`Below ${rule.threshold ?? 0}`);
+      break;
+    case "selector_hold":
+      parts.push(vehicles.holdPosition);
       break;
     case "digital_hold":
       parts.push("Hold While Pressed");
@@ -154,7 +163,7 @@ export function BindingsPage({
     if (!capturingRuleId || !preset) return;
 
     const rule = preset.bindings.find(b => b.id === capturingRuleId);
-    if (!rule || !profile?.signals[rule.signal]?.enabled) {
+    if (!rule || !profile || !bindingAvailable(profile, rule)) {
       setCapturingRuleId(null);
       return;
     }
@@ -251,8 +260,8 @@ export function BindingsPage({
   const signalNames = signalEntries.map(([k]) => k);
 
   // Only show bindings whose car signal actually exists in the active vehicle profile
-  const visibleBindings = preset.bindings.filter((r) => profile.signals[r.signal]?.enabled);
-  const hiddenBindings = preset.bindings.filter((r) => !(profile.signals[r.signal]?.enabled));
+  const visibleBindings = preset.bindings.filter((r) => bindingAvailable(profile, r));
+  const hiddenBindings = preset.bindings.filter((r) => !bindingAvailable(profile, r));
 
   // Duplicate OUTPUT TARGETS across enabled visible bindings
   const targetOwners = new Map<string, string[]>();
@@ -281,7 +290,15 @@ export function BindingsPage({
     });
   };
 
+  const nextPosition = (signal: string) => {
+    const choices = positions(profile.signals[signal]);
+    const unused = choices.find(p => p.id !== "neutral" &&
+      !visibleBindings.some(b => b.signal === signal && b.position === p.id));
+    return (unused ?? choices.find(p => p.id !== "neutral") ?? choices[0])?.id;
+  };
+
   const changeSignal = (rule: BindingRule, nextSignal: string) => {
+    if (rule.signal === nextSignal) return;
     const kind = profile.signals[nextSignal]?.kind ?? "analog";
     const target: BindingTarget = kind !== "analog" && rule.target.type === "gamepad_axis"
       ? { type: "gamepad_button", button: "a" }
@@ -290,7 +307,10 @@ export function BindingsPage({
     const nextMode = allowed.some((m) => m.value === rule.mode)
       ? rule.mode
       : allowed[0]?.value ?? "threshold_high";
-    updateRule(rule.id, { signal: nextSignal, target, mode: nextMode });
+    updateRule(rule.id, {
+      signal: nextSignal, target, mode: nextMode, position: nextPosition(nextSignal),
+      invert: kind === "selector" ? false : rule.invert,
+    });
   };
 
   const changeTargetKind = (rule: BindingRule, kind: BindingTarget["type"]) => {
@@ -309,9 +329,10 @@ export function BindingsPage({
   };
 
   const addRule = () => {
-    const usedSignals = new Set(preset.bindings.map((b) => b.signal));
+    const usedSignals = new Set(visibleBindings.map((b) => b.signal));
     const nextSig =
-      signalNames.find((s) => !usedSignals.has(s)) ?? signalNames[0] ?? "steering_angle";
+      (activeRule?.mode === "selector_hold" ? activeRule.signal : undefined) ??
+      signalNames.find((s) => !usedSignals.has(s)) ?? signalNames[0];
     const sigKind = profile.signals[nextSig]?.kind ?? "analog";
     const usedKeys = new Set(
       preset.bindings
@@ -327,7 +348,8 @@ export function BindingsPage({
       signal: nextSig,
       enabled: true,
       target: { type: "keyboard_key", key: defaultKey },
-      mode: sigKind === "digital" ? "digital_hold" : sigKind === "rotary" ? "rotary_inc" : "threshold_high",
+      mode: allowedModesFor(sigKind, "keyboard_key")[0].value,
+      position: nextPosition(nextSig),
       invert: false,
       curve: 1.0,
       threshold: sigKind === "analog" ? 25 : undefined,
@@ -352,8 +374,13 @@ export function BindingsPage({
     setTimeout(() => setSavedNotice(null), 2000);
   };
 
-  const getLivePct = (sig: string): number => {
+  const getLivePct = (rule: BindingRule): number => {
     if (!connected) return 0;
+    const sig = rule.signal;
+    if (rule.mode === "selector_hold") {
+      const current = positions(profile.signals[sig]).find(p => p.value === telemetry.signals[sig]);
+      return current?.id === rule.position ? 100 : 0;
+    }
     if (sig in telemetry.digital_signals) {
       return telemetry.digital_signals[sig] ? 100 : 0;
     }
@@ -444,8 +471,9 @@ export function BindingsPage({
             ) : (
               visibleBindings.map((rule) => {
                 const isSelected = activeRule?.id === rule.id;
-                const livePct = getLivePct(rule.signal);
-                const sigLabel = friendlySignalName(profile, rule.signal);
+                const livePct = getLivePct(rule);
+                const choice = positions(profile.signals[rule.signal]).find(p => p.id === rule.position);
+                const sigLabel = [friendlySignalName(profile, rule.signal), choice?.label].filter(Boolean).join(" · ");
                 const badge = formatTargetBadge(rule.target);
                 const isCapturing = capturingRuleId === rule.id;
                 const isConflict = conflictingRuleIds.has(rule.id);
@@ -579,6 +607,18 @@ export function BindingsPage({
                   </select>
                 </div>
 
+                {activeSigKind === "selector" && (
+                  <div className="field">
+                    <label htmlFor="selector-position">{vehicles.position}</label>
+                    <select id="selector-position" value={activeRule.position}
+                      onChange={event => updateRule(activeRule.id, { position: event.target.value })}>
+                      {positions(profile.signals[activeRule.signal]).map(p => (
+                        <option key={p.id} value={p.id}>{p.label}</option>
+                      ))}
+                    </select>
+                    <span className="muted">{vehicles.positionHint}</span>
+                  </div>
+                )}
                 <div className="grid-2">
                   <div className="field">
                     <label>Output Type</label>
@@ -731,14 +771,14 @@ export function BindingsPage({
                   </div>
                 )}
 
-                <label className="toggle" style={{ paddingTop: 4 }}>
+                {activeSigKind !== "selector" && <label className="toggle" style={{ paddingTop: 4 }}>
                   <input
                     type="checkbox"
                     checked={activeRule.invert}
                     onChange={(e) => updateRule(activeRule.id, { invert: e.target.checked })}
                   />
                   Invert direction
-                </label>
+                </label>}
               </div>
             </>
           )}

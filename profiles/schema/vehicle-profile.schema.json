@@ -116,11 +116,14 @@
     "signal": {
       "type": "object",
       "required": ["kind", "source", "decode"],
+      "if": { "properties": { "kind": { "const": "selector" } } },
+      "then": { "properties": { "decode": { "properties": { "type": { "const": "selector" } } } } },
+      "else": { "properties": { "decode": { "properties": { "type": { "not": { "const": "selector" } } } } } },
       "additionalProperties": false,
       "properties": {
         "label": { "type": "string" },
         "enabled": { "type": "boolean", "default": true },
-        "kind": { "type": "string", "enum": ["analog", "digital", "rotary"] },
+        "kind": { "type": "string", "enum": ["analog", "digital", "rotary", "selector"] },
         "priority": { "type": "string", "enum": ["high", "low"], "default": "high" },
         "source": {
           "oneOf": [
@@ -150,6 +153,31 @@
         },
         "decode": {
           "oneOf": [
+            {
+              "type": "object",
+              "required": ["type", "byte_index", "bit_mask", "positions"],
+              "additionalProperties": false,
+              "properties": {
+                "type": { "const": "selector" },
+                "byte_index": { "type": "integer", "minimum": 0 },
+                "bit_mask": { "type": "integer", "minimum": 1, "maximum": 255 },
+                "positions": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 256,
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "label", "value"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+                      "label": { "type": "string", "pattern": "\\S" },
+                      "value": { "type": "integer", "minimum": 0, "maximum": 255 }
+                    }
+                  }
+                }
+              }
+            },
             {
               "type": "object",
               "required": ["type", "byte_offset", "byte_length"],

@@ -182,6 +182,7 @@ fn default_priority() -> SignalPriority {
 pub enum SignalKind {
     Analog,
     Digital,
+    Selector,
     Rotary,
 }
 
@@ -216,6 +217,11 @@ fn default_expected_frames() -> u8 {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SignalDecode {
+    Selector {
+        byte_index: usize,
+        bit_mask: u8,
+        positions: Vec<SelectorPosition>,
+    },
     Numeric {
         byte_offset: usize,
         byte_length: usize,
@@ -243,6 +249,14 @@ pub enum SignalDecode {
         #[serde(default = "default_pulse_ms")]
         pulse_ms: u64,
     },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SelectorPosition {
+    pub id: String,
+    pub label: String,
+    pub value: u8,
 }
 
 fn default_endian() -> Endianness {

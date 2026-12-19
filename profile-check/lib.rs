@@ -54,3 +54,29 @@ fn rejects_unapproved_reads_even_in_disabled_signals() {
     *service = "00".into();
     assert!(policy::profile(&profile).is_err());
 }
+
+#[test]
+fn rejects_ambiguous_selector_codes_even_in_disabled_signals() {
+    let mut profile: schema::VehicleProfile =
+        serde_json::from_str(include_str!("../profiles/generic/obd2_generic.json")).unwrap();
+    let signal = profile.signals.get_mut("rpm").unwrap();
+    signal.kind = schema::SignalKind::Selector;
+    signal.decode = serde_json::from_str(
+        r#"{
+        "type":"selector","byte_index":0,"bit_mask":3,
+        "positions":[{"id":"first","label":"1","value":1},
+                     {"id":"second","label":"2","value":2}]
+    }"#,
+    )
+    .unwrap();
+    policy::profile(&profile).unwrap();
+    for (id, value) in [("first", 2), ("second", 1), ("second", 4)] {
+        let signal = profile.signals.get_mut("rpm").unwrap();
+        let schema::SignalDecode::Selector { positions, .. } = &mut signal.decode else {
+            panic!()
+        };
+        positions[1].id = id.into();
+        positions[1].value = value;
+        assert!(policy::profile(&profile).is_err());
+    }
+}

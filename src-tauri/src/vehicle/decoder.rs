@@ -4,6 +4,7 @@ use crate::vehicle::schema::{Endianness, SignalDecode};
 pub enum DecodedValue {
     Analog(f64),
     Digital(bool),
+    Selector(u8),
     RotaryRaw(u8),
 }
 
@@ -38,6 +39,17 @@ pub fn decode_signal(payload: &[u8], spec: &SignalDecode) -> Option<DecodedValue
                 }
             }
             Some(DecodedValue::Analog(val))
+        }
+        SignalDecode::Selector {
+            byte_index,
+            bit_mask,
+            positions,
+        } => {
+            let code = payload.get(*byte_index)? & bit_mask;
+            positions
+                .iter()
+                .any(|p| p.value == code)
+                .then_some(DecodedValue::Selector(code))
         }
         SignalDecode::Bitmask {
             byte_index,
