@@ -16,20 +16,21 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use sync::github_profiles::{
-    sync_profiles_from_github, ProfileSyncReport, DEFAULT_GITHUB_BRANCH, DEFAULT_GITHUB_REPO,
+    sync_profiles_from_github, ProfileSyncReport, installed, save_local,
 };
 use tauri::{AppHandle, Manager, State};
 use transport::elm327::Elm327Transport;
 use transport::simulator::SimulatorTransport;
 use transport::{ObdTransport, SerialPortInfo};
 use vehicle::detector::{detect_vehicle, DetectionReport};
-use vehicle::loader::{LoadedProfile, ProfileLayer, ProfileRepository};
-use vehicle::{policy, schema::VehicleProfile};
+use vehicle::loader::LoadedProfile;
+use vehicle::schema::VehicleProfile;
 
 pub struct AppState {
     pub runtime: Mutex<Option<ControllerRuntime>>,
     pub sniffer: Mutex<Option<SnifferHandle>>,
     pub logs: AppLogStore,
+    catalog: Mutex<()>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -53,16 +54,13 @@ fn resolve_resource_dir(app: &AppHandle, sub: &str) -> PathBuf {
 }
 
 fn load_all_profiles(app: &AppHandle) -> Result<Vec<LoadedProfile>, String> {
-    let mut repo = ProfileRepository::new();
-    let bundled = resolve_resource_dir(app, "profiles");
-    repo.load_dir(&bundled, ProfileLayer::Bundled)
-        .map_err(|e| e.to_string())?;
-
-    if let Ok(data_dir) = app.path().app_data_dir() {
-        repo.load_dir(&data_dir.join("synced_profiles"), ProfileLayer::Synced).map_err(|e| e.to_string())?;
-        repo.load_dir(&data_dir.join("user_profiles"), ProfileLayer::User).map_err(|e| e.to_string())?;
+    let mut warnings = Vec::new();
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let repo = installed(&resolve_resource_dir(app, "profiles"), &data, &mut warnings)?;
+    if !warnings.is_empty() {
+        app.state::<AppState>().logs.push(Some(app), LogLevel::Warn, "profiles",
+            format!("Skipped {} invalid vehicle entries. Check the profile files and import again.", warnings.len()));
     }
-
     repo.resolve_all().map_err(|e| e.to_string())
 }
 
@@ -160,19 +158,10 @@ fn save_user_preset(app: AppHandle, preset: BindingPreset) -> Result<(), String>
 
 #[tauri::command]
 fn save_user_profile(app: AppHandle, profile: VehicleProfile) -> Result<String, String> {
-    policy::profile(&profile)?;
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("user_profiles");
-    let dest = dir.join(format!("{}.json", profile.id));
-    if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let json = serde_json::to_string_pretty(&profile).map_err(|e| e.to_string())?;
-    fs::write(&dest, &json).map_err(|e| e.to_string())?;
-    Ok(json)
+    let state = app.state::<AppState>();
+    let _guard = state.catalog.try_lock().map_err(|_| "A vehicle update is in progress.")?;
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    save_local(&resolve_resource_dir(&app, "profiles"), &data, profile)
 }
 
 #[tauri::command]
@@ -273,14 +262,11 @@ fn stop_sniffer(state: State<'_, AppState>) -> Result<(), String> {
 
 #[tauri::command]
 async fn sync_github_profiles(app: AppHandle) -> Result<ProfileSyncReport, String> {
-    let target_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("synced_profiles");
-    let app_ver = env!("CARGO_PKG_VERSION").to_string();
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
-        sync_profiles_from_github(DEFAULT_GITHUB_REPO, DEFAULT_GITHUB_BRANCH, &target_dir, &app_ver)
+        let state = app.state::<AppState>();
+        let _guard = state.catalog.try_lock().map_err(|_| "A vehicle update is in progress.")?;
+        sync_profiles_from_github(&resolve_resource_dir(&app, "profiles"), &data)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -383,6 +369,7 @@ pub fn run() {
             runtime: Mutex::new(None),
             sniffer: Mutex::new(None),
             logs,
+            catalog: Mutex::new(()),
         })
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
