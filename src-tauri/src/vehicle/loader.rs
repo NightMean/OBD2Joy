@@ -81,7 +81,7 @@ impl ProfileRepository {
                 })?;
                 let path = entry.path();
                 if path.is_dir() {
-                    if path.file_name().and_then(|n| n.to_str()) == Some("schema") {
+                    if current == dir && path.file_name().and_then(|n| n.to_str()) == Some("schema") {
                         continue;
                     }
                     stack.push(path);
@@ -91,7 +91,7 @@ impl ProfileRepository {
                     continue;
                 }
                 let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                if file_name == "index.json" || file_name.ends_with(".schema.json") {
+                if (current == dir && file_name == "index.json") || file_name.ends_with(".schema.json") {
                     continue;
                 }
 
