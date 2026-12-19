@@ -131,3 +131,7 @@ Pushes, tags and pull requests do not start a build. Run the checks above locall
 ## Contributing a Vehicle Profile
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the vehicle profile JSON schema and PR workflow, [guides/SIGNAL-DISCOVERY.md](guides/SIGNAL-DISCOVERY.md) for a step-by-step discovery walkthrough, or [guides/LLM-MAPPING-PROMPT.md](guides/LLM-MAPPING-PROMPT.md) to map an unsupported car with an LLM.
+
+## License
+
+OBD2Joy is licensed under the [Apache License 2.0](LICENSE). Third-party libraries and drivers retain their own licenses.
