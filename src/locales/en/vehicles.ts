@@ -3,6 +3,17 @@ export const vehicles = {
     (changed ? `Updated ${changed} vehicle profiles.` : "No new vehicle profiles.") +
     (retained ? ` Kept ${retained} no longer listed on GitHub.` : ""),
   retained: "This profile is no longer listed on GitHub. Your saved copy is still available.",
+  exportFile: "Export JSON",
+  exported: (path: string) => `Saved a portable profile to ${path}`,
+  tooLarge: "Choose a vehicle JSON file of 2 MiB or less.",
+  invalidFile: "Choose a vehicle JSON file downloaded from the raw profile, not a GitHub page.",
+  replace: "Replace local copy",
+  override: "Use local copy",
+  cancel: "Cancel",
+  existing: (id: string, local: boolean) => local
+    ? `Replace your saved ${id} profile? Export it first if you want to keep a backup.`
+    : `A profile for ${id} already exists. This local copy will take priority over catalog updates.`,
+  imported: "Profile imported. Select Use This Vehicle and check the inputs in preview.",
   search: "Search make, model, platform or transmission",
   searchHint: "Model or transmission",
   position: "Position",

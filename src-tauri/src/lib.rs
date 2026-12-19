@@ -13,6 +13,7 @@ use mapping::schema::BindingPreset;
 use output::{check_prerequisites, platform_capabilities, PlatformCapabilities, PrerequisiteItem};
 use serde::Serialize;
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use sync::github_profiles::{
@@ -165,11 +166,45 @@ fn save_user_profile(app: AppHandle, profile: VehicleProfile) -> Result<String, 
 }
 
 #[tauri::command]
+fn export_vehicle_profile(app: AppHandle, mut profile: VehicleProfile) -> Result<String, String> {
+    vehicle::policy::profile(&profile)?;
+    // The UI supplies the resolved profile. Keep the file usable without its parent.
+    profile.extends = None;
+    profile.meta.status = vehicle::schema::ProfileStatus::Community;
+    let body = serde_json::to_string_pretty(&profile).map_err(|e| e.to_string())?;
+    if body.len() > 2 * 1024 * 1024 {
+        return Err("The exported profile exceeds 2 MiB. Reduce the size of its pictures.".into());
+    }
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    let name = format!("obd2joy-{}", profile.id.replace('/', "-"));
+    for n in 0..1000 {
+        let suffix = if n == 0 { String::new() } else { format!("-{n}") };
+        let path = dir.join(format!("{name}{suffix}.json"));
+        match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut file) => {
+                if let Err(e) = file.write_all(body.as_bytes()).and_then(|_| file.sync_all()) {
+                    drop(file);
+                    fs::remove_file(&path).map_err(|cleanup| format!("Incomplete export. {e}. Cleanup failed. {cleanup}"))?;
+                    return Err(format!("Could not save the profile in Downloads. {e}"));
+                }
+                return Ok(path.display().to_string());
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("Cannot write to Downloads. {e}")),
+        }
+    }
+    Err("Rename previous exports in Downloads and try again.".into())
+}
+
+#[tauri::command]
 fn import_user_profile_json(
     app: AppHandle,
     state: State<'_, AppState>,
     raw_json: String,
 ) -> Result<String, String> {
+    if raw_json.len() > 2 * 1024 * 1024 {
+        return Err("Choose a vehicle JSON file of 2 MiB or less.".into());
+    }
     let profile: VehicleProfile =
         serde_json::from_str(&raw_json).map_err(|e| format!("Invalid vehicle profile JSON: {e}"))?;
     let id = profile.id.clone();
@@ -384,6 +419,7 @@ pub fn run() {
             save_user_preset,
             save_user_profile,
             import_user_profile_json,
+            export_vehicle_profile,
             list_serial_ports,
             open_bluetooth_settings,
             detect_connected_vehicle,
