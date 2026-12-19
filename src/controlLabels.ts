@@ -1,4 +1,4 @@
-import type { BindingTarget, GamepadAxis, GamepadButton } from "./types";
+import type { BindingTarget, GamepadAxis, GamepadButton, VehicleProfile, BindingPreset } from "./types";
 
 export const AXES: { value: GamepadAxis; label: string }[] = [
   { value: "left_stick_x", label: "Left Stick X" },
@@ -42,4 +42,31 @@ export function formatTargetBadge(target: BindingTarget): { label: string; isXbo
     return { label: found?.label ?? target.button.toUpperCase(), isXbox: true };
   }
   return { label: formatKeyLabel(target.key), isXbox: false };
+}
+
+const CANONICAL_LABELS: Record<string, string> = {
+  steering_angle: "Steering Wheel",
+  accelerator: "Accelerator Pedal",
+  brake: "Brake Pedal",
+  clutch: "Clutch Pedal",
+  handbrake: "Handbrake",
+  rpm: "Engine RPM",
+  vehicle_speed: "Vehicle Speed",
+  hvac_ac: "Climatronic A/C",
+  hvac_auto: "Climatronic AUTO",
+};
+
+export function friendlySignalName(profile: VehicleProfile, signalId: string): string {
+  const fromProfile = profile.signals[signalId]?.label;
+  if (fromProfile) return fromProfile;
+  if (CANONICAL_LABELS[signalId]) return CANONICAL_LABELS[signalId];
+  return signalId
+    .split("_")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
+export function targetLabels(preset: BindingPreset | undefined, signal: string) {
+  return preset?.bindings.filter(b => b.enabled && b.signal === signal)
+    .map(b => formatTargetBadge(b.target).label).join(" / ") || "Unmapped";
 }

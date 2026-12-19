@@ -1,4 +1,4 @@
-import { AXES, BUTTONS, formatKeyLabel, formatTargetBadge } from "../controlLabels";
+import { AXES, BUTTONS, formatKeyLabel, formatTargetBadge, friendlySignalName } from "../controlLabels";
 import { presetName } from "../setup";
 import { useEffect, useState } from "react";
 import { Plus, Save, Trash2, Keyboard, ArrowRight, AlertTriangle } from "lucide-react";
@@ -30,28 +30,6 @@ const GAMEPAD_INDEX_MAP: Partial<Record<number, GamepadButton>> = {
   14: "dpad_left",
   15: "dpad_right",
 };
-
-const CANONICAL_LABELS: Record<string, string> = {
-  steering_angle: "Steering Wheel",
-  accelerator: "Accelerator Pedal",
-  brake: "Brake Pedal",
-  clutch: "Clutch Pedal",
-  handbrake: "Handbrake",
-  rpm: "Engine RPM",
-  vehicle_speed: "Vehicle Speed",
-  hvac_ac: "Climatronic A/C",
-  hvac_auto: "Climatronic AUTO",
-};
-
-function friendlySignalName(profile: VehicleProfile, signalId: string): string {
-  const fromProfile = profile.signals[signalId]?.label;
-  if (fromProfile) return fromProfile;
-  if (CANONICAL_LABELS[signalId]) return CANONICAL_LABELS[signalId];
-  return signalId
-    .split("_")
-    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
-    .join(" ");
-}
 
 function targetKey(target: BindingTarget): string {
   if (target.type === "keyboard_key") return `kbd:${target.key}`;
@@ -175,6 +153,12 @@ export function BindingsPage({
   useEffect(() => {
     if (!capturingRuleId || !preset) return;
 
+    const rule = preset.bindings.find(b => b.id === capturingRuleId);
+    if (!rule || !profile?.signals[rule.signal]?.enabled) {
+      setCapturingRuleId(null);
+      return;
+    }
+    const allowAxis = profile.signals[rule.signal].kind === "analog";
     onCaptureChange(true);
     const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
@@ -191,11 +175,11 @@ export function BindingsPage({
       const pads = navigator.getGamepads ? navigator.getGamepads() : [];
       for (const pad of pads) {
         if (!pad) continue;
-        if (pad.buttons[6]?.value > 0.5) {
+        if (allowAxis && pad.buttons[6]?.value > 0.5) {
           applyCapturedTarget(capturingRuleId, { type: "gamepad_axis", axis: "left_trigger" });
           return;
         }
-        if (pad.buttons[7]?.value > 0.5) {
+        if (allowAxis && pad.buttons[7]?.value > 0.5) {
           applyCapturedTarget(capturingRuleId, { type: "gamepad_axis", axis: "right_trigger" });
           return;
         }
@@ -206,6 +190,7 @@ export function BindingsPage({
             return;
           }
         }
+        if (!allowAxis) continue;
         if (Math.abs(pad.axes[0] ?? 0) > 0.65) {
           applyCapturedTarget(capturingRuleId, { type: "gamepad_axis", axis: "left_stick_x" });
           return;
@@ -298,11 +283,14 @@ export function BindingsPage({
 
   const changeSignal = (rule: BindingRule, nextSignal: string) => {
     const kind = profile.signals[nextSignal]?.kind ?? "analog";
-    const allowed = allowedModesFor(kind, rule.target.type);
+    const target: BindingTarget = kind !== "analog" && rule.target.type === "gamepad_axis"
+      ? { type: "gamepad_button", button: "a" }
+      : rule.target;
+    const allowed = allowedModesFor(kind, target.type);
     const nextMode = allowed.some((m) => m.value === rule.mode)
       ? rule.mode
       : allowed[0]?.value ?? "threshold_high";
-    updateRule(rule.id, { signal: nextSignal, mode: nextMode });
+    updateRule(rule.id, { signal: nextSignal, target, mode: nextMode });
   };
 
   const changeTargetKind = (rule: BindingRule, kind: BindingTarget["type"]) => {
@@ -525,7 +513,9 @@ export function BindingsPage({
                           isConflict ? "conflict" : ""
                         } ${isCapturing ? "capturing" : ""}`}
                         style={{ width: "100%" }}
-                        title="Click and press any keyboard key or controller button/stick"
+                        title={profile.signals[rule.signal].kind === "analog"
+                          ? "Press a key, press a controller button or move a stick or trigger"
+                          : "Press a key or controller button"}
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedRuleId(rule.id);
