@@ -195,6 +195,22 @@ fn import_user_profile_json(
 }
 
 #[tauri::command]
+fn open_bluetooth_settings() -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::{core::w, Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL}};
+        // Fixed Windows settings URI. No shell arguments come from the webview.
+        let result = unsafe {
+            ShellExecuteW(None, w!("open"), w!("ms-settings:bluetooth"), None, None, SW_SHOWNORMAL)
+        };
+        if result.0 as isize > 32 {
+            return Ok(());
+        }
+    }
+    Err("Open Bluetooth settings on your computer to pair the adapter.".into())
+}
+
+#[tauri::command]
 fn list_serial_ports() -> Vec<SerialPortInfo> {
     transport::list_serial_ports()
 }
@@ -385,6 +401,7 @@ pub fn run() {
             save_user_profile,
             import_user_profile_json,
             list_serial_ports,
+            open_bluetooth_settings,
             detect_connected_vehicle,
             scan_uds_dids,
             start_sniffer,

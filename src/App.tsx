@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { Gauge, Sliders, Car, Radar, Settings, ScrollText } from "lucide-react";
 import appIcon from "../assets/icon.svg";
 import { api } from "./api";
-import { WelcomeScreen } from "./components/WelcomeScreen";
+import { lastSetup, outputIssue, rememberSetup } from "./setup";
 import { HelpPopover } from "./components/HelpPopover";
 import { DrivePage } from "./pages/DrivePage";
 import { BindingsPage } from "./pages/BindingsPage";
@@ -23,8 +23,6 @@ import type {
 } from "./types";
 
 type Tab = "drive" | "bindings" | "profiles" | "logs" | "settings" | "discovery";
-
-const ONBOARD_KEY = "obd2joy_onboarded_v2";
 
 const EMPTY_TELEMETRY: TelemetrySnapshot = {
   running: false,
@@ -47,16 +45,13 @@ const EMPTY_TELEMETRY: TelemetrySnapshot = {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("drive");
-  const [showWelcome, setShowWelcome] = useState<boolean>(
-    () => localStorage.getItem(ONBOARD_KEY) !== "1"
-  );
   const [buildInfo, setBuildInfo] = useState<AppBuildInfo | null>(null);
   const [capabilities, setCapabilities] = useState<PlatformCapabilities | null>(null);
   const [prerequisites, setPrerequisites] = useState<PrerequisiteItem[]>([]);
   const [logs, setLogs] = useState<AppLogEntry[]>([]);
   const [ports, setPorts] = useState<SerialPortInfo[]>([]);
   const [selectedPort, setSelectedPort] = useState("");
-  const [baudRate, setBaudRate] = useState(115200);
+  const [baudRate, setBaudRate] = useState(() => lastSetup()?.baud ?? 115200);
   const [dryRun, setDryRun] = useState(true);
 
   const [profiles, setProfiles] = useState<LoadedProfile[]>([]);
@@ -84,10 +79,16 @@ export default function App() {
   }, []);
 
   const refreshPorts = useCallback(async () => {
-    const list = await api.listSerialPorts();
-    setPorts(list);
-    if (list.length > 0) {
-      setSelectedPort((cur) => cur || list[0].name);
+    try {
+      const list = await api.listSerialPorts();
+      setPorts(list);
+      setSelectedPort(cur => {
+        const last = lastSetup()?.port;
+        return list.find(p => p.name === cur)?.name ?? list.find(p => p.name === last)?.name ??
+          list.find(p => p.port_type !== "pci" && !p.description.includes("Incoming"))?.name ?? "";
+      });
+    } catch (e) {
+      setTelemetry(prev => ({ ...prev, error: String(e) }));
     }
   }, []);
 
@@ -98,31 +99,52 @@ export default function App() {
 
   useEffect(() => {
     api.getBuildInfo().then(setBuildInfo).catch(() => {});
-    api.getPlatformCapabilities().then(setCapabilities).catch(() => {});
     api.getLogs().then(setLogs).catch(() => {});
-    refreshPrereqs().catch(() => {});
-    loadProfiles().catch(() => {});
-    refreshPorts().catch(() => {});
-    api.listPresets().then((list) => {
-      setPresets(list);
-      setSelectedPresetId((cur) => cur || list[0]?.id || "");
-    }).catch(() => {});
+    loadProfiles();
+    refreshPorts();
+    Promise.all([api.listPresets(), api.getPlatformCapabilities(), api.getPrerequisites()])
+      .then(([list, caps, required]) => {
+        setCapabilities(caps);
+        setPrerequisites(required);
+        setPresets(list);
+        const saved = lastSetup()?.preset;
+        const preferred = [saved, "xbox360_default", "keyboard_wasd"];
+        const usable = preferred.find(id => !outputIssue(list.find(p => p.id === id), caps, required));
+        setSelectedPresetId(cur => cur || usable || list[0]?.id || "");
+      }).catch(e => setTelemetry(prev => ({ ...prev, error: String(e) })));
 
     let unlistenTelemetry: (() => void) | undefined;
     let unlistenLog: (() => void) | undefined;
-    api.onTelemetry((snap) => setTelemetry(snap)).then((fn) => {
-      unlistenTelemetry = fn;
+    let disposed = false;
+    api.onTelemetry((snap) => {
+      if (!disposed) { setTelemetry(snap); setConnecting(false); }
+    }).then((fn) => {
+      if (disposed) fn(); else unlistenTelemetry = fn;
     });
     api.onAppLog((entry) => {
       setLogs((prev) => [...prev.slice(-299), entry]);
     }).then((fn) => {
-      unlistenLog = fn;
+      if (disposed) fn(); else unlistenLog = fn;
     });
     return () => {
+      disposed = true;
       unlistenTelemetry?.();
       unlistenLog?.();
     };
   }, [loadProfiles, refreshPorts, refreshPrereqs]);
+
+  useEffect(() => {
+    if (connecting || detection || telemetry.running) return;
+    const onFocus = () => { void refreshPorts(); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [connecting, detection, telemetry.running, refreshPorts]);
+
+  useEffect(() => {
+    if (telemetry.connected && selectedProfileId && selectedPresetId) {
+      rememberSetup(selectedPort, baudRate, selectedProfileId, selectedPresetId);
+    }
+  }, [telemetry.connected, selectedPort, baudRate, selectedProfileId, selectedPresetId]);
 
   const activeProfile =
     profiles.find((p) => p.profile.id === selectedProfileId)?.profile ?? null;
@@ -136,7 +158,7 @@ export default function App() {
   }) => {
     const prof = profiles.find((p) => p.profile.id === opts.profileId)?.profile;
     const pres = presets.find((p) => p.id === opts.presetId);
-    if (!prof || !pres) return;
+    if (!prof || !pres) throw new Error("Select an available vehicle and control preset.");
     await api.startSession({
       port_name: selectedPort || null,
       baud_rate: baudRate,
@@ -149,6 +171,7 @@ export default function App() {
   };
 
   const handleScanVehicle = async () => {
+    let starting = false;
     setConnecting(true);
     setTelemetry((prev) => ({ ...prev, error: undefined, status: "Scanning vehicle..." }));
     try {
@@ -158,11 +181,17 @@ export default function App() {
         simulate: false,
       });
       setDetection(report);
-      if (report.recommended_profile_id) {
-        setSelectedProfileId(report.recommended_profile_id);
-        setIsManualOverride(false);
+      const recommended = report.recommended_profile_id ?? "";
+      setSelectedProfileId(recommended);
+      setIsManualOverride(false);
+      const saved = lastSetup();
+      if (saved && saved.port === selectedPort && saved.baud === baudRate && saved.profile === recommended &&
+          saved.preset === selectedPresetId && report.matches[0]?.tier === "verified") {
+        starting = true;
+        await handleConfirmAndStart(recommended);
+        return;
       }
-      setTelemetry((prev) => ({ ...prev, status: "Vehicle scanned — confirm model" }));
+      setTelemetry((prev) => ({ ...prev, status: recommended ? "Vehicle data received" : "Vehicle unsupported" }));
     } catch (e) {
       setTelemetry((prev) => ({
         ...prev,
@@ -171,21 +200,24 @@ export default function App() {
         status: "Not Connected",
       }));
     } finally {
-      setConnecting(false);
+      if (!starting) setConnecting(false);
     }
   };
 
-  const handleConfirmAndStart = async () => {
-    if (!selectedProfileId || !selectedPresetId) return;
-    setTelemetry((prev) => ({ ...prev, error: undefined, status: "Connecting..." }));
+  const handleConfirmAndStart = async (profileId: string) => {
+    if (!profileId || !selectedPresetId) return;
+    setConnecting(true);
+    setDryRun(true);
+    setTelemetry((prev) => ({ ...prev, error: undefined, status: "Starting preview…" }));
     try {
       await startSessionWith({
-        profileId: selectedProfileId,
+        profileId,
         presetId: selectedPresetId,
-        preview: dryRun,
+        preview: true,
       });
     } catch (e) {
-      setTelemetry((prev) => ({ ...prev, error: String(e), running: false }));
+      setConnecting(false);
+      setTelemetry((prev) => ({ ...prev, status: "Preview failed", error: String(e), running: false }));
     }
   };
 
@@ -257,19 +289,6 @@ export default function App() {
     await api.clearLogs().catch(() => {});
     setLogs([]);
   };
-
-  if (showWelcome) {
-    return (
-      <WelcomeScreen
-        prerequisites={prerequisites}
-        onRefresh={() => refreshPrereqs().catch(() => {})}
-        onFinish={() => {
-          localStorage.setItem(ONBOARD_KEY, "1");
-          setShowWelcome(false);
-        }}
-      />
-    );
-  }
 
   return (
     <div className="app-shell">
@@ -366,12 +385,20 @@ export default function App() {
               capabilities={capabilities}
               prerequisites={prerequisites}
               onRefreshPorts={refreshPorts}
-              onRefreshPrereqs={() => refreshPrereqs().catch(() => {})}
+              onRefreshPrereqs={() => refreshPrereqs().catch(e => setTelemetry(prev => ({ ...prev, error: String(e) })))}
+              onOpenVehicles={() => setTab("profiles")}
+              onDiscovery={() => setTab("discovery")}
+              onManual={() => {
+                setDetection({ matches: [], ecu_part_numbers: {} });
+                setTelemetry({ ...EMPTY_TELEMETRY, status: "Manual setup" });
+                if (!selectedProfileId) setTab("profiles");
+              }}
               onScanVehicle={handleScanVehicle}
-              onConfirmAndStart={handleConfirmAndStart}
+              onConfirmAndStart={() => handleConfirmAndStart(selectedProfileId)}
               onCancelDetection={() => {
                 setDetection(null);
-                setTelemetry((prev) => ({ ...prev, status: "Not Connected" }));
+                setTelemetry(EMPTY_TELEMETRY);
+                setIsManualOverride(false);
               }}
               onDisconnect={handleDisconnect}
               onTapA={() => api.triggerTapA().catch(() => {})}

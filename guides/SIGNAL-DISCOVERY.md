@@ -1,6 +1,6 @@
 # Signal Discovery Guide (Mapping an Unsupported Car)
 
-Most users do not need this page — if your car is already in the **Vehicles** database (or shares a platform like VAG MQB), use **Auto-Detect** on the **Drive** screen.
+Most users do not need this page — if your car is already in the **Vehicles** database (or shares a platform like VAG MQB), use **Connect & identify** on the **Drive** screen.
 
 Use **Advanced → Signal Discovery** only when your car is not yet supported and you want to create a new vehicle profile.
 
@@ -31,7 +31,7 @@ Use **Advanced → Signal Discovery** only when your car is not yet supported an
 ## 3. Step-by-Step Discovery Workflow
 
 ### Step A — Check Standard Accelerator First
-Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Select **Generic OBD-II Standard Fallback** on the Drive page and press the gas pedal to confirm.
+Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Select **Generic OBD-II Standard Fallback** from the vehicle catalog and press the gas pedal to confirm.
 
 ### Step B — Scan an ECU for Readable DIDs
 1. Open **Advanced → Signal Discovery** (keep **Passive CAN** unchecked for gateway cars).
