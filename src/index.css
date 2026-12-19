@@ -1111,13 +1111,11 @@ select:disabled {
 .setup-actions > button:first-child { flex: none; }
 .setup-actions.connect-actions { justify-content: flex-end; }
 .connect-actions > .row { margin-right: auto; }
-.signal-summary { display: grid; grid-template-columns: repeat(3, 1fr); padding: 18px 0; border-block: 1px solid var(--border-strong); }
+.signal-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); padding: 18px 0; border-block: 1px solid var(--border-strong); }
 .signal-summary > div { display: grid; gap: 6px; font-size: 14px; }
-.tested-transmissions { margin-top: 5px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-.tested-transmissions strong { color: var(--text); }
-.vehicle-buttons { font-size: 14px; }
-.vehicle-buttons > .row { justify-content: space-between; }
-.vehicle-buttons ul {
+.additional-inputs { font-size: 14px; }
+.additional-inputs > .row { justify-content: space-between; }
+.additional-inputs ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px 20px;
@@ -1126,9 +1124,9 @@ select:disabled {
   list-style: none;
   margin-top: 10px;
 }
-.vehicle-buttons li { display: grid; grid-template-columns: 1fr auto; gap: 4px; overflow-wrap: anywhere; }
-.vehicle-buttons li > :last-child { grid-column: 1 / -1; }
-.signal-summary .responded, .vehicle-buttons .responded { color: var(--green); }
+.additional-inputs li { display: grid; grid-template-columns: 1fr auto; gap: 4px; overflow-wrap: anywhere; }
+.additional-inputs li > :last-child { grid-column: 1 / -1; }
+.signal-summary .responded, .additional-inputs .responded { color: var(--green); }
 .setup .field label { color: var(--text); font-weight: 600; font-size: 14px; }
 .setup .field select { font-size: 15px; }
 .setup .alert { overflow-wrap: anywhere; }
@@ -1142,7 +1140,8 @@ select:disabled {
 .instruments section { display: grid; grid-template-rows: auto 1fr auto; place-items: center; gap: 12px; }
 .instruments section + section { border-left: 1px solid var(--border-strong); }
 .instruments .mono { font-size: 18px; }
-.pedal-col { font-size: 14px; width: clamp(110px, 12vw, 155px); text-align: center; }
+.instruments .pedal-wrap { width: 100%; gap: 6px; }
+.pedal-col { min-width: 0; overflow-wrap: anywhere; font-size: 14px; width: clamp(110px, 12vw, 155px); text-align: center; }
 .pedal-track { background: var(--surface-hover); width: 40px; }
 .output-notice { margin: auto; width: min(420px, 90vw); color: var(--text); background: var(--surface-elevated); border: 1px solid var(--border-strong); border-radius: 12px; padding: 24px; }
 .output-notice::backdrop { background: rgb(0 0 0 / 65%); }

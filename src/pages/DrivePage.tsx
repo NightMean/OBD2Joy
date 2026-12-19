@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Gamepad2, Sliders } from "lucide-react";
 import { formatKeyLabel, targetLabels } from "../controlLabels";
 import { presetName } from "../setup";
-import { TestedTransmissions } from "../components/TestedTransmissions";
-import { VehicleButtons } from "../components/VehicleButtons";
+import { vehicles } from "../locales/en/vehicles";
+import { AdditionalInputs } from "../components/AdditionalInputs";
 import { VehicleSetup } from "../components/VehicleSetup";
 import { SteeringWheelSvg } from "../components/SteeringWheelSvg";
 import { HelpPopover } from "../components/HelpPopover";
@@ -111,6 +111,13 @@ export function DrivePage(props: Props) {
   const bindings = preset?.bindings.filter(b => b.enabled && activeProfile?.signals[b.signal]?.enabled) ?? [];
   const gamepad = bindings.some(b => b.target.type !== "keyboard_key");
   const missing = (key: string) => activeProfile?.signals[key]?.enabled ? "No reading" : "Unavailable";
+  const clutch = activeProfile?.signals.clutch;
+  const pedals = [
+    ...(clutch?.enabled && clutch.kind === "analog"
+      ? [{ key: "clutch", label: vehicles.clutch, min: 0, max: 100, color: "var(--accent)" }] : []),
+    { key: "brake", label: "Brake", min: 0.5, max: 35, color: "var(--red)" },
+    { key: "accelerator", label: "Accelerator", min: 15, max: 85, color: "var(--green)" },
+  ];
   const angle = telemetry.signals.steering_angle;
   const usesStick = bindings.some(b => b.signal === "steering_angle" && b.target.type === "gamepad_axis" && b.target.axis === "left_stick_x");
   const pressed = [
@@ -121,10 +128,7 @@ export function DrivePage(props: Props) {
   return (
     <div className="cockpit">
       <div className="row setup-actions">
-        <div>
-          <h1>{activeProfile ? `${activeProfile.meta.make} ${activeProfile.meta.model}` : "Vehicle"}</h1>
-          {activeProfile && <TestedTransmissions meta={activeProfile.meta}/>}
-        </div>
+        <h1>{activeProfile ? `${activeProfile.meta.make} ${activeProfile.meta.model}` : "Vehicle"}</h1>
         <div className="row">
           <select aria-label="Control preset" className="select-sm" value={selectedPresetId}
             onChange={e => onSelectPreset(e.target.value)}>
@@ -145,16 +149,15 @@ export function DrivePage(props: Props) {
         <section>
           <h2>Pedals</h2>
           <div className="pedal-wrap">
-            {["brake", "accelerator"].map(key => {
-              const brake = key === "brake";
+            {pedals.map(({ key, label, min, max, color }) => {
               const val = telemetry.signals[key];
               const range = activeProfile?.signals[key]?.range;
-              const pct = val === undefined ? undefined : normalizePercent(val, range?.min ?? (brake ? 0.5 : 15), range?.max ?? (brake ? 35 : 85));
+              const pct = val === undefined ? undefined : normalizePercent(val, range?.min ?? min, range?.max ?? max);
               return <div key={key} className="pedal-col">
-                <strong>{brake ? "Brake" : "Accelerator"}</strong>
+                <strong>{label}</strong>
                 {val === undefined ? <span className="muted">{missing(key)}</span> : <>
                   <div className="pedal-track">
-                    <div className="pedal-fill" style={{ height: `${pct}%`, background: brake ? "var(--red)" : "var(--green)" }}/>
+                    <div className="pedal-fill" style={{ height: `${pct}%`, background: color }}/>
                   </div>
                   <span className="mono">{pct}%</span>
                   <span className="muted">{targetLabels(preset, key)}</span>
@@ -164,7 +167,7 @@ export function DrivePage(props: Props) {
           </div>
         </section>
       </div>
-      {activeProfile && <VehicleButtons profile={activeProfile} preset={preset} readings={telemetry.digital_signals}/>}
+      {activeProfile && <AdditionalInputs profile={activeProfile} preset={preset} telemetry={telemetry}/>}
       <div className="row setup-actions">
         <div className="row">
           <span className="muted">{telemetry.live ? "Active buttons" : "Button preview"}</span>

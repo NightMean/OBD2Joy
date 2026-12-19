@@ -52,7 +52,7 @@ export const questions = [
   },
   {
     question: "Does OBD2Joy detect my transmission?",
-    answer: "No. Tested transmission describes the car used to check the profile. For example, the Octavia Mk3 was tested with DSG. If you have a manual gearbox, check each control in preview. Your gearbox does not affect profile selection.",
+    answer: "No. Vehicles → Technical details lists the transmissions used to test a profile. For example, the Octavia Mk3 was tested with DSG. If you have a manual gearbox, check each control in preview. Your gearbox does not affect profile selection.",
     keywords: "automatic transmission gearbox DSG manual",
   },
   {
@@ -67,7 +67,7 @@ export const questions = [
   },
   {
     question: "Can I map Mute, A/C or another switch?",
-    answer: "Look for Buttons and switches on Dashboard. If your profile defines the input, use Controls → Add Binding, select Car Input and choose Keyboard or Xbox Button. Save the preset. A switch that stays on can hold the key down.",
+    answer: "Look for Additional inputs on Dashboard. If your profile defines the input, use Controls → Add Binding, select Car Input and choose Keyboard or Xbox Button. Save the preset. A switch that stays on can hold the key down.",
     keywords: "button air conditioning climate",
   },
   {

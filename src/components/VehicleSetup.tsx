@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Bluetooth, Check, ChevronRight, RefreshCw, Sliders, Usb } from "lucide-react";
-import { TestedTransmissions } from "./TestedTransmissions";
-import { VehicleButtons } from "./VehicleButtons";
+import { vehicles } from "../locales/en/vehicles";
+import { AdditionalInputs } from "./AdditionalInputs";
 import { api } from "../api";
 import type { BindingPreset, DetectionReport, PlatformCapabilities, PrerequisiteItem, SerialPortInfo, VehicleProfile } from "../types";
 import { baudRates, outputIssue, presetExplanation, presetName } from "../setup";
@@ -94,6 +94,9 @@ export function VehicleSetup(p: Props) {
   const inputs = [
     ["steering_angle", "Steering"], ["accelerator", "Accelerator"], ["brake", "Brake"],
   ];
+  if (profile?.signals.clutch?.enabled && profile.signals.clutch.kind === "analog") {
+    inputs.push(["clutch", vehicles.clutch]);
+  }
   const partial = inputs.some(([key]) => !profile?.signals[key]?.enabled ||
     match?.live_probes.some(probe => probe.signal === key && !probe.responded));
 
@@ -108,7 +111,6 @@ export function VehicleSetup(p: Props) {
             match.tier === "generic_fallback" ? "Partial support. Only standard OBD-II readings were found." :
             match.tier === "verified" ? "Detected automatically using the vehicle database." :
             "Possible match from the vehicle database. Check each control in preview."}</p>
-          {profile && <TestedTransmissions meta={profile.meta}/>}
         </div>
         {browse}
       </div>
@@ -124,7 +126,7 @@ export function VehicleSetup(p: Props) {
             </div>;
           })}
         </div>
-        <VehicleButtons profile={profile} preset={preset} probes={match?.live_probes}/>
+        <AdditionalInputs profile={profile} preset={preset} probes={match?.live_probes}/>
         <div className="field">
           <label htmlFor="preset">Control preset</label>
           <select id="preset" disabled={connecting} value={p.selectedPresetId} onChange={e => p.onSelectPreset(e.target.value)}>
