@@ -53,7 +53,7 @@ Select **[?]** beside Hz for the estimated time between updates. Open **Help →
 5. When the controls respond correctly, select **Enable game output** in the top bar on any tab. Accept the parked-use notice. Select **Don’t show again** to skip it on this device. The app does not check the parking state. Check **Settings** for missing drivers.
 6. **Stop output** returns to preview from any tab. **Disconnect** also closes the vehicle session. If the adapter reconnects after an error, check the inputs and enable output again.
 
-**Buttons and switches** appear on the Dashboard when your vehicle profile defines digital inputs. To map one, open **Controls → Add Binding**, select the **Car Input**, then choose **Keyboard** or **Xbox Button** and save the preset. Check the on/off state in preview. A switch that stays on will hold the mapped key or button. The bundled profiles do not include Mute or A/C mappings.
+The Dashboard shows an analog clutch as a third pedal. **Additional inputs** shows switches, paddles and other readings defined by your profile. A digital clutch switch only reports on or off. To map a switch, open **Controls → Add Binding**, select the **Car Input**, then choose **Keyboard** or **Xbox Button** and save the preset. Check the on/off state in preview. A switch that stays on will hold the mapped key or button. The bundled profiles do not include Mute or A/C mappings.
 
 The app sends diagnostic read requests to the car, including during preview. It restricts the allowed addresses and operations in the [Rust read policy](src-tauri/src/vehicle/policy.rs). A response alone cannot confirm correct sensor identification. Preview keeps virtual keyboard and controller output off.
 
@@ -64,7 +64,7 @@ The app sends diagnostic read requests to the car, including during preview. It 
 
 ### Is my vehicle compatible?
 
-Search **Vehicles** by make, model, platform or tested transmission. For example, search for `Octavia DSG`. The [Octavia Mk3 profile](profiles/vag/skoda_octavia_mk3.json) was tested with DSG. This describes the test car. OBD2Joy does not detect your gearbox or exclude other transmissions.
+Search **Vehicles** by make, model, platform or tested transmission. For example, search for `Octavia DSG`. **Vehicles → Technical details** shows which transmissions have been tested. The [Octavia Mk3 profile](profiles/vag/skoda_octavia_mk3.json) was tested with DSG. This describes the test car. OBD2Joy does not detect your gearbox or exclude other transmissions.
 
 Check **Enabled controls**, then use **Dashboard → Connect & identify → Test controls**. Check each input separately. If detection chooses the wrong profile, select the vehicle manually. The generic profile tries the accelerator only. Steering, brake and cabin buttons need vehicle-specific readings.
 

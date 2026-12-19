@@ -263,7 +263,6 @@ export function ProfilesPage({
                       : ""}
                     {` • Source: ${inspected.layer}`}
                   </div>
-                  <TestedTransmissions meta={inspected.profile.meta}/>
                 </div>
                 <span
                   className={`badge ${
@@ -312,6 +311,7 @@ export function ProfilesPage({
                 </button>
                 {showTechDetails && (
                   <div className="kv-grid" style={{ marginTop: 8 }}>
+                    <TestedTransmissions meta={inspected.profile.meta}/>
                     <div className="kv-item">
                       <span className="kv-label">Profile ID</span>
                       <span className="kv-value mono">{inspected.profile.id}</span>
