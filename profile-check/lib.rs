@@ -1,6 +1,8 @@
 #![cfg(test)]
 #![allow(dead_code)]
 
+#[path = "../src-tauri/src/vehicle/decoder.rs"]
+mod decoder;
 #[path = "../src-tauri/src/vehicle/loader.rs"]
 mod loader;
 #[path = "../src-tauri/src/vehicle/policy.rs"]
@@ -78,5 +80,49 @@ fn rejects_ambiguous_selector_codes_even_in_disabled_signals() {
         positions[1].id = id.into();
         positions[1].value = value;
         assert!(policy::profile(&profile).is_err());
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sample {
+    signal: String,
+    bytes: Vec<u8>,
+    expected: serde_json::Value,
+}
+
+#[test]
+fn recorded_samples_match_the_resolved_profiles() {
+    use decoder::{decode_signal, DecodedValue};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut repo = ProfileRepository::new();
+    repo.load_dir(&root.join("../profiles"), ProfileLayer::Bundled).unwrap();
+    for brand in fs::read_dir(root.join("samples")).unwrap() {
+        let brand = brand.unwrap().path();
+        if !brand.is_dir() { continue; }
+        for entry in fs::read_dir(&brand).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|s| s.to_str()) != Some("json") { continue; }
+            let id = format!("{}/{}", brand.file_name().unwrap().to_str().unwrap(),
+                path.file_stem().unwrap().to_str().unwrap());
+            let profile = repo.resolve(&id).unwrap().profile;
+            let samples: Vec<Sample> = serde_json::from_slice(&fs::read(&path).unwrap())
+                .unwrap_or_else(|e| panic!("{id}: invalid sample file: {e}"));
+            assert!(!samples.is_empty(), "{id}: empty sample file");
+            for sample in samples {
+                let key = sample.signal;
+                let def = profile.signals.get(&key).unwrap_or_else(|| panic!("{id}: no input {key}"));
+                let reading = decode_signal(&sample.bytes, &def.decode);
+                let expected = sample.expected;
+                let matches = match reading {
+                    Some(DecodedValue::Analog(value)) => expected.as_f64().is_some_and(|v| (value - v).abs() < 1e-5),
+                    Some(DecodedValue::Digital(value)) => expected.as_bool() == Some(value),
+                    Some(DecodedValue::Selector(value)) | Some(DecodedValue::RotaryRaw(value)) =>
+                        expected.as_u64() == Some(value.into()),
+                    None => false,
+                };
+                assert!(matches, "{id} {key}: expected {expected}, got {reading:?}");
+            }
+        }
     }
 }

@@ -45,6 +45,12 @@ Use OBD service `01` with a two-digit PID on `7E0/7E8`, or UDS `22` with a four-
 
 Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repository root. CI uses the same Rust loader and read policy as the app, including inherited and disabled signals. Passing this check does not verify a physical sensor or a vehicle model.
 
+## Test a contribution before review
+
+Open the proposed profile in the pull request and download the raw JSON. Select **Vehicles → Import JSON**, then select the model manually. If it needs a new base, import that file first or ask for a standalone export. Check the readings in preview. An imported copy takes priority over future catalog updates. Export an existing local copy before replacing it.
+
+To reproduce readings without the car, add a small file under `profile-check/samples/<brand>/<model>.json`. See the [Octavia example](profile-check/samples/vag/skoda_octavia_mk3.json). Use decimal payload bytes after the response header, a signal ID and the expected decoded value. Use numbers for analog readings, raw selector codes and rotary counters, and booleans for switches. Omit VINs, device identifiers, timestamps and unrelated bytes. Preserve byte offsets. The profile check above runs the production decoder against these samples. This checks decoding, not the physical identity of the sensor.
+
 ## Recommended Workflow
 
 1. Connect your ELM327/STN adapter to the car (ignition ON, parked).

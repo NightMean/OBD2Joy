@@ -1,4 +1,4 @@
-use crate::vehicle::schema::{Endianness, SignalDecode};
+use super::schema::{Endianness, SignalDecode};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DecodedValue {

@@ -1,0 +1,5 @@
+[
+  { "signal": "steering_angle", "bytes": [1, 24], "expected": -28 },
+  { "signal": "brake", "bytes": [0, 8, 222], "expected": 22.7 },
+  { "signal": "accelerator", "bytes": [36], "expected": 14.117647 }
+]
