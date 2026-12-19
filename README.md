@@ -29,7 +29,7 @@
 | **macOS** | `/dev/cu.*` | CoreGraphics `CGEvent` (Accessibility permission) | Unavailable natively (Apple DriverKit restriction; use Keyboard mode) |
 
 - **Hardware:** ELM327 v2.3+ or STN-based OBD-II adapter (USB or Bluetooth SPP).
-- **Windows Xbox 360 mode:** Requires the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (not required for Keyboard or Preview mode).
+- **Windows Xbox 360 mode:** Requires the archived [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (not required for Keyboard or Preview mode).
 - **Linux virtual input:** Requires read/write access to `/dev/uinput` (via `udev` rule or group membership).
 
 ## Supported OBD adapters
@@ -116,6 +116,8 @@ cargo test --locked --manifest-path profile-check/Cargo.toml
 cargo test --manifest-path src-tauri/Cargo.toml
 npm run tauri dev
 ```
+
+When moving a preset between systems, check **Controls** for unsupported keys. Reassign or disable them before enabling game output. For example, the current macOS backend supports letters and numbers but has no function key mappings.
 
 ## Manual GitHub Actions
 

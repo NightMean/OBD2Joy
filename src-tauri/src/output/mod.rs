@@ -14,6 +14,7 @@ pub struct PlatformCapabilities {
     pub os: &'static str,
     pub supports_gamepad: bool,
     pub supports_keyboard: bool,
+    pub keyboard_codes: Vec<&'static str>,
     pub gamepad_note: Option<String>,
 }
 
@@ -57,6 +58,7 @@ pub fn platform_capabilities() -> PlatformCapabilities {
     {
         PlatformCapabilities {
             os: "windows",
+            keyboard_codes: windows::KEY_MAP.iter().map(|(name, _)| *name).collect(),
             supports_gamepad: true,
             supports_keyboard: true,
             gamepad_note: Some("Requires ViGEmBus driver for virtual Xbox 360 mode.".to_string()),
@@ -66,6 +68,7 @@ pub fn platform_capabilities() -> PlatformCapabilities {
     {
         PlatformCapabilities {
             os: "linux",
+            keyboard_codes: linux::KEY_MAP.iter().map(|(name, _)| *name).collect(),
             supports_gamepad: true,
             supports_keyboard: true,
             gamepad_note: Some(
@@ -78,6 +81,7 @@ pub fn platform_capabilities() -> PlatformCapabilities {
     {
         PlatformCapabilities {
             os: "macos",
+            keyboard_codes: macos::KEY_MAP.iter().map(|(name, _)| *name).collect(),
             supports_gamepad: false,
             supports_keyboard: true,
             gamepad_note: Some(

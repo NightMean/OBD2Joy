@@ -2,12 +2,14 @@ import { VehicleTips } from "../components/VehicleTips";
 import { bindingAvailable, positions } from "../bindings";
 import { vehicles } from "../locales/en/vehicles";
 import { AXES, BUTTONS, formatKeyLabel, formatTargetBadge, friendlySignalName } from "../controlLabels";
-import { presetName } from "../setup";
+import { settings } from "../locales/en/settings";
+import { presetName, unsupportedKey } from "../setup";
 import { useEffect, useState } from "react";
 import { Plus, Save, Trash2, Keyboard, ArrowRight, AlertTriangle } from "lucide-react";
 import { HelpPopover } from "../components/HelpPopover";
 import type {
   BindingMode,
+  PlatformCapabilities,
   BindingPreset,
   BindingRule,
   BindingTarget,
@@ -104,6 +106,7 @@ function formatRuleSummary(rule: BindingRule): string {
 }
 
 interface Props {
+  capabilities: PlatformCapabilities | null;
   connected: boolean;
   telemetry: TelemetrySnapshot;
   presets: BindingPreset[];
@@ -118,6 +121,7 @@ interface Props {
 }
 
 export function BindingsPage({
+  capabilities,
   connected,
   telemetry,
   presets,
@@ -132,6 +136,7 @@ export function BindingsPage({
 }: Props) {
   const [selectedRuleId, setSelectedRuleId] = useState<string>("");
   const [capturingRuleId, setCapturingRuleId] = useState<string | null>(null);
+  const [captureIssue, setCaptureIssue] = useState("");
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const applyCapturedTarget = (ruleId: string, target: BindingTarget) => {
@@ -170,10 +175,16 @@ export function BindingsPage({
     }
     const allowAxis = profile.signals[rule.signal].kind === "analog";
     onCaptureChange(true);
+    setCaptureIssue("");
     const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
       if (e.code === "Escape") {
+        setCapturingRuleId(null);
+        return;
+      }
+      if (!capabilities?.keyboard_codes.includes(e.code)) {
+        setCaptureIssue(settings.unsupportedKey(e.code));
         setCapturingRuleId(null);
         return;
       }
@@ -182,6 +193,7 @@ export function BindingsPage({
 
     let rafId = 0;
     const pollGamepad = () => {
+      if (!capabilities?.supports_gamepad) return;
       const pads = navigator.getGamepads ? navigator.getGamepads() : [];
       for (const pad of pads) {
         if (!pad) continue;
@@ -228,7 +240,7 @@ export function BindingsPage({
       window.removeEventListener("keydown", onKeyDown, true);
       window.cancelAnimationFrame(rafId);
     };
-  }, [capturingRuleId, preset, profile, onCaptureChange]);
+  }, [capturingRuleId, preset, profile, onCaptureChange, capabilities]);
 
   if (!profile) {
     return (
@@ -279,6 +291,7 @@ export function BindingsPage({
       ids.forEach((id) => conflictingRuleIds.add(id));
     }
   }
+  const keyIssue = unsupportedKey(preset, capabilities, profile);
   const hasOutputConflicts = conflictingRuleIds.size > 0;
 
   const activeRule =
@@ -369,7 +382,7 @@ export function BindingsPage({
   };
 
   const handleSave = async () => {
-    if (hasOutputConflicts) return;
+    if (hasOutputConflicts || keyIssue) return;
     await onSavePreset(preset);
     setSavedNotice("Saved");
     setTimeout(() => setSavedNotice(null), 2000);
@@ -433,11 +446,11 @@ export function BindingsPage({
           </button>
           <button
             className="btn btn-primary"
-            disabled={hasOutputConflicts}
+            disabled={hasOutputConflicts || !!keyIssue}
             title={
-              hasOutputConflicts
+              keyIssue ?? (hasOutputConflicts
                 ? "Resolve duplicate output bindings before saving"
-                : "Save this control preset"
+                : "Save this control preset")
             }
             onClick={handleSave}
           >
@@ -446,6 +459,7 @@ export function BindingsPage({
         </div>
       </div>
 
+      {(captureIssue || keyIssue) && <div role="alert" className="alert err">{captureIssue || keyIssue}</div>}
       {hasOutputConflicts && (
         <div className="alert err">
           <span className="row" style={{ gap: 8 }}>
@@ -631,9 +645,9 @@ export function BindingsPage({
                       }
                     >
                       {activeSigKind === "analog" && (
-                        <option value="gamepad_axis">Xbox axis</option>
+                        <option disabled={!capabilities?.supports_gamepad} value="gamepad_axis">Xbox axis</option>
                       )}
-                      <option value="gamepad_button">Xbox Button</option>
+                      <option disabled={!capabilities?.supports_gamepad} value="gamepad_button">Xbox Button</option>
                       <option value="keyboard_key">Keyboard</option>
                     </select>
                   </div>
