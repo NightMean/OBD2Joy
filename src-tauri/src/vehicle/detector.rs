@@ -55,41 +55,63 @@ pub fn detect_vehicle(
 
     let vin = transport.read_vin().map_err(|e| e.to_string())?;
 
-    // Eliminate unrelated models locally. With no VIN, keep identification bounded.
-    let candidates: Vec<_> = profiles
-        .iter()
-        .filter(|lp| {
-            let ident = &lp.profile.identification;
-            let Some(v) = vin.as_deref() else {
-                return true;
-            };
-            lp.profile.meta.status == ProfileStatus::Generic
-                || (ident.vin_wmi.is_empty() && ident.vin_regex.is_empty())
-                || ident
-                    .vin_wmi
-                    .iter()
-                    .any(|w| v.get(..3).is_some_and(|s| s.eq_ignore_ascii_case(w)))
-                || ident
-                    .vin_regex
-                    .iter()
-                    .any(|p| Regex::new(p).is_ok_and(|r| r.is_match(v)))
-        })
-        .collect();
     const MAX_IDENTIFICATION_READS: usize = 12;
     const MAX_SIGNAL_READS: usize = 8;
-    let mut unique_probes: BTreeSet<(String, String, String)> = BTreeSet::new();
-    for lp in &candidates {
-        for fp in &lp.profile.identification.ecu_fingerprints {
-            unique_probes.insert((
+    let mut candidates = Vec::new();
+    let mut probes = BTreeMap::new();
+    for lp in profiles {
+        let p = &lp.profile;
+        let ident = &p.identification;
+        let wmi = vin
+            .as_deref()
+            .and_then(|v| v.get(..3))
+            .filter(|code| ident.vin_wmi.iter().any(|w| w.eq_ignore_ascii_case(code)));
+        let model = vin.as_ref().is_some_and(|v| {
+            ident
+                .vin_regex
+                .iter()
+                .any(|pattern| Regex::new(pattern).is_ok_and(|r| r.is_match(v)))
+        });
+        if p.meta.status != ProfileStatus::Generic && !model && wmi.is_none() {
+            if vin.is_some() && (!ident.vin_wmi.is_empty() || !ident.vin_regex.is_empty()) {
+                continue;
+            }
+            // Drafts without identification are available for manual preview only.
+            if ident.ecu_fingerprints.is_empty() {
+                continue;
+            }
+        }
+        let mut reasons = Vec::new();
+        let mut score = 0;
+        if let Some(code) = wmi {
+            score += 20;
+            reasons.push(format!("VIN WMI '{code}' matches"));
+        }
+        if model {
+            score += 50;
+            reasons.push("Exact VIN model pattern match".to_string());
+        }
+        candidates.push((score, p, reasons));
+        let mut seen = BTreeSet::new();
+        for fp in &ident.ecu_fingerprints {
+            let route = (
                 fp.tx.to_ascii_uppercase(),
                 fp.rx.to_ascii_uppercase(),
                 fp.did.to_ascii_uppercase(),
-            ));
+            );
+            if seen.insert(route.clone()) {
+                let rank = probes.entry(route).or_insert((0, 0usize));
+                rank.0 = rank.0.max(score);
+                rank.1 += 1;
+            }
         }
     }
 
+    // Spend the fixed read budget on model matches, then widely shared checks.
+    let mut unique_probes: Vec<_> = probes.into_iter().collect();
+    unique_probes.sort_by_key(|(_, rank)| std::cmp::Reverse(*rank));
     let mut ecu_part_numbers: BTreeMap<String, String> = BTreeMap::new();
-    for (tx, rx, did) in unique_probes.into_iter().take(MAX_IDENTIFICATION_READS) {
+    for ((tx, rx, did), _) in unique_probes.into_iter().take(MAX_IDENTIFICATION_READS) {
         if let Some(bytes) = transport
             .read_uds(&tx, &rx, "22", &did, 0)
             .map_err(|e| e.to_string())?
@@ -109,32 +131,8 @@ pub fn detect_vehicle(
     }
 
     let mut scored: Vec<(i32, &VehicleProfile, Vec<String>)> = Vec::new();
-    for lp in candidates {
-        let p = &lp.profile;
-        let mut score = 0;
-        let mut reasons = Vec::new();
-
-        if let Some(ref v) = vin {
-            if let Some(wmi) = v.get(..3) {
-                if p.identification
-                    .vin_wmi
-                    .iter()
-                    .any(|w| w.eq_ignore_ascii_case(wmi))
-                {
-                    score += 20;
-                    reasons.push(format!("VIN WMI '{wmi}' matches"));
-                }
-            }
-            for pat in &p.identification.vin_regex {
-                if let Ok(re) = Regex::new(pat) {
-                    if re.is_match(v) {
-                        score += 50;
-                        reasons.push("Exact VIN model pattern match".to_string());
-                    }
-                }
-            }
-        }
-
+    for (mut score, p, mut reasons) in candidates {
+        let mut matched = BTreeSet::new();
         for fp in &p.identification.ecu_fingerprints {
             let key = format!(
                 "{}:{}",
@@ -145,6 +143,7 @@ pub fn detect_vehicle(
                 if part
                     .to_ascii_uppercase()
                     .starts_with(&fp.prefix.to_ascii_uppercase())
+                    && matched.insert(key)
                 {
                     score += 30;
                     let label = fp.label.as_deref().unwrap_or(&fp.tx);
@@ -311,7 +310,14 @@ mod tests {
         let profiles_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles");
         let mut repo = ProfileRepository::new();
         repo.load_dir(&profiles_dir, ProfileLayer::Bundled).unwrap();
-        let profiles = repo.resolve_all().unwrap();
+        let mut profiles = repo.resolve_all().unwrap();
+        for i in 0..250 {
+            let mut other = repo.resolve("vag/mqb_base").unwrap();
+            other.profile.id = format!("vag/variant_{i}");
+            other.profile.identification.ecu_fingerprints.truncate(1);
+            other.profile.identification.ecu_fingerprints[0].did = format!("{i:04X}");
+            profiles.push(other);
+        }
 
         let mut sim = SimulatorTransport::new();
         let report = detect_vehicle(&mut sim, &profiles).unwrap();
@@ -322,6 +328,7 @@ mod tests {
             Some("vag/skoda_octavia_mk3")
         );
         assert_eq!(report.matches[0].tier, MatchTier::Verified);
+        assert!(report.ecu_part_numbers.contains_key("714:F187"));
         assert!(report
             .matches
             .iter()
