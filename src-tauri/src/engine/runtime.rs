@@ -47,6 +47,7 @@ pub struct ControllerRuntime {
 
 impl ControllerRuntime {
     pub fn start(app: AppHandle, cfg: SessionConfig) -> Result<Self, String> {
+        crate::vehicle::policy::profile(&cfg.profile)?;
         let stop_flag = Arc::new(AtomicBool::new(false));
         let dry_run = Arc::new(AtomicBool::new(cfg.dry_run));
         let engine = Arc::new(Mutex::new(MappingEngine::new(cfg.preset.clone())));

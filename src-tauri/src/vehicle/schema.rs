@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 pub const SUPPORTED_SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct VehicleProfile {
     #[serde(rename = "$schema", skip_serializing_if = "Option::is_none")]
     pub schema_uri: Option<String>,
@@ -47,6 +48,7 @@ pub enum ProfileStatus {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct VehicleIdentification {
     #[serde(default)]
     pub vin_wmi: Vec<String>,
@@ -57,6 +59,7 @@ pub struct VehicleIdentification {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct EcuFingerprint {
     pub tx: String,
     pub rx: String,
@@ -67,6 +70,7 @@ pub struct EcuFingerprint {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TransportConfig {
     #[serde(default = "default_protocol")]
     pub protocol: CanProtocol,
@@ -149,6 +153,7 @@ pub enum TransportMode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SignalDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -187,6 +192,7 @@ pub enum SignalPriority {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[serde(deny_unknown_fields)]
 pub enum SignalSource {
     Uds {
         tx: String,

@@ -1,7 +1,8 @@
 use crate::transport::isotp::{parse_isotp_uds_response, parse_raw_can_line, parse_vin_payload};
 use crate::transport::{ObdTransport, TransportError};
+use crate::vehicle::policy;
 use crate::vehicle::schema::TransportConfig;
-use log::{debug, info, warn};
+use log::{debug, info};
 use serialport::SerialPort;
 use std::io::{Read, Write};
 use std::thread;
@@ -25,6 +26,7 @@ pub struct Elm327Transport {
     current_rx: Option<String>,
     monitoring: bool,
     line_buf: Vec<u8>,
+    last_request: Option<Instant>,
 }
 
 impl Elm327Transport {
@@ -38,6 +40,7 @@ impl Elm327Transport {
             current_rx: None,
             monitoring: false,
             line_buf: Vec::with_capacity(256),
+            last_request: None,
         }
     }
 
@@ -107,8 +110,11 @@ impl Elm327Transport {
         let tx_norm = tx_header.trim().to_ascii_uppercase();
         if self.current_tx.as_deref() != Some(tx_norm.as_str()) {
             let resp = self.send_command(&format!("ATSH{tx_norm}"), Duration::ZERO)?;
-            if !resp.iter().any(|r| r.to_ascii_uppercase().contains("OK")) {
-                warn!("Unexpected ATSH{tx_norm} response: {resp:?}");
+            if !resp.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
+                return Err(TransportError::Other(
+                    "Adapter rejected the diagnostic address. Check the adapter and protocol."
+                        .into(),
+                ));
             }
             self.current_tx = Some(tx_norm);
         }
@@ -116,8 +122,11 @@ impl Elm327Transport {
         let rx_norm = rx_header.trim().to_ascii_uppercase();
         if !rx_norm.is_empty() && self.current_rx.as_deref() != Some(rx_norm.as_str()) {
             let resp = self.send_command(&format!("ATCRA{rx_norm}"), Duration::ZERO)?;
-            if !resp.iter().any(|r| r.to_ascii_uppercase().contains("OK")) {
-                warn!("Unexpected ATCRA{rx_norm} response: {resp:?}");
+            if !resp.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
+                return Err(TransportError::Other(
+                    "Adapter rejected the diagnostic address. Check the adapter and protocol."
+                        .into(),
+                ));
             }
             self.current_rx = Some(rx_norm);
         }
@@ -127,7 +136,11 @@ impl Elm327Transport {
 
 impl ObdTransport for Elm327Transport {
     fn initialize(&mut self, cfg: &TransportConfig) -> Result<(), TransportError> {
-        info!("Opening serial port {} at {} baud", self.port_name, self.baud_rate);
+        policy::transport(cfg).map_err(TransportError::InvalidRequest)?;
+        info!(
+            "Opening serial port {} at {} baud",
+            self.port_name, self.baud_rate
+        );
         let port = serialport::new(&self.port_name, self.baud_rate)
             .timeout(Duration::from_millis(50))
             .open()?;
@@ -154,6 +167,9 @@ impl ObdTransport for Elm327Transport {
         for (cmd, wait_ms) in init_cmds {
             let resp = self.send_command(cmd, Duration::from_millis(wait_ms))?;
             debug!("{cmd} -> {resp:?}");
+            if cmd != "ATZ" && !resp.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
+                return Err(TransportError::Other(format!("Expected an ELM327 acknowledgement for {cmd}. Check the adapter and baud rate.")));
+            }
         }
 
         info!("ELM327 initialized ({protocol_cmd})");
@@ -168,6 +184,16 @@ impl ObdTransport for Elm327Transport {
         id: &str,
         expected_frames: u8,
     ) -> Result<Option<Vec<u8>>, TransportError> {
+        // Only the fixed VIN request may use the functional broadcast address.
+        if !(service == "09"
+            && id == "02"
+            && expected_frames == 0
+            && matches!(tx_header, "7DF" | "7E0")
+            && rx_header == "7E8")
+        {
+            policy::read(tx_header, rx_header, service, id, expected_frames)
+                .map_err(TransportError::InvalidRequest)?;
+        }
         if self.monitoring {
             self.stop_passive_monitor()?;
         }
@@ -181,6 +207,11 @@ impl ObdTransport for Elm327Transport {
             String::new()
         };
         let cmd = format!("{svc}{id_clean}{suffix}");
+        // Bound diagnostic traffic even with a fast adapter and many enabled signals.
+        if let Some(last) = self.last_request {
+            thread::sleep(Duration::from_millis(6).saturating_sub(last.elapsed()));
+        }
+        self.last_request = Some(Instant::now());
         let lines = self.send_command(&cmd, Duration::ZERO)?;
         if lines.is_empty() {
             return Ok(None);
@@ -195,7 +226,9 @@ impl ObdTransport for Elm327Transport {
         let svc_byte = u8::from_str_radix(&svc, 16)
             .map_err(|_| TransportError::InvalidRequest(format!("Bad service hex: {svc}")))?;
         let pos_sid = svc_byte.wrapping_add(0x40);
-        Ok(parse_isotp_uds_response(&lines, rx_header, &id_clean, pos_sid))
+        Ok(parse_isotp_uds_response(
+            &lines, rx_header, &id_clean, pos_sid,
+        ))
     }
 
     fn read_vin(&mut self) -> Result<Option<String>, TransportError> {
@@ -216,6 +249,7 @@ impl ObdTransport for Elm327Transport {
         can_filter: &str,
         can_mask: &str,
     ) -> Result<(), TransportError> {
+        policy::filters(can_filter, can_mask).map_err(TransportError::InvalidRequest)?;
         self.send_command("ATCAF0", Duration::from_millis(50))?;
         self.send_command("ATAL", Duration::from_millis(50))?;
         if !can_mask.trim().is_empty() {
@@ -301,5 +335,34 @@ impl ObdTransport for Elm327Transport {
             self.port = None;
             info!("Closed serial port {}", self.port_name);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rejects_untrusted_fields_before_opening_or_writing_the_port() {
+        let mut adapter = Elm327Transport::new(String::new(), 115200, 350);
+        let cfg = TransportConfig {
+            adaptive_timing: "other".into(),
+            ..Default::default()
+        };
+        assert!(matches!(
+            adapter.initialize(&cfg),
+            Err(TransportError::InvalidRequest(_))
+        ));
+        assert!(matches!(
+            adapter.read_uds("712", "77C", "00", "180B", 1),
+            Err(TransportError::InvalidRequest(_))
+        ));
+        assert!(matches!(
+            adapter.start_passive_monitor("123\r", ""),
+            Err(TransportError::InvalidRequest(_))
+        ));
+        assert!(matches!(
+            adapter.read_uds("712", "77C", "22", "180B", 1),
+            Err(TransportError::NotConnected)
+        ));
     }
 }

@@ -24,7 +24,7 @@ use transport::simulator::SimulatorTransport;
 use transport::{ObdTransport, SerialPortInfo};
 use vehicle::detector::{detect_vehicle, DetectionReport};
 use vehicle::loader::{LoadedProfile, ProfileLayer, ProfileRepository};
-use vehicle::schema::{VehicleProfile, SUPPORTED_SCHEMA_VERSION};
+use vehicle::{policy, schema::VehicleProfile};
 
 pub struct AppState {
     pub runtime: Mutex<Option<ControllerRuntime>>,
@@ -59,8 +59,8 @@ fn load_all_profiles(app: &AppHandle) -> Result<Vec<LoadedProfile>, String> {
         .map_err(|e| e.to_string())?;
 
     if let Ok(data_dir) = app.path().app_data_dir() {
-        let _ = repo.load_dir(&data_dir.join("synced_profiles"), ProfileLayer::Synced);
-        let _ = repo.load_dir(&data_dir.join("user_profiles"), ProfileLayer::User);
+        repo.load_dir(&data_dir.join("synced_profiles"), ProfileLayer::Synced).map_err(|e| e.to_string())?;
+        repo.load_dir(&data_dir.join("user_profiles"), ProfileLayer::User).map_err(|e| e.to_string())?;
     }
 
     repo.resolve_all().map_err(|e| e.to_string())
@@ -160,9 +160,7 @@ fn save_user_preset(app: AppHandle, preset: BindingPreset) -> Result<(), String>
 
 #[tauri::command]
 fn save_user_profile(app: AppHandle, profile: VehicleProfile) -> Result<String, String> {
-    if profile.id.contains("..") || !profile.id.contains('/') {
-        return Err("Profile ID must be formatted as '<brand>/<model>'.".to_string());
-    }
+    policy::profile(&profile)?;
     let dir = app
         .path()
         .app_data_dir()
@@ -185,33 +183,15 @@ fn import_user_profile_json(
 ) -> Result<String, String> {
     let profile: VehicleProfile =
         serde_json::from_str(&raw_json).map_err(|e| format!("Invalid vehicle profile JSON: {e}"))?;
-    if profile.schema_version > SUPPORTED_SCHEMA_VERSION {
-        return Err(format!(
-            "Profile '{}' uses schema v{}, which requires a newer OBD2Joy version.",
-            profile.id, profile.schema_version
-        ));
-    }
-    if profile.id.contains("..") || !profile.id.contains('/') {
-        return Err("Profile ID must be formatted as '<brand>/<model>'.".to_string());
-    }
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("user_profiles");
-    let dest = dir.join(format!("{}.json", profile.id));
-    if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let pretty = serde_json::to_string_pretty(&profile).map_err(|e| e.to_string())?;
-    fs::write(&dest, pretty).map_err(|e| e.to_string())?;
+    let id = profile.id.clone();
+    save_user_profile(app.clone(), profile)?;
     state.logs.push(
         Some(&app),
         LogLevel::Info,
         "profiles",
-        format!("Imported local profile '{}'.", profile.id),
+        format!("Imported local profile '{id}'."),
     );
-    Ok(profile.id)
+    Ok(id)
 }
 
 #[tauri::command]

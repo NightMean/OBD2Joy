@@ -6,6 +6,7 @@
 - `docs/` is ignored locally via `.git/info/exclude` (private field notes and planning docs stay untracked).
 
 ## Core Architectural Invariants
+- **Read-only vehicle access:** Enforce one Rust read policy for every profile, including local imports, detection and Discovery. Profile status describes compatibility only. Keep the lightweight PR check in `frontend-and-profiles` aligned with [CONTRIBUTING.md](CONTRIBUTING.md). Use a dismissible controller notice without automatic parking checks.
 - **Strict separation of Vehicle Profiles and Control Bindings:** Vehicle profiles under `profiles/` only map raw OBD/UDS/CAN bytes to canonical signal IDs (`steering_angle`, `accelerator`, `brake`, etc.) and support `extends` inheritance. Gamepad/keyboard targets live solely in `presets/` and user presets.
 - **Windows Parsec compatibility:** Win32 `SendInput` in `src-tauri/src/output/windows.rs` MUST send both `wVk` and `wScan` with `dwFlags = 0` / `KEYEVENTF_KEYUP` (Parsec ignores `KEYEVENTF_SCANCODE`-only events). Keep the `Tap A (3s)` helper wired in the HUD so users can claim Controller 1 in Parsec.
 - **ELM327 Passive CAN (`ATMA`) recovery:** Always drain until the `>` prompt before restarting `ATMA` after `BUFFER FULL` or `STOPPED`.

@@ -29,24 +29,8 @@ jobs:
         run: |
           npm ci
           npm run build
-      - name: Validate vehicle profiles & manifest
-        run: |
-          node -e '
-            const fs = require("fs");
-            const path = require("path");
-            const index = JSON.parse(fs.readFileSync("profiles/index.json", "utf8"));
-            if (!Array.isArray(index.profiles) || index.profiles.length === 0) {
-              throw new Error("profiles/index.json has no profiles");
-            }
-            for (const entry of index.profiles) {
-              const full = path.join("profiles", entry.path);
-              if (!fs.existsSync(full)) throw new Error("Missing profile file: " + full);
-              const prof = JSON.parse(fs.readFileSync(full, "utf8"));
-              if (prof.id !== entry.id) throw new Error(`ID mismatch: ${prof.id} != ${entry.id}`);
-              if (prof.schema_version !== entry.schema_version) throw new Error(`Schema mismatch in ${prof.id}`);
-            }
-            console.log(`Validated ${index.profiles.length} profiles in index.json`);
-          '
+      - name: Check read-only requests, inheritance and catalog manifest
+        run: cargo test --locked --manifest-path profile-check/Cargo.toml
 
   # Manual-only to preserve free GitHub Actions minutes (Windows=2x, macOS=10x)
   rust-tests:

@@ -6,6 +6,7 @@ dist-ssr/
 
 # Rust / Tauri
 src-tauri/target/
+profile-check/target/
 src-tauri/gen/
 
 # Python / Scratch / Logs
