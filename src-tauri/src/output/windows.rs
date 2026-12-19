@@ -44,9 +44,9 @@ impl WindowsOutput {
         })
     }
 
-    fn send_vk_scan(key_code: &str, down: bool) {
+    fn send_vk_scan(key_code: &str, down: bool) -> Result<(), OutputError> {
         let Some((vk, scan)) = map_key_to_win32(key_code) else {
-            return;
+            return Err(OutputError::InjectionFailed(format!("Unsupported key {key_code}")));
         };
         // Send BOTH wVk and wScan with dwFlags = 0 / KEYEVENTF_KEYUP so Parsec's WH_KEYBOARD_LL
         // hook and DirectInput games both receive the key reliably.
@@ -67,9 +67,10 @@ impl WindowsOutput {
                 },
             },
         };
-        unsafe {
-            SendInput(&[input], std::mem::size_of::<INPUT>() as i32);
+        if unsafe { SendInput(&[input], std::mem::size_of::<INPUT>() as i32) } != 1 {
+            return Err(OutputError::InjectionFailed("Windows rejected keyboard input.".into()));
         }
+        Ok(())
     }
 }
 
@@ -87,19 +88,19 @@ impl OutputBackend for WindowsOutput {
             for btn in &frame.gamepad_buttons {
                 report.buttons.insert(map_x360_button(*btn));
             }
-            if let Err(e) = pad.update(&report) {
-                warn!("ViGEm update error: {e}");
-            }
+            pad.update(&report).map_err(|e| OutputError::InjectionFailed(e.to_string()))?;
         }
 
         if self.enable_keyboard {
-            for key in frame.keyboard_keys.difference(&self.held_keys) {
-                Self::send_vk_scan(key, true);
+            let previous = self.held_keys.clone();
+            for key in previous.difference(&frame.keyboard_keys) {
+                Self::send_vk_scan(key, false)?;
+                self.held_keys.remove(key);
             }
-            for key in self.held_keys.difference(&frame.keyboard_keys) {
-                Self::send_vk_scan(key, false);
+            for key in frame.keyboard_keys.difference(&previous) {
+                Self::send_vk_scan(key, true)?;
+                self.held_keys.insert(key.clone());
             }
-            self.held_keys = frame.keyboard_keys.clone();
         }
 
         Ok(())
@@ -110,7 +111,7 @@ impl OutputBackend for WindowsOutput {
             let _ = pad.update(&X360Report::default());
         }
         for key in self.held_keys.clone() {
-            Self::send_vk_scan(&key, false);
+            if let Err(e) = Self::send_vk_scan(&key, false) { warn!("{e}"); }
         }
         self.held_keys.clear();
     }

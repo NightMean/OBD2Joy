@@ -26,6 +26,7 @@ type Tab = "drive" | "bindings" | "profiles" | "logs" | "settings" | "discovery"
 
 const EMPTY_TELEMETRY: TelemetrySnapshot = {
   running: false,
+  live: false,
   connected: false,
   status: "Not Connected",
   hz: 0,
@@ -52,11 +53,10 @@ export default function App() {
   const [ports, setPorts] = useState<SerialPortInfo[]>([]);
   const [selectedPort, setSelectedPort] = useState("");
   const [baudRate, setBaudRate] = useState(() => lastSetup()?.baud ?? 115200);
-  const [dryRun, setDryRun] = useState(true);
+  const [commandError, setCommandError] = useState("");
 
   const [profiles, setProfiles] = useState<LoadedProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState("");
-  const [isManualOverride, setIsManualOverride] = useState(false);
   const [presets, setPresets] = useState<BindingPreset[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState("");
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>(EMPTY_TELEMETRY);
@@ -151,20 +151,16 @@ export default function App() {
   const activePreset = presets.find((p) => p.id === selectedPresetId) ?? null;
   const errorLogCount = logs.filter((l) => l.level === "error").length;
 
-  const startSessionWith = async (opts: {
-    profileId: string;
-    presetId: string;
-    preview: boolean;
-  }) => {
-    const prof = profiles.find((p) => p.profile.id === opts.profileId)?.profile;
-    const pres = presets.find((p) => p.id === opts.presetId);
+  const startPreview = async (profileId: string) => {
+    const prof = profiles.find(p => p.profile.id === profileId)?.profile;
+    const pres = activePreset;
     if (!prof || !pres) throw new Error("Select an available vehicle and control preset.");
     await api.startSession({
       port_name: selectedPort || null,
       baud_rate: baudRate,
       serial_timeout_ms: 350,
       simulate: false,
-      dry_run: opts.preview,
+      dry_run: true,
       profile: prof,
       preset: pres,
     });
@@ -183,7 +179,7 @@ export default function App() {
       setDetection(report);
       const recommended = report.recommended_profile_id ?? "";
       setSelectedProfileId(recommended);
-      setIsManualOverride(false);
+
       const saved = lastSetup();
       if (saved && saved.port === selectedPort && saved.baud === baudRate && saved.profile === recommended &&
           saved.preset === selectedPresetId && report.matches[0]?.tier === "verified") {
@@ -207,65 +203,49 @@ export default function App() {
   const handleConfirmAndStart = async (profileId: string) => {
     if (!profileId || !selectedPresetId) return;
     setConnecting(true);
-    setDryRun(true);
     setTelemetry((prev) => ({ ...prev, error: undefined, status: "Starting preview…" }));
     try {
-      await startSessionWith({
-        profileId,
-        presetId: selectedPresetId,
-        preview: true,
-      });
+      await startPreview(profileId);
     } catch (e) {
       setConnecting(false);
       setTelemetry((prev) => ({ ...prev, status: "Preview failed", error: String(e), running: false }));
     }
   };
 
-  const handleDisconnect = async () => {
+  const runCommand = async (command: () => Promise<void>) => {
+    setCommandError("");
+    try {
+      await command();
+    } catch (e) {
+      setCommandError(String(e));
+    }
+  };
+
+  const handleDisconnect = () => runCommand(async () => {
     await api.stopSession();
     setDetection(null);
-  };
+  });
 
-  const handleSetDryRun = async (nextPreview: boolean) => {
-    setDryRun(nextPreview);
-    if (telemetry.running) {
-      try {
-        await api.setSessionDryRun(nextPreview);
-      } catch (e) {
-        setTelemetry((prev) => ({ ...prev, error: String(e) }));
-      }
+  const handleChangeProfile = (nextId: string) => runCommand(async () => {
+    if (telemetry.running && nextId !== selectedProfileId) {
+      await api.stopSession();
+      setTelemetry(EMPTY_TELEMETRY);
     }
-  };
-
-  const handleChangeProfile = async (nextId: string) => {
     setSelectedProfileId(nextId);
-    const matchesRecommended = detection?.recommended_profile_id === nextId;
-    setIsManualOverride(!matchesRecommended);
-    if (telemetry.running && selectedPresetId) {
-      try {
-        await startSessionWith({
-          profileId: nextId,
-          presetId: selectedPresetId,
-          preview: dryRun,
-        });
-      } catch (e) {
-        setTelemetry((prev) => ({ ...prev, error: String(e) }));
-      }
-    }
-  };
+  });
 
   const handleSelectPreset = (id: string) => {
     setSelectedPresetId(id);
     const found = presets.find((p) => p.id === id);
     if (found && telemetry.running) {
-      api.updateActivePreset(found).catch(() => {});
+      void runCommand(() => api.updateActivePreset(found));
     }
   };
 
   const handleChangePreset = (next: BindingPreset) => {
     setPresets((prev) => prev.map((p) => (p.id === next.id ? next : p)));
     if (telemetry.running) {
-      api.updateActivePreset(next).catch(() => {});
+      void runCommand(() => api.updateActivePreset(next));
     }
   };
 
@@ -274,12 +254,14 @@ export default function App() {
   };
 
   const handleSyncProfiles = async () => {
+    if (telemetry.running) throw new Error("Disconnect before updating vehicle profiles.");
     const rep = await api.syncGithubProfiles();
     await loadProfiles();
     return rep;
   };
 
   const handleImportProfileJson = async (rawJson: string) => {
+    if (telemetry.running) throw new Error("Disconnect before importing a vehicle profile.");
     const id = await api.importUserProfileJson(rawJson);
     await loadProfiles();
     return id;
@@ -310,6 +292,7 @@ export default function App() {
         <button className={`nav-btn ${tab === "profiles" ? "active" : ""}`} onClick={() => setTab("profiles")}>
           <Car size={16} /> Vehicles
         </button>
+        <div className="nav-divider">Advanced</div>
         <button className={`nav-btn ${tab === "logs" ? "active" : ""}`} onClick={() => setTab("logs")}>
           <ScrollText size={16} />
           <span style={{ flex: 1 }}>Logs</span>
@@ -319,7 +302,6 @@ export default function App() {
           <Settings size={16} /> Settings
         </button>
 
-        <div className="nav-divider">Advanced</div>
         <button className={`nav-btn ${tab === "discovery" ? "active" : ""}`} onClick={() => setTab("discovery")}>
           <Radar size={16} /> Discovery
         </button>
@@ -332,38 +314,34 @@ export default function App() {
 
       <div className="main-area">
         <header className="topbar">
-          <div className="status-pill">
+          <div className={telemetry.live ? "status-pill live" : "status-pill"}>
             <span
               className={`dot ${
-                telemetry.error ? "err" : telemetry.connected ? "ok" : ""
+                telemetry.error ? "err" : telemetry.live ? "ok" : ""
               }`}
             />
             <span>{telemetry.status}</span>
           </div>
           <div className="row" style={{ gap: 10 }}>
-            {activeProfile && isManualOverride && (
-              <span
-                className="badge compatible"
-                title="Manually selected vehicle profile — sensors may not match your car unless verified"
-              >
-                Manual Override: {activeProfile.meta.make} {activeProfile.meta.model}
-              </span>
-            )}
             {telemetry.running && (
               <>
-                <span className="mono muted" title="Sensor reads per second from your car">
+                <span className="mono muted" title="Controller update rate">
                   {telemetry.hz.toFixed(1)} Hz
                 </span>
                 <HelpPopover
                   title="Update Rate (Hz)"
-                  body="How many times per second OBD2Joy reads steering and pedal data from your vehicle. Higher Hz gives smoother, lower-latency game controls."
+                  body="Completed controller updates per second. Each update can include several vehicle readings."
                 />
+                {telemetry.live && <button className="btn btn-danger btn-sm" onClick={() => runCommand(() => api.setSessionDryRun(true))}>Stop output</button>}
+                <button className="btn btn-sm" onClick={handleDisconnect}>Disconnect</button>
               </>
             )}
           </div>
         </header>
 
         <main className="page-scroll">
+          {commandError && <div role="alert" className="alert err">{commandError}</div>}
+          {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
           {tab === "drive" && (
             <DrivePage
               ports={ports}
@@ -371,11 +349,9 @@ export default function App() {
               setSelectedPort={setSelectedPort}
               baudRate={baudRate}
               setBaudRate={setBaudRate}
-              dryRun={dryRun}
-              onSetDryRun={handleSetDryRun}
+              onEnable={() => runCommand(() => api.setSessionDryRun(false))}
               profiles={profiles}
               selectedProfileId={selectedProfileId}
-              onChangeProfile={handleChangeProfile}
               presets={presets}
               selectedPresetId={selectedPresetId}
               onSelectPreset={handleSelectPreset}
@@ -398,10 +374,9 @@ export default function App() {
               onCancelDetection={() => {
                 setDetection(null);
                 setTelemetry(EMPTY_TELEMETRY);
-                setIsManualOverride(false);
+
               }}
-              onDisconnect={handleDisconnect}
-              onTapA={() => api.triggerTapA().catch(() => {})}
+              onTapA={() => runCommand(api.triggerTapA)}
               onOpenControls={() => setTab("bindings")}
             />
           )}
@@ -440,14 +415,14 @@ export default function App() {
 
           {tab === "logs" && <LogsPage logs={logs} onClear={handleClearLogs} />}
 
-          {tab === "discovery" && (
+          {tab === "discovery" && (telemetry.running || connecting ? <div className="alert warn">Finish setup or disconnect before using Discovery.</div> : (
             <DiscoveryPage
               selectedPort={selectedPort}
               baudRate={baudRate}
               simulate={false}
               onProfileSaved={() => loadProfiles().catch(() => {})}
             />
-          )}
+          ))}
 
           {tab === "settings" && (
             <SettingsPage buildInfo={buildInfo} prerequisites={prerequisites} />

@@ -1,3 +1,5 @@
+import { AXES, BUTTONS, formatKeyLabel, formatTargetBadge } from "../controlLabels";
+import { presetName } from "../setup";
 import { useEffect, useState } from "react";
 import { Plus, Save, Trash2, Keyboard, ArrowRight, AlertTriangle } from "lucide-react";
 import { HelpPopover } from "../components/HelpPopover";
@@ -11,32 +13,6 @@ import type {
   TelemetrySnapshot,
   VehicleProfile,
 } from "../types";
-
-const AXES: { value: GamepadAxis; label: string }[] = [
-  { value: "left_stick_x", label: "Left Stick X" },
-  { value: "left_stick_y", label: "Left Stick Y" },
-  { value: "right_stick_x", label: "Right Stick X" },
-  { value: "right_stick_y", label: "Right Stick Y" },
-  { value: "left_trigger", label: "Left Trigger (LT)" },
-  { value: "right_trigger", label: "Right Trigger (RT)" },
-];
-
-const BUTTONS: { value: GamepadButton; label: string }[] = [
-  { value: "a", label: "Button A" },
-  { value: "b", label: "Button B" },
-  { value: "x", label: "Button X" },
-  { value: "y", label: "Button Y" },
-  { value: "lb", label: "Left Bumper (LB)" },
-  { value: "rb", label: "Right Bumper (RB)" },
-  { value: "start", label: "Start" },
-  { value: "back", label: "Back" },
-  { value: "ls", label: "Left Stick Click" },
-  { value: "rs", label: "Right Stick Click" },
-  { value: "dpad_up", label: "D-Pad Up" },
-  { value: "dpad_down", label: "D-Pad Down" },
-  { value: "dpad_left", label: "D-Pad Left" },
-  { value: "dpad_right", label: "D-Pad Right" },
-];
 
 const GAMEPAD_INDEX_MAP: Partial<Record<number, GamepadButton>> = {
   0: "a",
@@ -77,28 +53,10 @@ function friendlySignalName(profile: VehicleProfile, signalId: string): string {
     .join(" ");
 }
 
-function formatKeyLabel(code: string): string {
-  if (code.startsWith("Key")) return code.slice(3);
-  if (code.startsWith("Digit")) return code.slice(5);
-  return code;
-}
-
 function targetKey(target: BindingTarget): string {
   if (target.type === "keyboard_key") return `kbd:${target.key}`;
   if (target.type === "gamepad_button") return `btn:${target.button}`;
   return `axis:${target.axis}`;
-}
-
-function formatTargetBadge(target: BindingTarget): { label: string; isXbox: boolean } {
-  if (target.type === "gamepad_axis") {
-    const found = AXES.find((a) => a.value === target.axis);
-    return { label: found?.label ?? target.axis, isXbox: true };
-  }
-  if (target.type === "gamepad_button") {
-    const found = BUTTONS.find((b) => b.value === target.button);
-    return { label: found?.label ?? target.button.toUpperCase(), isXbox: true };
-  }
-  return { label: formatKeyLabel(target.key), isXbox: false };
 }
 
 function allowedModesFor(
@@ -300,12 +258,12 @@ export function BindingsPage({
     return <div className="card muted">Loading control presets...</div>;
   }
 
-  const signalEntries = Object.entries(profile.signals);
+  const signalEntries = Object.entries(profile.signals).filter(([, s]) => s.enabled);
   const signalNames = signalEntries.map(([k]) => k);
 
   // Only show bindings whose car signal actually exists in the active vehicle profile
-  const visibleBindings = preset.bindings.filter((r) => r.signal in profile.signals);
-  const hiddenBindings = preset.bindings.filter((r) => !(r.signal in profile.signals));
+  const visibleBindings = preset.bindings.filter((r) => profile.signals[r.signal]?.enabled);
+  const hiddenBindings = preset.bindings.filter((r) => !(profile.signals[r.signal]?.enabled));
 
   // Duplicate OUTPUT TARGETS across enabled visible bindings
   const targetOwners = new Map<string, string[]>();
@@ -438,7 +396,7 @@ export function BindingsPage({
           >
             {presets.map((pr) => (
               <option key={pr.id} value={pr.id}>
-                {pr.name}
+                {presetName(pr)}
               </option>
             ))}
           </select>
@@ -450,7 +408,7 @@ export function BindingsPage({
         </div>
 
         <div className="catalog-toolbar-actions">
-          <button className="btn" onClick={addRule}>
+          <button className="btn" disabled={!signalEntries.length} onClick={addRule}>
             <Plus size={14} /> Add Binding
           </button>
           <button
@@ -528,9 +486,7 @@ export function BindingsPage({
                           style={{
                             fontSize: 13,
                             fontWeight: 600,
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
+                            overflowWrap: "anywhere",
                           }}
                         >
                           {sigLabel}
@@ -639,10 +595,10 @@ export function BindingsPage({
                       }
                     >
                       {activeSigKind === "analog" && (
-                        <option value="gamepad_axis">Xbox Stick / Trigger</option>
+                        <option value="gamepad_axis">Xbox axis</option>
                       )}
                       <option value="gamepad_button">Xbox Button</option>
-                      <option value="keyboard_key">Keyboard Key</option>
+                      <option value="keyboard_key">Keyboard</option>
                     </select>
                   </div>
 

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Square, Gamepad2, Car, Sliders } from "lucide-react";
+import { Gamepad2, Sliders } from "lucide-react";
+import { EnableOutput } from "../components/EnableOutput";
+import { formatKeyLabel, formatTargetBadge } from "../controlLabels";
+import { outputIssue, presetName } from "../setup";
 import { VehicleSetup } from "../components/VehicleSetup";
 import { SteeringWheelSvg } from "../components/SteeringWheelSvg";
 import { HelpPopover } from "../components/HelpPopover";
 import type {
   BindingPreset,
   DetectionReport,
-  GamepadButton,
   LoadedProfile,
   PlatformCapabilities,
   PrerequisiteItem,
@@ -14,32 +16,15 @@ import type {
   TelemetrySnapshot,
 } from "../types";
 
-const XBOX_BUTTONS: { id: GamepadButton; label: string }[] = [
-  { id: "a", label: "A" },
-  { id: "b", label: "B" },
-  { id: "x", label: "X" },
-  { id: "y", label: "Y" },
-  { id: "lb", label: "LB" },
-  { id: "rb", label: "RB" },
-  { id: "start", label: "START" },
-  { id: "back", label: "BACK" },
-  { id: "dpad_up", label: "▲" },
-  { id: "dpad_down", label: "▼" },
-  { id: "dpad_left", label: "◀" },
-  { id: "dpad_right", label: "▶" },
-];
-
 interface Props {
   ports: SerialPortInfo[];
   selectedPort: string;
   setSelectedPort: (p: string) => void;
   baudRate: number;
   setBaudRate: (b: number) => void;
-  dryRun: boolean;
-  onSetDryRun: (v: boolean) => void;
+  onEnable: () => void;
   profiles: LoadedProfile[];
   selectedProfileId: string;
-  onChangeProfile: (id: string) => void;
   presets: BindingPreset[];
   selectedPresetId: string;
   onSelectPreset: (id: string) => void;
@@ -53,7 +38,6 @@ interface Props {
   onScanVehicle: () => void;
   onConfirmAndStart: () => void;
   onCancelDetection: () => void;
-  onDisconnect: () => void;
   onTapA: () => void;
   onOpenControls: () => void;
   onOpenVehicles: () => void;
@@ -68,25 +52,19 @@ function normalizePercent(val: number, min: number, max: number): number {
 
 export function DrivePage(props: Props) {
   const {
-    dryRun,
-    onSetDryRun,
     profiles,
     selectedProfileId,
-    onChangeProfile,
     presets,
     selectedPresetId,
     onSelectPreset,
     telemetry,
-    detection,
     capabilities,
-    onDisconnect,
     onTapA,
     onOpenControls,
   } = props;
 
   const [tapDelaySec, setTapDelaySec] = useState<number>(3);
   const [tapCountdown, setTapCountdown] = useState<number | null>(null);
-  const [showProfilePicker, setShowProfilePicker] = useState(false);
   const timerRef = useRef<number | null>(null);
 
   const clearTapTimer = () => {
@@ -97,12 +75,9 @@ export function DrivePage(props: Props) {
   };
 
   useEffect(() => {
-    if (!telemetry.running) {
-      clearTapTimer();
-      setTapCountdown(null);
-    }
+    setTapCountdown(null);
     return clearTapTimer;
-  }, [telemetry.running]);
+  }, [telemetry.live, telemetry.connected, selectedPresetId]);
 
   const handleTapA = () => {
     if (tapCountdown !== null) return;
@@ -129,215 +104,77 @@ export function DrivePage(props: Props) {
 
   const activeProfile =
     profiles.find((p) => p.profile.id === selectedProfileId)?.profile ?? null;
-  const activeMatch = detection?.matches.find((m) => m.profile_id === selectedProfileId);
 
   if (!telemetry.running) {
     return <VehicleSetup {...props} profile={activeProfile} error={telemetry.error} />;
   }
 
-  const angleDeg = telemetry.signals.steering_angle ?? 0;
-  const accelPct = telemetry.signals.accelerator ?? 0;
-  const brakeBar = telemetry.signals.brake ?? 0;
-
-  const accelRange = activeProfile?.signals.accelerator?.range;
-  const brakeRange = activeProfile?.signals.brake?.range;
-  const gasFrac = normalizePercent(accelPct, accelRange?.min ?? 15, accelRange?.max ?? 85);
-  const brakeFrac = normalizePercent(brakeBar, brakeRange?.min ?? 0.5, brakeRange?.max ?? 35);
-  const activeDigital = Object.entries(telemetry.digital_signals).filter(([, on]) => on);
+  const preset = presets.find(p => p.id === selectedPresetId);
+  const bindings = preset?.bindings.filter(b => b.enabled && activeProfile?.signals[b.signal]?.enabled) ?? [];
+  const gamepad = bindings.some(b => b.target.type !== "keyboard_key");
+  const issue = outputIssue(preset, capabilities, props.prerequisites);
+  const mapped = bindings.some(b => b.signal in telemetry.signals || b.signal in telemetry.digital_signals);
+  const targets = (signal: string) => bindings.filter(b => b.signal === signal)
+    .map(b => formatTargetBadge(b.target).label).join(" / ") || "Unmapped";
+  const missing = (key: string) => activeProfile?.signals[key]?.enabled ? "No reading" : "Unavailable";
+  const angle = telemetry.signals.steering_angle;
+  const usesStick = bindings.some(b => b.signal === "steering_angle" && b.target.type === "gamepad_axis" && b.target.axis === "left_stick_x");
+  const carButtons = Object.keys(telemetry.digital_signals).filter(id => telemetry.digital_signals[id]);
+  const pressed = [
+    ...telemetry.output.gamepad_buttons.map(b => b.toUpperCase()),
+    ...telemetry.output.keyboard_keys.map(formatKeyLabel),
+  ];
 
   return (
-    <>
-      {capabilities && !capabilities.supports_gamepad && (
-        <div className="alert warn">
-          <span>{capabilities.gamepad_note}</span>
-        </div>
-      )}
-
-      {telemetry.error && (
-        <div className="alert err">
-          <span>{telemetry.error}</span>
-        </div>
-      )}
-
-      {/* Connected Vehicle & Mode Banner */}
-      <div className="session-banner">
-        <div className="row" style={{ gap: 12 }}>
-          <div className="brand-mark" style={{ width: 38, height: 38 }}>
-            <Car size={18} />
-          </div>
-          <div>
-            <div className="row" style={{ gap: 8 }}>
-              <strong style={{ fontSize: 15 }}>
-                {activeProfile
-                  ? `${activeProfile.meta.make} ${activeProfile.meta.model}`
-                  : "Connected Vehicle"}
-              </strong>
-              {activeMatch?.tier === "verified" ? (
-                <span className="badge verified">Verified Match</span>
-              ) : activeMatch?.tier === "compatible_unverified" ? (
-                <span className="badge compatible">Close Enough (Unverified)</span>
-              ) : (
-                <span className="badge">Selected Profile</span>
-              )}
-              {detection?.vin && <span className="muted mono">VIN {detection.vin}</span>}
-            </div>
-            <div className="row" style={{ gap: 8, marginTop: 6 }}>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setShowProfilePicker((v) => !v)}
-              >
-                {showProfilePicker ? "Hide Profile Switcher" : "Switch Vehicle Profile"}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={onOpenControls}>
-                <Sliders size={13} />
-                Edit Controls
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="row" style={{ gap: 10 }}>
-          <select
-            style={{ width: 210 }}
-            aria-label="Control preset"
-            value={selectedPresetId}
-            onChange={(e) => onSelectPreset(e.target.value)}
-          >
-            {presets.map((pr) => (
-              <option key={pr.id} value={pr.id}>
-                {pr.name}
-              </option>
-            ))}
+    <div className="cockpit">
+      <div className="row setup-actions">
+        <h1>{activeProfile ? `${activeProfile.meta.make} ${activeProfile.meta.model}` : "Vehicle"}</h1>
+        <div className="row">
+          <select aria-label="Control preset" className="select-sm" value={selectedPresetId}
+            onChange={e => onSelectPreset(e.target.value)}>
+            {presets.map(pr => <option key={pr.id} value={pr.id}>{presetName(pr)}</option>)}
           </select>
-
-          <div className="row" style={{ gap: 5 }}>
-            <div className="segmented" role="group" aria-label="Output mode">
-              <button
-                type="button"
-                className={dryRun ? "active" : ""}
-                onClick={() => onSetDryRun(true)}
-              >
-                Safe Preview
-              </button>
-              <button
-                type="button"
-                className={!dryRun ? "active" : ""}
-                onClick={() => onSetDryRun(false)}
-              >
-                Live Output
-              </button>
-            </div>
-            <HelpPopover
-              title="Safe Preview vs. Live Output"
-              body="Safe Preview shows live steering, pedals, and buttons inside OBD2Joy without sending inputs to games. Switch to Live Output when you are ready to drive."
-            />
-          </div>
-
-          <button className="btn btn-danger" onClick={onDisconnect}>
-            <Square size={14} />
-            Disconnect
+          <button type="button" className="btn btn-sm" onClick={onOpenControls}>
+            <Sliders size={14}/> Edit controls
           </button>
         </div>
       </div>
-
-      {/* Optional Inline Profile Switcher */}
-      {showProfilePicker && (
-        <div className="card">
-          <div className="card-header">
-            <div className="card-title">Switch Vehicle Profile</div>
-            <span className="muted">
-              Choose an exact model or a compatible platform base if auto-detection did not match.
-            </span>
-          </div>
-          <div className="grid-3">
-            {profiles.map((lp) => {
-              const p = lp.profile;
-              const isCurrent = p.id === selectedProfileId;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`port-tile ${isCurrent ? "selected" : ""}`}
-                  onClick={() => {
-                    onChangeProfile(p.id);
-                    setShowProfilePicker(false);
-                  }}
-                >
-                  <div>
-                    <strong style={{ fontSize: 13 }}>
-                      {p.meta.make} {p.meta.model}
-                    </strong>
-                    <div className="muted">{p.meta.platform ?? p.id}</div>
+      <div className="grid-2 instruments">
+        <section>
+          <h2>Steering</h2>
+          {angle === undefined ? <span className="muted">{missing("steering_angle")}</span> :
+            <SteeringWheelSvg angleDeg={angle} steerX={usesStick ? telemetry.output.left_stick_x : undefined}/>}
+          <span className="muted">{angle !== undefined && targets("steering_angle")}</span>
+        </section>
+        <section>
+          <h2>Pedals</h2>
+          <div className="pedal-wrap">
+            {["brake", "accelerator"].map(key => {
+              const brake = key === "brake";
+              const val = telemetry.signals[key];
+              const range = activeProfile?.signals[key]?.range;
+              const pct = val === undefined ? undefined : normalizePercent(val, range?.min ?? (brake ? 0.5 : 15), range?.max ?? (brake ? 35 : 85));
+              return <div key={key} className="pedal-col">
+                <strong>{brake ? "Brake" : "Accelerator"}</strong>
+                {val === undefined ? <span className="muted">{missing(key)}</span> : <>
+                  <div className="pedal-track">
+                    <div className="pedal-fill" style={{ height: `${pct}%`, background: brake ? "var(--red)" : "var(--green)" }}/>
                   </div>
-                  <span
-                    className={`badge ${
-                      p.meta.status === "verified"
-                        ? "verified"
-                        : p.meta.status === "base"
-                        ? "compatible"
-                        : "generic"
-                    }`}
-                  >
-                    {p.meta.status}
-                  </span>
-                </button>
-              );
+                  <span className="mono">{pct}%</span>
+                  <span className="muted">{targets(key)}</span>
+                </>}
+              </div>;
             })}
           </div>
-        </div>
-      )}
-
-      {/* Live Telemetry Cockpit */}
-      <div className="grid-2">
-        <div className="card">
-          <div className="card-header">
-            <div className="card-title">Steering Wheel</div>
-          </div>
-          <SteeringWheelSvg angleDeg={angleDeg} steerX={telemetry.output.left_stick_x} />
-        </div>
-
-        <div className="card">
-          <div className="card-header">
-            <div className="card-title">Pedals</div>
-          </div>
-          <div className="pedal-wrap">
-            <div className="pedal-col">
-              <span className="mono" style={{ fontSize: 13.5 }}>
-                {brakeFrac}%
-              </span>
-              <div className="pedal-track">
-                <div
-                  className="pedal-fill"
-                  style={{ height: `${brakeFrac}%`, background: "var(--red)" }}
-                />
-              </div>
-              <span className="muted mono" style={{ fontSize: 12 }}>
-                Brake {brakeBar.toFixed(1)} bar
-              </span>
-            </div>
-            <div className="pedal-col">
-              <span className="mono" style={{ fontSize: 13.5 }}>
-                {gasFrac}%
-              </span>
-              <div className="pedal-track">
-                <div
-                  className="pedal-fill"
-                  style={{ height: `${gasFrac}%`, background: "var(--green)" }}
-                />
-              </div>
-              <span className="muted mono" style={{ fontSize: 12 }}>
-                Gas {accelPct.toFixed(1)}%
-              </span>
-            </div>
-          </div>
-        </div>
+        </section>
       </div>
-
-      {/* Live Outputs & Tap A */}
-      <div className="card">
-        <div className="card-header">
-          <div className="card-title">Live Buttons &amp; Outputs</div>
+      <div className="row setup-actions">
+        <div className="row">
+          <span className="muted">{telemetry.live ? "Active buttons" : "Button preview"}</span>
+          {pressed.length ? pressed.map((key,i) => <span key={i} className="chip on">{key}</span>) : <span className="muted">None</span>}
+        </div>
+        {carButtons.length > 0 && <span className="muted">Vehicle buttons · {carButtons.map(id => activeProfile?.signals[id]?.label ?? id).join(", ")}</span>}
+        {gamepad && (
           <div className="row" style={{ gap: 6 }}>
             <select
               className="select-sm"
@@ -354,7 +191,7 @@ export function DrivePage(props: Props) {
               <option value={5}>5s</option>
               <option value={10}>10s</option>
             </select>
-            <button className="btn btn-sm" onClick={handleTapA}>
+            <button className="btn btn-sm" disabled={!telemetry.live || tapCountdown !== null} onClick={handleTapA}>
               <Gamepad2 size={14} />
               {tapCountdown === null
                 ? "Tap A"
@@ -367,44 +204,15 @@ export function DrivePage(props: Props) {
               body="Sends a short Xbox 360 A button press after the chosen delay. Useful for games or remote-streaming apps (such as Parsec, Moonlight, or Steam Link) that require pressing a button while their window is focused to register Controller 1."
             />
           </div>
-        </div>
-
-        <div className="chip-grid" style={{ marginBottom: 12 }}>
-          {XBOX_BUTTONS.map((b) => {
-            const on = telemetry.output.gamepad_buttons.includes(b.id);
-            return (
-              <span key={b.id} className={`chip ${on ? "on" : ""}`}>
-                {b.label}
-              </span>
-            );
-          })}
-        </div>
-
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div className="row" style={{ gap: 8 }}>
-            <span className="muted">Keyboard keys:</span>
-            {telemetry.output.keyboard_keys.length === 0 ? (
-              <span className="muted">None</span>
-            ) : (
-              telemetry.output.keyboard_keys.map((k) => (
-                <span key={k} className="chip on">
-                  {k}
-                </span>
-              ))
-            )}
-          </div>
-          {activeDigital.length > 0 && (
-            <div className="row" style={{ gap: 6 }}>
-              <span className="muted">Car buttons pressed:</span>
-              {activeDigital.map(([sig]) => (
-                <span key={sig} className="badge generic">
-                  {sig}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        )}
       </div>
-    </>
+      <div className="row setup-actions output-actions">
+        {telemetry.live ? <strong>Game output is on</strong> : <>
+          <p className="muted">{issue || (!mapped ? "Waiting for a mapped input. Check your controls." :
+            "Test each available control. Game output is off.")}</p>
+          <EnableOutput disabled={!telemetry.connected || !mapped || !!issue} onEnable={props.onEnable}/>
+        </>}
+      </div>
+    </div>
   );
 }

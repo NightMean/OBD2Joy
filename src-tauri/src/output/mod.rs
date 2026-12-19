@@ -52,17 +52,6 @@ pub trait OutputBackend: Send {
     fn reset(&mut self);
 }
 
-/// Safe no-op backend used in dry-run / preview mode.
-#[derive(Default)]
-pub struct NoopOutput;
-
-impl OutputBackend for NoopOutput {
-    fn apply(&mut self, _frame: &OutputFrame) -> Result<(), OutputError> {
-        Ok(())
-    }
-    fn reset(&mut self) {}
-}
-
 pub fn platform_capabilities() -> PlatformCapabilities {
     #[cfg(target_os = "windows")]
     {
@@ -178,10 +167,9 @@ pub fn check_prerequisites() -> Vec<PrerequisiteItem> {
 pub fn create_output_backend(
     enable_gamepad: bool,
     enable_keyboard: bool,
-    dry_run: bool,
 ) -> Result<Box<dyn OutputBackend>, OutputError> {
-    if dry_run || (!enable_gamepad && !enable_keyboard) {
-        return Ok(Box::new(NoopOutput));
+    if !enable_gamepad && !enable_keyboard {
+        return Err(OutputError::InjectionFailed("Enable at least one control binding.".into()));
     }
 
     #[cfg(target_os = "windows")]

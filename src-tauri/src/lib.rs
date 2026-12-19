@@ -341,27 +341,24 @@ fn update_active_preset(
     preset: BindingPreset,
 ) -> Result<(), String> {
     let guard = state.runtime.lock().map_err(|e| e.to_string())?;
-    if let Some(rt) = guard.as_ref() {
-        rt.update_preset(preset);
-    }
+    let rt = guard.as_ref().ok_or("The controller session has stopped.")?;
+    rt.update_preset(preset);
     Ok(())
 }
 
 #[tauri::command]
 fn set_session_dry_run(state: State<'_, AppState>, dry_run: bool) -> Result<(), String> {
     let guard = state.runtime.lock().map_err(|e| e.to_string())?;
-    if let Some(rt) = guard.as_ref() {
-        rt.set_dry_run(dry_run);
-    }
+    let rt = guard.as_ref().ok_or("The controller session has stopped.")?;
+    rt.set_dry_run(dry_run);
     Ok(())
 }
 
 #[tauri::command]
 fn trigger_tap_a(state: State<'_, AppState>) -> Result<(), String> {
     let guard = state.runtime.lock().map_err(|e| e.to_string())?;
-    if let Some(rt) = guard.as_ref() {
-        rt.trigger_tap_a();
-    }
+    let rt = guard.as_ref().ok_or("The controller session has stopped.")?;
+    rt.trigger_tap_a();
     Ok(())
 }
 

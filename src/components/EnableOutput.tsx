@@ -1,0 +1,38 @@
+import { useEffect, useRef, useState } from "react";
+import { Play } from "lucide-react";
+
+const hideNotice = "obd2joy.hideOutputNotice";
+
+export function EnableOutput({ disabled, onEnable }: { disabled: boolean; onEnable: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [remember, setRemember] = useState(false);
+
+  useEffect(() => {
+    if (disabled) dialog.current?.close();
+  }, [disabled]);
+
+  return <>
+    <button className="btn btn-primary" disabled={disabled} onClick={() => {
+      if (localStorage.getItem(hideNotice) === "1") onEnable();
+      else dialog.current?.showModal();
+    }}>
+      <Play size={15}/> Enable game output
+    </button>
+    <dialog ref={dialog} className="output-notice" aria-labelledby="output-title" onClose={() => setRemember(false)}>
+      <h2 id="output-title">Enable game output?</h2>
+      <p>Keep the vehicle parked with the parking brake applied and propulsion off. Your controls will send input to the computer.</p>
+      <label className="row">
+        <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}/>
+        Don’t show again
+      </label>
+      <div className="row">
+        <button className="btn" onClick={() => dialog.current?.close()}>Cancel</button>
+        <button className="btn btn-primary" disabled={disabled} onClick={() => {
+          if (remember) localStorage.setItem(hideNotice, "1");
+          dialog.current?.close();
+          onEnable();
+        }}>Accept & enable</button>
+      </div>
+    </dialog>
+  </>;
+}

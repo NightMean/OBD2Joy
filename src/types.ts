@@ -199,6 +199,7 @@ export interface OutputFrame {
 }
 
 export interface TelemetrySnapshot {
+  live: boolean;
   running: boolean;
   connected: boolean;
   status: string;

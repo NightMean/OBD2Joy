@@ -271,28 +271,10 @@ code {
   background: var(--accent-soft);
 }
 
-.session-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 16px 20px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-}
-
-.grid-3 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
 }
 
 .row {
@@ -430,32 +412,7 @@ select:disabled {
 }
 
 /* Segmented Mode Switch */
-.segmented {
-  display: inline-flex;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 3px;
-  gap: 3px;
-}
 
-.segmented button {
-  height: 28px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.segmented button.active {
-  background: var(--surface-elevated);
-  color: var(--text);
-}
 
 /* Clickable [?] Help Popover */
 .help-anchor {
@@ -596,7 +553,7 @@ select:disabled {
 .pedal-wrap {
   display: flex;
   justify-content: center;
-  gap: 48px;
+  gap: 16px;
   padding: 8px 0;
 }
 
@@ -610,7 +567,7 @@ select:disabled {
 
 .pedal-track {
   width: 48px;
-  height: 150px;
+  height: clamp(110px, 20vh, 185px);
   border-radius: 8px;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -969,8 +926,8 @@ select:disabled {
   justify-content: center;
   gap: 6px;
   min-width: 72px;
-  height: 30px;
-  padding: 0 11px;
+  min-height: 30px;
+  padding: 4px 6px;
   border-radius: 6px;
   background: var(--bg);
   border: 1px solid var(--border-strong);
@@ -1102,3 +1059,36 @@ select:disabled {
 .setup .field label { color: var(--text); font-weight: 600; font-size: 14px; }
 .setup .field select { font-size: 15px; }
 .setup .alert { overflow-wrap: anywhere; }
+
+.status-pill.live { color: var(--green); }
+.cockpit { display: grid; gap: 16px; margin: auto 0; }
+.cockpit h1 { font-size: 20px; letter-spacing: -.025em; }
+.cockpit h2 { font-size: 15px; }
+.cockpit .select-sm { width: auto; max-width: 205px; }
+.cockpit .instruments { border-block: 1px solid var(--border); background: var(--surface); padding: 20px 0; }
+.instruments section { display: grid; grid-template-rows: auto 1fr auto; place-items: center; gap: 12px; }
+.instruments section + section { border-left: 1px solid var(--border-strong); }
+.instruments .mono { font-size: 18px; }
+.pedal-col { font-size: 14px; width: clamp(110px, 12vw, 155px); text-align: center; }
+.pedal-track { background: var(--surface-hover); width: 40px; }
+.output-actions { border-top: 1px solid var(--border); padding-top: 16px; min-height: 54px; }
+.output-actions p { flex: 1 1 240px; line-height: 1.5; }
+.output-actions strong { color: var(--green); font-size: 15px; }
+.output-notice { margin: auto; width: min(420px, 90vw); color: var(--text); background: var(--surface-elevated); border: 1px solid var(--border-strong); border-radius: 12px; padding: 24px; }
+.output-notice::backdrop { background: rgb(0 0 0 / 65%); }
+.output-notice h2 { font-size: 20px; }
+.output-notice p, .output-notice label { font-size: 14px; line-height: 1.55; margin: 16px 0; }
+.output-notice .row:last-child { justify-content: flex-end; }
+@media (max-height: 680px) {
+  .cockpit { gap: 12px; }
+  .cockpit .instruments { padding: 12px 0; }
+  .cockpit .instruments svg { width: 190px; }
+  .instruments section { gap: 6px; }
+}
+@media (min-width: 821px) and (max-width: 1050px) {
+  .app-shell { grid-template-columns: 170px 1fr; }
+  .binding-row-item { grid-template-columns: minmax(0, 1fr) 14px 105px; padding: 8px; gap: 5px; }
+  .bindings-layout .field label, .binding-row-item .keycap { white-space: normal; }
+  .binding-row-item .keycap { min-height: 30px; height: auto; padding: 5px 3px; overflow-wrap: anywhere; }
+  .bindings-layout .field select { padding-right: 4px; }
+}

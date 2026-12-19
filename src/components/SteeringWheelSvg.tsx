@@ -1,10 +1,10 @@
 interface Props {
   angleDeg: number;
-  steerX: number;
+  steerX?: number;
 }
 
 export function SteeringWheelSvg({ angleDeg, steerX }: Props) {
-  const norm = Math.max(-1, Math.min(1, steerX / 32767));
+  const norm = Math.max(-1, Math.min(1, (steerX ?? 0) / 32767));
   const barWidth = Math.abs(norm) * 100;
   const barLeft = norm >= 0 ? 110 : 110 - barWidth;
 
@@ -40,16 +40,17 @@ export function SteeringWheelSvg({ angleDeg, steerX }: Props) {
           <circle cx="0" cy="0" r="4" fill="#f97316" />
         </g>
 
+        {steerX !== undefined && <>
         <rect x="10" y="164" width="200" height="8" rx="4" fill="#101114" stroke="#2a2c35" />
         <rect x={barLeft} y="164" width={barWidth} height="8" rx="4" fill="#f97316" />
         <line x1="110" y1="160" x2="110" y2="176" stroke="#7c808f" strokeWidth="1.5" />
+        </>}
       </svg>
-      <div className="mono" style={{ fontSize: 13.5, display: "flex", gap: 10, alignItems: "center" }}>
+      <div className="mono" style={{ fontSize: 18, display: "flex", gap: 10, alignItems: "center" }}>
         <span>
           {angleDeg >= 0 ? "+" : ""}
           {angleDeg.toFixed(1)}°
         </span>
-        <span className="muted">Stick X: {steerX}</span>
       </div>
     </div>
   );
