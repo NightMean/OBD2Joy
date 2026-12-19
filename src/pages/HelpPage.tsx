@@ -1,22 +1,11 @@
 import { memo, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { searchTerms } from "../search";
 import { adapterReports } from "../adapterReports";
 import { help, questions } from "../locales/en/help";
 
 const sections = ["faq", "adapters"] as const;
 export type HelpSection = typeof sections[number];
-
-function normalize(text: string) {
-  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
-
-function searchTerms(query: string) {
-  const terms = normalize(query).split(" ");
-  return (text: string) => {
-    const searchable = normalize(text);
-    return terms.every(term => searchable.includes(term));
-  };
-}
 
 function SearchBox({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (

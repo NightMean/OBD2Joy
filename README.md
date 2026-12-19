@@ -64,7 +64,9 @@ The app sends diagnostic read requests to the car, including during preview. It 
 
 ### Is my vehicle compatible?
 
-Search **Vehicles** by make, model or platform. Check **Enabled controls**, then use **Dashboard → Connect & identify → Test controls**. Check each input separately. If detection chooses the wrong profile, select the vehicle manually. The generic profile tries the accelerator only. Steering, brake and cabin buttons need vehicle-specific readings.
+Search **Vehicles** by make, model, platform or tested transmission. For example, search for `Octavia DSG`. The [Octavia Mk3 profile](profiles/vag/skoda_octavia_mk3.json) was tested with DSG. This describes the test car. OBD2Joy does not detect your gearbox or exclude other transmissions.
+
+Check **Enabled controls**, then use **Dashboard → Connect & identify → Test controls**. Check each input separately. If detection chooses the wrong profile, select the vehicle manually. The generic profile tries the accelerator only. Steering, brake and cabin buttons need vehicle-specific readings.
 
 ### How do I add my vehicle?
 

@@ -37,6 +37,11 @@
           "maxItems": 2
         },
         "platform": { "type": "string" },
+        "tested_transmissions": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "\\S" },
+          "description": "Transmission names reported on vehicles tested with this profile. For display and search only."
+        },
         "status": {
           "type": "string",
           "enum": ["verified", "community", "experimental", "base", "generic"]

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Bluetooth, Check, ChevronRight, RefreshCw, Sliders, Usb } from "lucide-react";
+import { TestedTransmissions } from "./TestedTransmissions";
 import { VehicleButtons } from "./VehicleButtons";
 import { api } from "../api";
 import type { BindingPreset, DetectionReport, PlatformCapabilities, PrerequisiteItem, SerialPortInfo, VehicleProfile } from "../types";
@@ -107,6 +108,7 @@ export function VehicleSetup(p: Props) {
             match.tier === "generic_fallback" ? "Partial support. Only standard OBD-II readings were found." :
             match.tier === "verified" ? "Detected automatically using the vehicle database." :
             "Possible match from the vehicle database. Check each control in preview."}</p>
+          {profile && <TestedTransmissions meta={profile.meta}/>}
         </div>
         {browse}
       </div>

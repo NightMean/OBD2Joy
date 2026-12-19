@@ -47,8 +47,13 @@ export const questions = [
   },
   {
     question: "Is my vehicle compatible?",
-    answer: "Search Vehicles by make, model or platform. Check Enabled controls, then use Connect & identify on Dashboard. If detection picks the wrong model, choose Select vehicle manually. Use Test controls and check each input in preview. A response alone cannot confirm the correct mapping.",
+    answer: "Search Vehicles by make, model, platform or tested transmission. Check Enabled controls, then use Connect & identify on Dashboard. If detection picks the wrong model, choose Select vehicle manually. Use Test controls and check each input in preview. A response alone cannot confirm the correct mapping.",
     keywords: "supported cars database detect",
+  },
+  {
+    question: "Does OBD2Joy detect my transmission?",
+    answer: "No. Tested transmission describes the car used to check the profile. For example, the Octavia Mk3 was tested with DSG. If you have a manual gearbox, check each control in preview. Your gearbox does not affect profile selection.",
+    keywords: "automatic transmission gearbox DSG manual",
   },
   {
     question: "Why does only the accelerator work?",

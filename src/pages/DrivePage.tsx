@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Gamepad2, Sliders } from "lucide-react";
 import { formatKeyLabel, targetLabels } from "../controlLabels";
 import { presetName } from "../setup";
+import { TestedTransmissions } from "../components/TestedTransmissions";
 import { VehicleButtons } from "../components/VehicleButtons";
 import { VehicleSetup } from "../components/VehicleSetup";
 import { SteeringWheelSvg } from "../components/SteeringWheelSvg";
@@ -120,7 +121,10 @@ export function DrivePage(props: Props) {
   return (
     <div className="cockpit">
       <div className="row setup-actions">
-        <h1>{activeProfile ? `${activeProfile.meta.make} ${activeProfile.meta.model}` : "Vehicle"}</h1>
+        <div>
+          <h1>{activeProfile ? `${activeProfile.meta.make} ${activeProfile.meta.model}` : "Vehicle"}</h1>
+          {activeProfile && <TestedTransmissions meta={activeProfile.meta}/>}
+        </div>
         <div className="row">
           <select aria-label="Control preset" className="select-sm" value={selectedPresetId}
             onChange={e => onSelectPreset(e.target.value)}>
