@@ -210,9 +210,9 @@ impl SnifferHandle {
                 })();
                 transport.close();
                 if result.is_err() && !stop_clone.load(Ordering::Relaxed) {
-                    log::warn!("Discovery stopped after an adapter error");
+                    log::warn!("Live Watch stopped after an adapter error");
                     if on_error.send(()).is_err() {
-                        log::warn!("Discovery page no longer available");
+                        log::warn!("Developer Tools no longer available");
                     }
                 }
             })

@@ -12,7 +12,7 @@ Add a JSON file under `profiles/<brand>/<model>.json` and run `npm run catalog` 
 
 ## Vehicle tips and pictures
 
-Use **Discovery → Vehicle tips** to add a question and answer for a vehicle or an individual input. Explain where to find an unusual control and what the physical button also does in the car. Leave out obvious controls and general setup instructions. Add a picture only when it clarifies the location. Use images you have permission to share. Remove personal information first.
+Use **Developer Tools → Vehicle tips** to add a question and answer for a vehicle or an individual input. Explain where to find an unusual control and what the physical button also does in the car. Leave out obvious controls and general setup instructions. Add a picture only when it clarifies the location. Use images you have permission to share. Remove personal information first.
 
 Each profile can include up to 12 entries in `meta.tips`. Each entry has a `question` and an `answer`. An optional `signal` names a local or inherited input. Tips apply to the model that defines them. The editor embeds an optional JPEG in `jpeg` as up to 200,000 Base64 characters, without a URL prefix. The complete file must fit in 2 MiB. AI instructions exclude tips and images.
 
@@ -54,9 +54,9 @@ To reproduce readings without the car, add a small file under `profile-check/sam
 ## Recommended Workflow
 
 1. Connect your ELM327/STN adapter to the car (ignition ON, parked).
-2. Enable **Settings → Developer tools**, then open **Discovery**.
+2. Enable **Settings → Show Developer Tools**, then open **Developer Tools** in the sidebar.
    - For gateway-protected cars, scan UDS DID ranges (`tx` / `rx` headers) and use **Start Live Watch** while turning the wheel or pressing pedals.
    - For non-gateway or tapped CAN buses, enable **Passive CAN (ATMA)** and watch changing bytes.
-3. Stop Live Watch and enter the make and model. Add the confirmed inputs or select **Copy AI instructions** for help. Follow the [discovery guide](guides/SIGNAL-DISCOVERY.md) to export and test a standalone JSON file before submitting it.
+3. Stop Live Watch and enter the make and model. Add the confirmed inputs or select **Copy AI instructions** for help. Follow the [Developer Tools guide](guides/SIGNAL-DISCOVERY.md) to export and test a standalone JSON file before submitting it.
 4. Drafts without identification need manual selection. Detection prioritizes vehicle model matches and shared ECU checks within a limit of 12 identification reads. Fill in `identification` (`vin_wmi`, optional `vin_regex`, and `ecu_fingerprints` from `22 F1 87`) so other owners of the same car get instant auto-detection.
 5. Add the file to `profiles/<brand>/<model>.json`, run `npm run catalog` and include the generated index, and open a Pull Request. Run the local read-only checks before submission. Pushes and pull requests do not start CI. A maintainer can run **Actions → CI → Run workflow** on the relevant branch. The default checks the frontend and profiles. Choose `linux` or `all` for additional desktop Rust tests.

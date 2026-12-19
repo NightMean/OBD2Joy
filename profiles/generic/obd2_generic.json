@@ -9,7 +9,7 @@
     "platform": "SAE J1979 / ISO 15765-4",
     "status": "generic",
     "contributors": ["NightMean"],
-    "notes": "Works on most post-2008 CAN vehicles for Accelerator Pedal, RPM, and Vehicle Speed. Steering and Brake require a vehicle-specific profile or Guided Discovery."
+    "notes": "This profile reads the accelerator pedal only. Steering and brake need a vehicle-specific profile. You can create one in Developer Tools."
   },
   "identification": {
     "vin_wmi": [],

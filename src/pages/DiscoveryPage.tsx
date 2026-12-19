@@ -39,7 +39,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
       disposed = true;
       generation.current++;
       unlisten?.();
-      void api.stopSniffer().catch(e => console.error("Could not stop Discovery", e));
+      void api.stopSniffer().catch(e => console.error("Could not stop Live Watch", e));
     };
   }, []);
 
@@ -102,10 +102,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
 
       <div className="card">
         <div className="card-header">
-          <div className="row" style={{ gap: 8 }}>
-            <div className="card-title">Signal Discovery (Advanced)</div>
-            <span className="badge compatible">For Unsupported Cars</span>
-          </div>
+          <div className="card-title">{discovery.page}</div>
           <div className="row" style={{ gap: 12 }}>
             <button
               className="btn btn-sm"
@@ -128,12 +125,12 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
 
         {showGuide && (
           <div className="help-box">
-            <strong>Only needed if your car is not in the Vehicles list yet.</strong> This tool finds raw sensor addresses in your car&apos;s computers (ECUs):
+            {discovery.guide}
             <ul>
               <li><strong>TX / RX Header:</strong> The 3-character address of a car module (for example, <code>712 / 77C</code> for VAG Power Steering, <code>7E0 / 7E8</code> for Engine).</li>
               <li><strong>Scan Range:</strong> Probes a range of sensor IDs (DIDs) to list which ones reply.</li>
               <li><strong>Start Live Watch:</strong> Highlights changing bytes in amber as you turn the wheel or press pedals.</li>
-              <li><strong>Need help?</strong> Read <code>guides/SIGNAL-DISCOVERY.md</code> or paste <code>guides/LLM-MAPPING-PROMPT.md</code> into an AI assistant to guide you step by step.</li>
+              <li>{discovery.assistance}</li>
             </ul>
           </div>
         )}

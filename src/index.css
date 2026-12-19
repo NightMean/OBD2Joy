@@ -1076,9 +1076,8 @@ select:disabled {
     padding: 6px 2px;
     gap: 3px;
     font-size: 10.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 
   .topbar {
@@ -1162,6 +1161,7 @@ select:disabled {
 }
 @media (min-width: 821px) and (max-width: 1050px) {
   .app-shell { grid-template-columns: 170px 1fr; }
+  .nav-btn { gap: 8px; padding-inline: 9px 4px; }
   .binding-row-item { grid-template-columns: minmax(0, 1fr) 14px 105px; padding: 8px; gap: 5px; }
   .bindings-layout .field label, .binding-row-item .keycap { white-space: normal; }
   .binding-row-item .keycap { min-height: 30px; height: auto; padding: 5px 3px; overflow-wrap: anywhere; }

@@ -62,8 +62,8 @@ export const questions = [
   },
   {
     question: "How do I add an unsupported vehicle?",
-    answer: "Disconnect first. If you have a profile, use Vehicles → Import JSON. To create one, enable Settings → Developer tools and select Discovery. Enter the make and model. Copy AI instructions for help, or stop Live Watch to add a button or single-byte analog input. Export the file, import it in Vehicles and test in preview.",
-    keywords: "car create new profile scan CAN UDS",
+    answer: "Disconnect first. If you have a profile, use Vehicles → Import JSON. To create one, turn on Show Developer Tools in Settings. Open Developer Tools in the sidebar. Enter the make and model. Copy AI instructions for help, or stop Live Watch to add a button or single-byte analog input. Export the file, import it in Vehicles and test in preview.",
+    keywords: "car create new profile scan CAN UDS discovery",
   },
   {
     question: "Can I map Mute, A/C or another switch?",
