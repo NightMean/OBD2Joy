@@ -9,6 +9,7 @@
     "model": "Octavia Mk3 (5E)",
     "years": [2013, 2020],
     "platform": "VAG MQB",
+    "tested_transmissions": ["DSG"],
     "status": "verified",
     "contributors": ["NightMean"],
     "notes": "Verified on Škoda Octavia Mk3 5E (EA288 TDI) with Vgate iCar Pro BT 5.0. Lower brake max to ~15–20 bar if playing with engine off."

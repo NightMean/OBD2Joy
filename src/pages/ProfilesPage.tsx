@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { CloudDownload, Upload, Check, Sliders, ChevronDown, ChevronRight } from "lucide-react";
+import { TestedTransmissions } from "../components/TestedTransmissions";
+import { vehicles } from "../locales/en/vehicles";
+import { searchTerms } from "../search";
 import type { LoadedProfile, ProfileStatus, ProfileSyncReport } from "../types";
 
 interface Props {
@@ -37,18 +40,13 @@ export function ProfilesPage({
   }, [profiles]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const matches = searchTerms(query);
     return profiles.filter((lp) => {
       const p = lp.profile;
       if (makeFilter !== "all" && p.meta.make !== makeFilter) return false;
       if (statusFilter !== "all" && p.meta.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        p.id.toLowerCase().includes(q) ||
-        p.meta.make.toLowerCase().includes(q) ||
-        p.meta.model.toLowerCase().includes(q) ||
-        (p.meta.platform ?? "").toLowerCase().includes(q)
-      );
+      const { make, model, platform, tested_transmissions } = p.meta;
+      return matches([p.id, make, model, platform, ...(tested_transmissions ?? [])].join(" "));
     });
   }, [profiles, query, makeFilter, statusFilter]);
 
@@ -97,7 +95,9 @@ export function ProfilesPage({
           <input
             type="text"
             style={{ flex: 1, minWidth: 180 }}
-            placeholder="Search make, model, platform..."
+            aria-label={vehicles.search}
+            title={vehicles.search}
+            placeholder={vehicles.searchHint}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -263,6 +263,7 @@ export function ProfilesPage({
                       : ""}
                     {` • Source: ${inspected.layer}`}
                   </div>
+                  <TestedTransmissions meta={inspected.profile.meta}/>
                 </div>
                 <span
                   className={`badge ${

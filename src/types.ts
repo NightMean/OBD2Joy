@@ -7,6 +7,7 @@ export interface ProfileMeta {
   model: string;
   years?: [number, number];
   platform?: string;
+  tested_transmissions?: string[];
   status: ProfileStatus;
   contributors: string[];
   notes?: string;

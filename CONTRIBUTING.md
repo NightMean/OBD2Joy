@@ -6,7 +6,8 @@ Add a JSON file under `profiles/<brand>/<model>.json` and an entry in `profiles/
 
 1. **Vehicles define signals only.** Do not include Xbox buttons or keyboard keys inside a vehicle profile; game controls live in user Binding Presets.
 2. **Use `extends` for shared platforms.** If your car shares ECUs with an existing platform base (for example, `vag/mqb_base`), set `"extends": "vag/mqb_base"` and only add your car's identification metadata and extra/overridden signals.
-3. **Follow the JSON Schema.** Every profile must conform to `profiles/schema/vehicle-profile.schema.json`.
+3. **Record tested transmissions on the model.** If known, add `"tested_transmissions": ["DSG"]` under `meta` using the names of the transmissions you tested. Omit the field if unknown. This information appears in Vehicles and on the Dashboard. It does not affect detection or carry over from a base profile.
+4. **Follow the JSON Schema.** Every profile must conform to `profiles/schema/vehicle-profile.schema.json`.
 
 ## Read-only checks
 

@@ -30,6 +30,8 @@ pub struct ProfileMeta {
     pub years: Option<[u16; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub platform: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tested_transmissions: Vec<String>,
     pub status: ProfileStatus,
     #[serde(default)]
     pub contributors: Vec<String>,

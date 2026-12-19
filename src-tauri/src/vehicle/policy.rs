@@ -71,6 +71,16 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
     }
     semver::Version::parse(&p.min_app_version)
         .map_err(|e| format!("Invalid min_app_version: {e}"))?;
+    if p.meta
+        .tested_transmissions
+        .iter()
+        .any(|t| t.trim().is_empty())
+    {
+        return Err(
+            "Expected a transmission name in meta.tested_transmissions, found a blank entry."
+                .into(),
+        );
+    }
     transport(&p.transport)?;
     for fp in &p.identification.ecu_fingerprints {
         read(&fp.tx, &fp.rx, "22", &fp.did, 0)?;

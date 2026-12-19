@@ -1113,6 +1113,8 @@ select:disabled {
 .connect-actions > .row { margin-right: auto; }
 .signal-summary { display: grid; grid-template-columns: repeat(3, 1fr); padding: 18px 0; border-block: 1px solid var(--border-strong); }
 .signal-summary > div { display: grid; gap: 6px; font-size: 14px; }
+.tested-transmissions { margin-top: 5px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.tested-transmissions strong { color: var(--text); }
 .vehicle-buttons { font-size: 14px; }
 .vehicle-buttons > .row { justify-content: space-between; }
 .vehicle-buttons ul {
