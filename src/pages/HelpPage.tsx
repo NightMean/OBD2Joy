@@ -69,7 +69,7 @@ function AdapterCatalog() {
   const [page, setPage] = useState(0);
   const matches = searchTerms(query);
   const reports = catalog.filter(row => (!connection || row.connection === connection) &&
-    matches([row.model, help.connections[row.connection], row.vehicle, row.rate].join(" ")));
+    matches([row.model, help.connections[row.connection], row.rate].join(" ")));
   const start = page * pageSize;
   const rows = reports.slice(start, start + pageSize);
 
@@ -106,16 +106,14 @@ function AdapterCatalog() {
               <tr>
                 <th scope="col">{help.adapter}</th>
                 <th scope="col">{help.connection}</th>
-                <th scope="col">{help.vehicle}</th>
                 <th scope="col">{help.rate}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map(row => (
-                <tr key={`${row.model}/${row.connection}/${row.vehicle}`}>
+                <tr key={`${row.model}/${row.connection}`}>
                   <td>{row.model}</td>
                   <td>{help.connections[row.connection]}</td>
-                  <td>{row.vehicle}</td>
                   <td>{row.rate}</td>
                 </tr>
               ))}
