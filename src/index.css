@@ -467,22 +467,39 @@ select:disabled {
 
 .help-page {
   display: grid;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   max-width: 800px;
   width: 100%;
   margin: 0 auto;
   user-select: text;
 }
-.help-page > .row { justify-content: space-between; }
+.help-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border-strong); }
+.help-tabs button {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 6px 0 11px;
+  color: var(--muted);
+  font: 600 14px var(--sans);
+  cursor: pointer;
+}
+.help-tabs button:hover { color: var(--text); }
+.help-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent-hover); }
+.help-page [role="tabpanel"]:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.help-page select { width: auto; }
+.help-page .adapter-filters label { flex: 1 1 260px; max-width: 340px; }
+.adapter-pages { margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.adapter-pages button { padding: 0 6px; }
 .help-page h1 { font-size: 24px; }
 .help-page label { position: relative; width: min(100%, 340px); }
 .help-page label svg { position: absolute; left: 12px; top: 10px; color: var(--muted); }
 .help-page input { padding-left: 36px; background: var(--surface); }
 .help-page .table { background: var(--surface); font-size: 14px; }
 .help-page .table th { font-size: 13px; }
-.help-page .table td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.help-page .table td:nth-child(2), .help-page .table td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .help-page .table-wrap p { margin-top: 8px; line-height: 1.5; font-size: 13px; }
-.help-page h2 { font-size: 16px; margin-bottom: 10px; }
+.help-page .table td { overflow-wrap: anywhere; }
 .help-page details { border-top: 1px solid var(--border); }
 .help-page summary {
   display: flex;

@@ -4,7 +4,7 @@ import appIcon from "../assets/icon.svg";
 import { api } from "./api";
 import { lastSetup, outputIssue, previewIssue, rememberSetup } from "./setup";
 import { help } from "./locales/en/help";
-import { HelpPage } from "./pages/HelpPage";
+import { HelpPage, type HelpSection } from "./pages/HelpPage";
 import { HelpPopover } from "./components/HelpPopover";
 import { EnableOutput } from "./components/EnableOutput";
 import { DrivePage } from "./pages/DrivePage";
@@ -25,7 +25,7 @@ import type {
   TelemetrySnapshot,
 } from "./types";
 
-type Tab = "drive" | "bindings" | "profiles" | "logs" | "settings" | "discovery" | "help";
+type Tab = "drive" | "bindings" | "profiles" | "logs" | "settings" | "discovery" | HelpSection;
 
 const EMPTY_TELEMETRY: TelemetrySnapshot = {
   running: false,
@@ -157,6 +157,7 @@ export default function App() {
   const blocked = telemetry.running && !telemetry.live
     ? previewIssue(activePreset, activeProfile, telemetry, capabilities, prerequisites)
     : null;
+  const inHelp = tab === "faq" || tab === "adapters";
   const errorLogCount = logs.filter((l) => l.level === "error").length;
 
   const startPreview = async (profileId: string) => {
@@ -318,7 +319,7 @@ export default function App() {
           <Radar size={16} /> Discovery
         </button>
 
-        <button className={`nav-btn nav-help ${tab === "help" ? "active" : ""}`} onClick={() => setTab("help")}>
+        <button className={`nav-btn nav-help ${inHelp ? "active" : ""}`} onClick={() => setTab("faq")}>
           <CircleHelp size={16} /> {help.title}
         </button>
         <div className="sidebar-footer">
@@ -348,7 +349,7 @@ export default function App() {
                   body={telemetry.hz > 0
                     ? `${help.hzExplanation} ${help.interval(Math.round(1000 / telemetry.hz))}`
                     : help.hzExplanation}
-                  action={tab === "help" ? undefined : { label: help.open, onClick: () => setTab("help") }}
+                  action={tab === "adapters" ? undefined : { label: help.open, onClick: () => setTab("adapters") }}
                 />
                 {telemetry.live ? (
                   <button className="btn btn-danger btn-sm" onClick={() => runCommand(() => api.setSessionDryRun(true))}>
@@ -432,7 +433,7 @@ export default function App() {
             />
           )}
 
-          {tab === "help" && <HelpPage />}
+          {inHelp && <HelpPage section={tab} onSelect={setTab} />}
 
           {tab === "logs" && <LogsPage logs={logs} onClear={handleClearLogs} />}
 
