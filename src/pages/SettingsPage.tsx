@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { settings } from "../locales/en/settings";
+import { useState, useEffect } from "react";
 import { RefreshCw, Copy, Check, ExternalLink } from "lucide-react";
-import { check } from "@tauri-apps/plugin-updater";
+import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import type { AppBuildInfo, PrerequisiteItem } from "../types";
 
@@ -14,20 +15,24 @@ export function SettingsPage({ buildInfo, prerequisites }: Props) {
   const [checking, setChecking] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const [available, setAvailable] = useState<Update | null>(null);
+  useEffect(() => () => { if (available) void available.close(); }, [available]);
+
   const handleCheckAppUpdate = async () => {
     setChecking(true);
-    setUpdateStatus("Checking for updates...");
     try {
-      const update = await check();
-      if (!update) {
-        setUpdateStatus("You are on the latest version.");
-      } else {
-        setUpdateStatus(`Downloading v${update.version}...`);
-        await update.downloadAndInstall();
+      if (available) {
+        setUpdateStatus(settings.installing);
+        await available.downloadAndInstall();
         await relaunch();
+        return;
       }
-    } catch (e) {
-      setUpdateStatus(`Update check failed: ${String(e)}`);
+      setUpdateStatus(settings.checking);
+      const update = await check({ timeout: 15000 });
+      setAvailable(update);
+      setUpdateStatus(update ? settings.available(update.version) : settings.latest);
+    } catch {
+      setUpdateStatus(available ? settings.installFailed : settings.checkFailed);
     } finally {
       setChecking(false);
     }
@@ -63,7 +68,7 @@ export function SettingsPage({ buildInfo, prerequisites }: Props) {
             onClick={handleCheckAppUpdate}
           >
             <RefreshCw size={15} />
-            {checking ? "Checking..." : "Check for Updates"}
+            {available ? settings.install : settings.check}
           </button>
         </div>
       </div>

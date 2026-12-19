@@ -118,7 +118,9 @@ npm run tauri dev
 Pushes, tags and pull requests do not start a build. Run the checks above locally to conserve Actions minutes.
 
 - For hosted checks, choose **Actions → CI → Run workflow** and select the branch. The default runs the frontend build and profile checks. Choose `linux` or `all` to include desktop Rust tests.
-- To build a draft release, use `gh workflow run release.yml --ref <version-tag>` with an existing `v*` tag that contains the manual workflow. The release job skips branches and other tags.
+- To build a draft release, use `gh workflow run release.yml --ref <version-tag>` with an existing `v*` tag that contains the manual workflow. The release job skips branches and other tags. The tag must match the app version. The job signs updater artifacts with the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep a separate backup of both credentials. Check the signatures and the Windows, Linux and macOS entries in `latest.json` before publishing the draft.
+
+**Settings → Check for Updates** uses the latest public GitHub release. Select **Install and restart** to install an available version. A private repository or an unpublished draft cannot supply an anonymous update.
 
 ## Contributing a Vehicle Profile
 
