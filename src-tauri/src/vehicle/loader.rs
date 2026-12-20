@@ -276,6 +276,35 @@ mod tests {
     }
 
     #[test]
+    fn rejects_unusable_inputs_after_transport_inheritance() {
+        use super::super::schema::{SignalKind, SignalSource, TransportMode};
+        let mut repo = ProfileRepository::new();
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles");
+        repo.load_dir(&dir, ProfileLayer::Bundled).unwrap();
+        let id = "vag/skoda_octavia_mk3";
+        let mut child = repo.raw[id].clone();
+        child.profile.transport = None;
+        let mut pedal = repo.resolve(id).unwrap().profile.signals["accelerator"].clone();
+        pedal.kind = SignalKind::Digital;
+        child.profile.signals.insert("pedal".into(), pedal.clone());
+        assert!(policy::profile(&child.profile).is_err());
+
+        pedal.kind = SignalKind::Analog;
+        pedal.source = SignalSource::PassiveCan { can_id: "123".into() };
+        child.profile.signals.insert("pedal".into(), pedal);
+        assert!(policy::profile(&child.profile).is_ok());
+        repo.raw.insert(id.into(), child);
+        assert!(repo.resolve(id).is_err());
+
+        let base = &mut repo.raw.get_mut("vag/mqb_base").unwrap().profile;
+        base.transport.as_mut().unwrap().mode = TransportMode::PassiveCan;
+        for signal in base.signals.values_mut() {
+            signal.enabled = false;
+        }
+        assert!(repo.resolve(id).is_ok());
+    }
+
+    #[test]
     fn skips_flattened_schema_json_in_bundled_resource_dir() {
         let tmp = std::env::temp_dir().join("obd2joy_test_flattened_profiles");
         let _ = fs::remove_dir_all(&tmp);

@@ -32,13 +32,11 @@ pub fn decode_signal(payload: &[u8], spec: &SignalDecode) -> Option<DecodedValue
             let raw_i64 = decode_int(slice, *endian, *signed)?;
             let mut val = (raw_i64 as f64) * (*scale) + (*bias);
             if let Some(sign_idx) = sign_byte_index {
-                if let Some(&sign_byte) = payload.get(*sign_idx) {
-                    if sign_byte == *sign_negative_val {
-                        val = -val;
-                    }
+                if payload.get(*sign_idx)? == sign_negative_val {
+                    val = -val;
                 }
             }
-            Some(DecodedValue::Analog(val))
+            val.is_finite().then_some(DecodedValue::Analog(val))
         }
         SignalDecode::Selector {
             byte_index,
@@ -160,6 +158,22 @@ mod tests {
         // Verified MQB 01 49 idle: 0x24 = 36 -> ~14.1176%
         let idle = decode_signal(&[0x24], &accel_spec).unwrap();
         assert!(matches!(idle, DecodedValue::Analog(v) if (v - 14.117647).abs() < 1e-4));
+    }
+
+    #[test]
+    fn separate_direction_byte_is_required_when_configured() {
+        let spec = SignalDecode::Numeric {
+            byte_offset: 0,
+            byte_length: 1,
+            signed: false,
+            endian: Endianness::Big,
+            scale: 1.0,
+            bias: 0.0,
+            sign_byte_index: Some(1),
+            sign_negative_val: 1,
+        };
+        assert_eq!(decode_signal(&[30, 1], &spec), Some(DecodedValue::Analog(-30.0)));
+        assert_eq!(decode_signal(&[30], &spec), None);
     }
 
     #[test]

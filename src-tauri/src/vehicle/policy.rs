@@ -1,6 +1,6 @@
 //! One read policy for the catalog checker, local profiles, Developer Tools and the serial boundary.
 use super::schema::{
-    SignalDecode, SignalKind, SignalSource, TransportConfig, VehicleProfile,
+    SignalDecode, SignalKind, SignalSource, TransportConfig, TransportMode, VehicleProfile,
     SUPPORTED_SCHEMA_VERSION,
 };
 
@@ -121,6 +121,12 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
     for fp in &p.identification.ecu_fingerprints {
         read(&fp.tx, &fp.rx, "22", &fp.did, 0)?;
     }
+    // A child without transport inherits it. Validate the effective mode after merging.
+    let mode = p
+        .transport
+        .as_ref()
+        .map(|cfg| cfg.mode)
+        .or_else(|| p.extends.is_none().then(|| TransportConfig::default().mode));
     for (name, signal) in &p.signals {
         match (&signal.kind, &signal.decode) {
             (
@@ -164,7 +170,45 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
                     "{name}: selector kind and decoder must be used together."
                 ));
             }
-            _ => {}
+            (
+                SignalKind::Analog,
+                SignalDecode::Numeric {
+                    byte_length: 1..=4, ..
+                },
+            )
+            | (SignalKind::Digital, SignalDecode::Bitmask { bit_mask: 1.., .. })
+            | (
+                SignalKind::Rotary,
+                SignalDecode::RotaryCounter {
+                    pulse_ms: 20..=500, ..
+                },
+            ) => {}
+            (SignalKind::Analog, _) => {
+                return Err(format!(
+                    "{name}: expected a numeric decoder with 1–4 bytes."
+                ))
+            }
+            (SignalKind::Digital, _) => {
+                return Err(format!(
+                    "{name}: expected a bitmask decoder with a nonzero mask."
+                ))
+            }
+            (SignalKind::Rotary, _) => {
+                return Err(format!(
+                    "{name}: expected a rotary counter with a 20–500 ms pulse."
+                ))
+            }
+        }
+        if signal.enabled {
+            if let Some(mode) = mode {
+                let passive = matches!(signal.source, SignalSource::PassiveCan { .. });
+                if passive != (mode == TransportMode::PassiveCan) {
+                    let required = if passive { "passive_can" } else { "uds_poll" };
+                    return Err(format!(
+                        "{name}: this input needs {required} transport. Use separate profiles for passive CAN and diagnostic polling."
+                    ));
+                }
+            }
         }
         match &signal.source {
             SignalSource::Uds {
