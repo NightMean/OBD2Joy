@@ -1,5 +1,5 @@
 import { VehicleTips } from "../components/VehicleTips";
-import { bindingAvailable, positions } from "../bindings";
+import { bindingAvailable, effectiveDeadzone, effectiveThreshold, positions, supportsInversion } from "../bindings";
 import { vehicles } from "../locales/en/vehicles";
 import { AXES, BUTTONS, formatKeyLabel, formatTargetBadge, friendlySignalName } from "../controlLabels";
 import { settings } from "../locales/en/settings";
@@ -71,22 +71,23 @@ function allowedModesFor(
   ];
 }
 
-function formatRuleSummary(rule: BindingRule): string {
+function formatRuleSummary(rule: BindingRule, signal: SignalDefinition): string {
+  const deadzone = effectiveDeadzone(rule, signal);
   const parts: string[] = [];
   switch (rule.mode) {
     case "bipolar_axis":
       parts.push("Analog Stick");
-      if (rule.deadzone) parts.push(`DZ ${rule.deadzone}`);
+      if (deadzone) parts.push(`DZ ${deadzone}`);
       break;
     case "unipolar_axis":
       parts.push("Analog Trigger");
-      if (rule.deadzone) parts.push(`DZ ${rule.deadzone}`);
+      if (deadzone) parts.push(`DZ ${deadzone}`);
       break;
     case "threshold_high":
-      parts.push(`Above ${rule.threshold ?? 0}`);
+      parts.push(`Above ${effectiveThreshold(rule)}`);
       break;
     case "threshold_low":
-      parts.push(`Below ${rule.threshold ?? 0}`);
+      parts.push(`Below ${effectiveThreshold(rule)}`);
       break;
     case "selector_hold":
       parts.push(vehicles.holdPosition);
@@ -101,7 +102,7 @@ function formatRuleSummary(rule: BindingRule): string {
       parts.push("Turn -");
       break;
   }
-  if (rule.invert) parts.push("Inverted");
+  if (supportsInversion(rule) && rule.invert) parts.push("Inverted");
   return parts.join(" • ");
 }
 
@@ -535,7 +536,7 @@ export function BindingsPage({
                         >
                           {isConflict
                             ? `Duplicate output (${badge.label})`
-                            : formatRuleSummary(rule)}
+                            : formatRuleSummary(rule, profile.signals[rule.signal])}
                         </div>
                       </div>
                       {connected && (
@@ -737,7 +738,7 @@ export function BindingsPage({
                       <input
                         type="number"
                         step="0.5"
-                        value={activeRule.deadzone ?? 0}
+                        value={effectiveDeadzone(activeRule, profile.signals[activeRule.signal])}
                         onChange={(e) =>
                           updateRule(activeRule.id, { deadzone: Number(e.target.value) })
                         }
@@ -767,7 +768,7 @@ export function BindingsPage({
                       <input
                         type="number"
                         step="1"
-                        value={activeRule.threshold ?? 0}
+                        value={effectiveThreshold(activeRule)}
                         onChange={(e) =>
                           updateRule(activeRule.id, { threshold: Number(e.target.value) })
                         }
@@ -787,7 +788,7 @@ export function BindingsPage({
                   </div>
                 )}
 
-                {activeSigKind !== "selector" && <label className="toggle" style={{ paddingTop: 4 }}>
+                {supportsInversion(activeRule) && <label className="toggle" style={{ paddingTop: 4 }}>
                   <input
                     type="checkbox"
                     checked={activeRule.invert}
