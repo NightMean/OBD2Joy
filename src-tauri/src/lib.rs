@@ -2,6 +2,7 @@ pub mod discovery;
 pub mod engine;
 pub mod mapping;
 pub mod output;
+mod storage;
 pub mod sync;
 pub mod transport;
 pub mod vehicle;
@@ -153,9 +154,8 @@ fn save_user_preset(app: AppHandle, preset: BindingPreset) -> Result<(), String>
         .app_data_dir()
         .map_err(|e| e.to_string())?
         .join("user_presets");
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let json = serde_json::to_string_pretty(&preset).map_err(|e| e.to_string())?;
-    fs::write(dir.join(format!("{safe_id}.json")), json).map_err(|e| e.to_string())
+    let json = serde_json::to_vec_pretty(&preset).map_err(|e| e.to_string())?;
+    storage::atomic_write(&dir.join(format!("{safe_id}.json")), &json)
 }
 
 fn save_user_profile(app: AppHandle, profile: VehicleProfile) -> Result<String, String> {
