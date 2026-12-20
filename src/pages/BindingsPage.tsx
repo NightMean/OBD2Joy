@@ -138,7 +138,13 @@ export function BindingsPage({
   const [selectedRuleId, setSelectedRuleId] = useState<string>("");
   const [capturingRuleId, setCapturingRuleId] = useState<string | null>(null);
   const [captureIssue, setCaptureIssue] = useState("");
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveResult, setSaveResult] = useState<{ preset: BindingPreset; ok: boolean } | null>(null);
+  useEffect(() => {
+    if (!saveResult?.ok) return;
+    const timeout = window.setTimeout(() => setSaveResult(null), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [saveResult]);
 
   const applyCapturedTarget = (ruleId: string, target: BindingTarget) => {
     if (!preset || !profile) return;
@@ -383,10 +389,18 @@ export function BindingsPage({
   };
 
   const handleSave = async () => {
-    if (hasOutputConflicts || keyIssue) return;
-    await onSavePreset(preset);
-    setSavedNotice("Saved");
-    setTimeout(() => setSavedNotice(null), 2000);
+    if (saving || hasOutputConflicts || keyIssue) return;
+    setSaving(true);
+    setSaveResult(null);
+    try {
+      await onSavePreset(preset);
+      setSaveResult({ preset, ok: true });
+    } catch (error) {
+      console.error("Could not save preset", error);
+      setSaveResult({ preset, ok: false });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const getLivePct = (rule: BindingRule): number => {
@@ -447,7 +461,7 @@ export function BindingsPage({
           </button>
           <button
             className="btn btn-primary"
-            disabled={hasOutputConflicts || !!keyIssue}
+            disabled={saving || hasOutputConflicts || !!keyIssue}
             title={
               keyIssue ?? (hasOutputConflicts
                 ? "Resolve duplicate output bindings before saving"
@@ -455,11 +469,13 @@ export function BindingsPage({
             }
             onClick={handleSave}
           >
-            <Save size={14} /> {savedNotice ?? "Save Preset"}
+            <Save size={14} /> {saving ? settings.presetSaving : saveResult?.preset === preset && saveResult.ok ? settings.presetSaved : settings.savePreset}
           </button>
         </div>
       </div>
 
+      {saveResult?.preset === preset && !saveResult.ok &&
+        <div role="alert" className="alert err">{settings.presetFailed}</div>}
       {(captureIssue || keyIssue) && <div role="alert" className="alert err">{captureIssue || keyIssue}</div>}
       {hasOutputConflicts && (
         <div className="alert err">

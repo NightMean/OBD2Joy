@@ -47,7 +47,8 @@ pub fn is_profile_compatible(
 
 use crate::vehicle::loader::{ProfileLayer, ProfileRepository};
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Read, Write};
+use std::io::Read;
+use crate::storage::atomic_write;
 
 const MAX_FILE: usize = 2 * 1024 * 1024;
 const MAX_CATALOG: usize = 64 * 1024 * 1024;
@@ -72,19 +73,6 @@ fn compatible(profile: &VehicleProfile) -> Result<(), String> {
         ));
     }
     Ok(())
-}
-
-pub fn atomic_write(path: &Path, body: &[u8]) -> Result<(), String> {
-    let parent = path.parent().ok_or("Missing destination folder")?;
-    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
-    let mut file = fs::File::create(&tmp).map_err(|e| e.to_string())?;
-    file.write_all(body)
-        .and_then(|_| file.sync_all())
-        .map_err(|e| e.to_string())?;
-    drop(file);
-    fs::rename(tmp, path)
-        .map_err(|e| format!("Could not save vehicle data. Check folder permissions. {e}"))
 }
 
 fn saved(data: &Path) -> Result<Option<Snapshot>, String> {
