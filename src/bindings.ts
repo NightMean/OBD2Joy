@@ -1,5 +1,18 @@
 import type { BindingRule, SignalDefinition, VehicleProfile } from "./types";
 
+// Match MappingEngine when switching targets leaves a preset value unset.
+export function effectiveThreshold(rule: BindingRule) {
+  return rule.threshold ?? (rule.mode === "threshold_low" ? -50 : 50);
+}
+
+export function effectiveDeadzone(rule: BindingRule, signal: SignalDefinition) {
+  return rule.deadzone ?? signal.range?.deadzone ?? 0;
+}
+
+export function supportsInversion(rule: BindingRule) {
+  return rule.mode === "bipolar_axis" || rule.mode === "unipolar_axis" || rule.mode === "digital_hold";
+}
+
 export function positions(signal: SignalDefinition | undefined) {
   return signal?.decode.type === "selector" ? signal.decode.positions : [];
 }
