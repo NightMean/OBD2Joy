@@ -1,4 +1,6 @@
 export const settings = {
+  stopToCapture: "Stop output to capture a key or button.",
+  captureHint: "Click keycap to rebind",
   presetFailed: "Could not save this preset. Your edits are still open. Check free space and write access, then try again.",
   presetSaving: "Saving…",
   presetSaved: "Saved",

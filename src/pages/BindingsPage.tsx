@@ -174,6 +174,11 @@ export function BindingsPage({
 
   useEffect(() => {
     if (!capturingRuleId || !preset) return;
+    // The virtual controller can appear in getGamepads alongside physical devices.
+    if (telemetry.live) {
+      setCapturingRuleId(null);
+      return;
+    }
 
     const rule = preset.bindings.find(b => b.id === capturingRuleId);
     if (!rule || !profile || !bindingAvailable(profile, rule)) {
@@ -247,7 +252,7 @@ export function BindingsPage({
       window.removeEventListener("keydown", onKeyDown, true);
       window.cancelAnimationFrame(rafId);
     };
-  }, [capturingRuleId, preset, profile, onCaptureChange, capabilities]);
+  }, [capturingRuleId, preset, profile, onCaptureChange, capabilities, telemetry.live]);
 
   if (!profile) {
     return (
@@ -492,7 +497,7 @@ export function BindingsPage({
           <div className="vehicle-list-header">
             <span>Bindings ({visibleBindings.length})</span>
             <span className="muted" style={{ fontSize: 11.5 }}>
-              Click keycap to rebind
+              {telemetry.live ? settings.stopToCapture : settings.captureHint}
             </span>
           </div>
           <div className="vehicle-list-scroll">
@@ -573,7 +578,8 @@ export function BindingsPage({
                           isConflict ? "conflict" : ""
                         } ${isCapturing ? "capturing" : ""}`}
                         style={{ width: "100%" }}
-                        title={profile.signals[rule.signal].kind === "analog"
+                        disabled={telemetry.live}
+                        title={telemetry.live ? settings.stopToCapture : profile.signals[rule.signal].kind === "analog"
                           ? "Press a key, press a controller button or move a stick or trigger"
                           : "Press a key or controller button"}
                         onClick={(e) => {
@@ -713,6 +719,8 @@ export function BindingsPage({
                       <button
                         className={`btn ${capturingRuleId === activeRule.id ? "btn-primary" : ""}`}
                         style={{ width: "100%" }}
+                        disabled={telemetry.live}
+                        title={telemetry.live ? settings.stopToCapture : undefined}
                         onClick={() =>
                           setCapturingRuleId(
                             capturingRuleId === activeRule.id ? null : activeRule.id
