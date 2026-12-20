@@ -81,6 +81,12 @@ impl MappingEngine {
 
     pub fn set_preset(&mut self, preset: BindingPreset) {
         self.preset = preset;
+        self.reset_inputs();
+    }
+
+    pub fn reset_inputs(&mut self) {
+        self.tap_a_until = None;
+        self.rotary_prev.clear();
         self.threshold_state.clear();
         self.pulse_until.clear();
     }
@@ -119,6 +125,9 @@ impl MappingEngine {
                 continue;
             }
             let Some(val) = values.get(&rule.signal) else {
+                self.threshold_state.remove(&rule.id);
+                self.rotary_prev.remove(&rule.id);
+                self.pulse_until.remove(&rule.id);
                 continue;
             };
             let range = profile.signals.get(&rule.signal).and_then(|s| s.range.as_ref());
@@ -210,21 +219,24 @@ impl MappingEngine {
                     }
                 }
                 BindingMode::RotaryInc | BindingMode::RotaryDec => {
-                    if let DecodedValue::RotaryRaw(raw) = *val {
-                        if let Some(&prev) = self.rotary_prev.get(&rule.signal) {
+                    if let (DecodedValue::RotaryRaw(raw), SignalDecode::RotaryCounter { pulse_ms, .. }) =
+                        (*val, &profile.signals[&rule.signal].decode)
+                    {
+                        // Each direction must see the previous sample, regardless of binding order.
+                        if let Some(prev) = self.rotary_prev.insert(rule.id.clone(), raw) {
                             if raw != prev {
                                 let diff = raw.wrapping_sub(prev);
                                 let is_inc = diff < 128;
                                 let matched = (rule.mode == BindingMode::RotaryInc && is_inc)
                                     || (rule.mode == BindingMode::RotaryDec && !is_inc);
                                 if matched {
-                                    let ms = rule.pulse_ms.unwrap_or(80);
-                                    self.pulse_until
-                                        .insert(rule.id.clone(), now + Duration::from_millis(ms));
+                                    let ms = rule.pulse_ms.unwrap_or(*pulse_ms);
+                                    if let Some(end) = now.checked_add(Duration::from_millis(ms)) {
+                                        self.pulse_until.insert(rule.id.clone(), end);
+                                    }
                                 }
                             }
                         }
-                        self.rotary_prev.insert(rule.signal.clone(), raw);
                     }
                     if let Some(&until) = self.pulse_until.get(&rule.id) {
                         if now < until {
@@ -392,6 +404,12 @@ mod tests {
         vals.insert("steering_angle".to_string(), DecodedValue::Analog(35.0));
         let f3 = engine.evaluate(&vals, &profile, now);
         assert!(!f3.keyboard_keys.contains("KeyD"));
+
+        vals.insert("steering_angle".into(), DecodedValue::Analog(42.0));
+        engine.evaluate(&vals, &profile, now);
+        engine.evaluate(&BTreeMap::new(), &profile, now);
+        vals.insert("steering_angle".into(), DecodedValue::Analog(38.0));
+        assert!(!engine.evaluate(&vals, &profile, now).keyboard_keys.contains("KeyD"));
     }
 
     #[test]
@@ -436,6 +454,37 @@ mod tests {
             let frame = engine.evaluate(&values, &profile, Instant::now());
             assert_eq!(frame.keyboard_keys.contains("Digit1"), first);
             assert_eq!(frame.gamepad_buttons.contains(&GamepadButton::B), second);
+        }
+    }
+
+    #[test]
+    fn both_directions_share_one_counter_and_lost_samples_cancel_pulses() {
+        let mut profile = load_octavia();
+        let mut knob = profile.signals["accelerator"].clone();
+        knob.kind = SignalKind::Rotary;
+        knob.decode = SignalDecode::RotaryCounter { byte_index: 0, pulse_ms: 120 };
+        profile.signals.insert("dial".into(), knob);
+        let mut engine = MappingEngine::new(serde_json::from_str(
+            r#"{"id":"test","name":"Dial","bindings":[
+            {"id":"up","signal":"dial","mode":"rotary_inc",
+             "target":{"type":"keyboard_key","key":"KeyW"}},
+            {"id":"down","signal":"dial","mode":"rotary_dec",
+             "target":{"type":"keyboard_key","key":"KeyS"}}
+        ]}"#,
+        ).unwrap());
+        let start = Instant::now();
+        for (ms, raw, expected) in [
+            (0, Some(0), None),
+            (10, Some(255), Some("KeyS")),
+            (110, Some(255), Some("KeyS")),
+            (130, Some(255), None),
+            (140, Some(0), Some("KeyW")),
+            (150, None, None),
+            (160, Some(8), None),
+        ] {
+            let values = raw.map(|n| ("dial".into(), DecodedValue::RotaryRaw(n))).into_iter().collect();
+            let frame = engine.evaluate(&values, &profile, start + Duration::from_millis(ms));
+            assert_eq!(frame.keyboard_keys, expected.map(String::from).into_iter().collect(), "at {ms} ms");
         }
     }
 

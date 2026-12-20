@@ -236,6 +236,7 @@ impl ControllerRuntime {
                         dry_run_clone.store(true, Ordering::Relaxed);
                         decoded.clear();
                         last_seen.clear();
+                        engine_clone.lock().expect("engine mutex poisoned").reset_inputs();
                         warn!("Transport error ({err_msg}); attempting reconnect in 1s...");
                         let _ = app.emit(
                             "telemetry",
