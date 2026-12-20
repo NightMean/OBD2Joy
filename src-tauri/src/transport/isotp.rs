@@ -17,9 +17,11 @@ pub fn parse_raw_can_line(line: &str) -> Option<(String, Vec<u8>)> {
         return None;
     };
 
-    let can_id = &cleaned[..id_len];
-    let hex_data = &cleaned[id_len..];
-    if !can_id.chars().all(|c| c.is_ascii_hexdigit()) {
+    if !cleaned.is_ascii() {
+        return None;
+    }
+    let (can_id, hex_data) = cleaned.split_at(id_len);
+    if !can_id.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
     let data = hex::decode(hex_data).ok()?;
@@ -45,22 +47,14 @@ pub fn parse_isotp_uds_response(
             .filter(|c| !c.is_whitespace())
             .collect::<String>()
             .to_ascii_uppercase();
-        if cleaned.len() < id_len + 2 {
+        if !cleaned.is_ascii() || cleaned.len() < id_len + 2 {
             continue;
         }
         let can_id = &cleaned[..id_len];
         if !rx_target.is_empty() && can_id != rx_target {
             continue;
         }
-        let mut hex_body = &cleaned[id_len..];
-        if hex_body.len() % 2 != 0 {
-            hex_body = &hex_body[..hex_body.len() - 1];
-        }
-        if let Ok(bytes) = hex::decode(hex_body) {
-            if !bytes.is_empty() {
-                frames.push(bytes);
-            }
-        }
+        frames.push(hex::decode(&cleaned[id_len..]).ok()?);
     }
 
     if frames.is_empty() {
@@ -90,8 +84,7 @@ pub fn parse_isotp_uds_response(
         0 => {
             // Single Frame: lower nibble is length
             let length = (first[0] & 0x0F) as usize;
-            let end = (1 + length).min(first.len());
-            payload.extend_from_slice(&first[1..end]);
+            payload.extend_from_slice(first.get(1..1 + length)?);
         }
         1 => {
             // First Frame: 12-bit length across bytes 0..1
@@ -100,10 +93,16 @@ pub fn parse_isotp_uds_response(
             }
             let total_len = (((first[0] & 0x0F) as usize) << 8) | (first[1] as usize);
             payload.extend_from_slice(&first[2..]);
-            for cf in &frames[1..] {
-                if (cf[0] & 0xF0) == 0x20 {
-                    payload.extend_from_slice(&cf[1..]);
+            // Some profiles intentionally request only the first frame (MQB brake).
+            // Never join later bytes across a missing or out-of-order frame.
+            for (index, cf) in frames.iter().enumerate().skip(1) {
+                if payload.len() >= total_len {
+                    break;
                 }
+                if cf.len() < 2 || cf[0] != (0x20 | (index as u8 & 0x0F)) {
+                    return None;
+                }
+                payload.extend_from_slice(&cf[1..]);
             }
             if payload.len() > total_len {
                 payload.truncate(total_len);
@@ -160,15 +159,15 @@ mod tests {
         let lines = vec!["77C0562180B0118".to_string()];
         let payload = parse_isotp_uds_response(&lines, "77C", "180B", 0x62).unwrap();
         assert_eq!(payload, vec![0x01, 0x18]);
+        for malformed in ["77C0662180B0118", "77C0562180B0118F", "77\u{fffd}0562180B0118"] {
+            assert!(parse_isotp_uds_response(&[malformed.into()], "77C", "180B", 0x62).is_none());
+        }
     }
 
     #[test]
     fn strips_abs_nrc_78_and_reassembles_first_frame_brake() {
         // Real VAG MQB ABS 0x03 response: ResponsePending followed by First Frame containing brake bytes
-        let lines = vec![
-            "77D037F2278".to_string(),
-            "77D100C6218100008DE".to_string(),
-        ];
+        let lines = super::super::elm327::response_lines(b"77D037F2278\r77D100C6218100008DE\r\r>");
         let payload = parse_isotp_uds_response(&lines, "77D", "1810", 0x62).unwrap();
         assert_eq!(payload, vec![0x00, 0x08, 0xDE]);
     }
@@ -179,18 +178,20 @@ mod tests {
         // Frame 1 (FF): 10 14 49 02 01 54 4D 42
         // Frame 2 (CF1): 21 4A 47 37 4E 45 30 46
         // Frame 3 (CF2): 22 30 31 32 33 34 35 36
-        let lines = vec![
-            "7E81014490201544D42".to_string(),
-            "7E8214A47374E453046".to_string(),
-            "7E82230313233343536".to_string(),
-        ];
+        let lines = super::super::elm327::response_lines(
+            b"7E81014490201544D42\r7E8214A47374E453046\r7E82230313233343536\r>",
+        );
         let payload = parse_isotp_uds_response(&lines, "7E8", "02", 0x49).unwrap();
         let vin = parse_vin_payload(&payload).unwrap();
         assert_eq!(vin, "TMBJG7NE0F0123456");
+        let mut reordered = lines;
+        reordered.swap(1, 2);
+        assert!(parse_isotp_uds_response(&reordered, "7E8", "02", 0x49).is_none());
     }
 
     #[test]
     fn parses_raw_can_frame() {
+        assert!(parse_raw_can_line("08\u{fffd}01").is_none());
         let (id, data) = parse_raw_can_line("08601F4000000000000").unwrap();
         assert_eq!(id, "086");
         assert_eq!(data, vec![0x01, 0xF4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);

@@ -29,6 +29,17 @@ pub struct Elm327Transport {
     last_request: Option<Instant>,
 }
 
+pub(super) fn response_lines(buf: &[u8]) -> Vec<String> {
+    // ATL0 leaves carriage returns between frames without line feeds.
+    buf.split(|&b| b == b'>')
+        .next()
+        .unwrap_or_default()
+        .split(|&b| matches!(b, b'\r' | b'\n'))
+        .map(|line| String::from_utf8_lossy(line).trim().to_owned())
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
 impl Elm327Transport {
     pub fn new(port_name: String, baud_rate: u32, timeout_ms: u64) -> Self {
         Self {
@@ -77,13 +88,7 @@ impl Elm327Transport {
             }
         }
 
-        let text = String::from_utf8_lossy(&buf).replace('>', "");
-        let lines: Vec<String> = text
-            .lines()
-            .map(|l| l.trim().to_string())
-            .filter(|l| !l.is_empty())
-            .collect();
-        Ok(lines)
+        Ok(response_lines(&buf))
     }
 
     fn drain_until_prompt(&mut self, max_wait: Duration) -> Result<(), TransportError> {
