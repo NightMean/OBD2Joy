@@ -40,6 +40,61 @@ pub(super) fn response_lines(buf: &[u8]) -> Vec<String> {
         .collect()
 }
 
+fn drain_until_prompt(port: &mut impl Read, max_wait: Duration) -> Result<(), TransportError> {
+    let mut chunk = [0u8; 64];
+    let deadline = Instant::now() + max_wait;
+    while Instant::now() < deadline {
+        match port.read(&mut chunk) {
+            Ok(n) if chunk[..n].contains(&b'>') => return Ok(()),
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
+            Err(e) => return Err(TransportError::Io(e)),
+        }
+    }
+    Err(TransportError::Other(
+        "No prompt after passive CAN stopped. Reconnect the adapter.".into(),
+    ))
+}
+
+fn read_monitor(
+    port: &mut (impl Read + Write),
+    buf: &mut Vec<u8>,
+) -> Result<Option<(String, Vec<u8>)>, TransportError> {
+    // One serial read can contain several frames. Consume them before blocking again.
+    let delimiter = |b: &u8| matches!(*b, b'\r' | b'\n' | b'>');
+    if !buf.iter().any(delimiter) {
+        let mut chunk = [0u8; 64];
+        match port.read(&mut chunk) {
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            Err(e) if e.kind() == std::io::ErrorKind::TimedOut => return Ok(None),
+            Err(e) => return Err(TransportError::Io(e)),
+        }
+    }
+    let Some(pos) = buf.iter().position(delimiter) else {
+        if buf.len() > 256 {
+            return Err(TransportError::Other(
+                "Invalid CAN frame. Check the adapter and baud rate.".into(),
+            ));
+        }
+        return Ok(None);
+    };
+    let raw: Vec<u8> = buf.drain(..=pos).collect();
+    let line = String::from_utf8_lossy(&raw);
+    let upper = line.to_ascii_uppercase();
+    let prompt = raw[pos] == b'>';
+    if prompt || upper.contains("BUFFER FULL") || upper.contains("STOPPED") {
+        debug!("ATMA interrupted; waiting for adapter prompt");
+        if !prompt && !buf.contains(&b'>') {
+            drain_until_prompt(port, Duration::from_millis(250))?;
+        }
+        buf.clear();
+        port.write_all(b"ATMA\r")?;
+        port.flush()?;
+        return Ok(None);
+    }
+    Ok(parse_raw_can_line(&line))
+}
+
 impl Elm327Transport {
     pub fn new(port_name: String, baud_rate: u32, timeout_ms: u64) -> Self {
         Self {
@@ -89,26 +144,6 @@ impl Elm327Transport {
         }
 
         Ok(response_lines(&buf))
-    }
-
-    fn drain_until_prompt(&mut self, max_wait: Duration) -> Result<(), TransportError> {
-        let port = self.port.as_mut().ok_or(TransportError::NotConnected)?;
-        let mut byte = [0u8; 64];
-        let deadline = Instant::now() + max_wait;
-        while Instant::now() < deadline {
-            match port.read(&mut byte) {
-                Ok(n) if n > 0 => {
-                    if byte[..n].contains(&b'>') {
-                        break;
-                    }
-                }
-                Ok(_) => {}
-                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
-                Err(e) => return Err(TransportError::Io(e)),
-            }
-        }
-        let _ = port.clear(serialport::ClearBuffer::Input);
-        Ok(())
     }
 
     fn set_headers(&mut self, tx_header: &str, rx_header: &str) -> Result<(), TransportError> {
@@ -281,62 +316,30 @@ impl ObdTransport for Elm327Transport {
 
     fn read_passive_frame(&mut self) -> Result<Option<(String, Vec<u8>)>, TransportError> {
         let port = self.port.as_mut().ok_or(TransportError::NotConnected)?;
-        let mut chunk = [0u8; 64];
-        match port.read(&mut chunk) {
-            Ok(n) if n > 0 => {
-                self.line_buf.extend_from_slice(&chunk[..n]);
-            }
-            Ok(_) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
-            Err(e) => return Err(TransportError::Io(e)),
-        }
-
-        let Some(pos) = self.line_buf.iter().position(|&b| b == b'\r' || b == b'\n') else {
-            return Ok(None);
-        };
-        let raw_line: Vec<u8> = self.line_buf.drain(..=pos).collect();
-        let line = String::from_utf8_lossy(&raw_line).trim().to_string();
-        if line.is_empty() {
-            return Ok(None);
-        }
-
-        let upper = line.to_ascii_uppercase();
-        if upper.contains("BUFFER FULL") || upper.contains("STOPPED") || upper.contains('>') {
-            debug!("ATMA interrupted ({line}); draining prompt before restart");
-            if !upper.contains('>') {
-                self.drain_until_prompt(Duration::from_millis(250))?;
-            }
-            self.line_buf.clear();
-            if let Some(p) = self.port.as_mut() {
-                p.write_all(b"ATMA\r")?;
-                p.flush()?;
-            }
-            return Ok(None);
-        }
-
-        Ok(parse_raw_can_line(&line))
+        read_monitor(port, &mut self.line_buf)
     }
 
     fn stop_passive_monitor(&mut self) -> Result<(), TransportError> {
         if !self.monitoring {
             return Ok(());
         }
-        if let Some(port) = self.port.as_mut() {
-            let _ = port.write_all(b"\r");
-            let _ = port.flush();
+        if !self.line_buf.contains(&b'>') {
+            let port = self.port.as_mut().ok_or(TransportError::NotConnected)?;
+            port.write_all(b"\r")?;
+            port.flush()?;
+            drain_until_prompt(port, Duration::from_millis(380))?;
         }
-        thread::sleep(Duration::from_millis(80));
-        let _ = self.drain_until_prompt(Duration::from_millis(300));
         self.monitoring = false;
         self.line_buf.clear();
-        let _ = self.send_command("ATCAF1", Duration::from_millis(50));
+        self.send_command("ATCAF1", Duration::from_millis(50))?;
         Ok(())
     }
 
     fn close(&mut self) {
         if self.port.is_some() {
-            let _ = self.stop_passive_monitor();
-            let _ = self.send_command("ATPC", Duration::from_millis(50));
+            if self.stop_passive_monitor().is_ok() {
+                let _ = self.send_command("ATPC", Duration::from_millis(50));
+            }
             self.port = None;
             info!("Closed serial port {}", self.port_name);
         }
@@ -346,6 +349,26 @@ impl ObdTransport for Elm327Transport {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn monitor_consumes_buffered_frames_before_reading_more_and_waits_for_prompt() {
+        use std::io::Cursor;
+        let mut port = Cursor::new(b"12301\r12302\rBUFFER FULL\r>".to_vec());
+        let mut buf = Vec::new();
+        assert_eq!(read_monitor(&mut port, &mut buf).unwrap().unwrap().1, [1]);
+        let end = port.position();
+        port.get_mut().extend_from_slice(b"12303\r");
+        assert_eq!(read_monitor(&mut port, &mut buf).unwrap().unwrap().1, [2]);
+        assert_eq!(port.position(), end);
+        assert!(read_monitor(&mut port, &mut buf).unwrap().is_none());
+        assert_eq!(&port.get_ref()[end as usize..end as usize + 5], b"ATMA\r");
+        assert!(buf.is_empty());
+        let mut late = Cursor::new(b"\r>".to_vec());
+        buf.extend_from_slice(b"STOPPED\r");
+        assert!(read_monitor(&mut late, &mut buf).unwrap().is_none());
+        assert_eq!(late.into_inner(), b"\r>ATMA\r");
+        assert!(drain_until_prompt(&mut std::io::empty(), Duration::ZERO).is_err());
+    }
+
     #[test]
     fn rejects_untrusted_fields_before_opening_or_writing_the_port() {
         let mut adapter = Elm327Transport::new(String::new(), 115200, 350);
