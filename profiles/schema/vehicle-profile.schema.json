@@ -207,6 +207,8 @@
                 "type": { "const": "numeric" },
                 "byte_offset": { "type": "integer", "minimum": 0 },
                 "byte_length": { "type": "integer", "minimum": 1, "maximum": 4 },
+                "bit_shift": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0, "description": "Optional LSB bit offset inside the decoded 1–4 byte integer." },
+                "bit_length": { "type": ["integer", "null"], "minimum": 1, "maximum": 32, "description": "Optional bit width for bit-packed values (must fit in byte_length * 8 bits)." },
                 "signed": { "type": "boolean", "default": false },
                 "endian": { "type": "string", "enum": ["big", "little"], "default": "big" },
                 "scale": { "type": "number", "default": 1.0 },

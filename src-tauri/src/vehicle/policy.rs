@@ -183,10 +183,29 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
             (
                 SignalKind::Analog,
                 SignalDecode::Numeric {
-                    byte_length: 1..=4, ..
+                    byte_length: byte_length @ 1..=4,
+                    bit_shift,
+                    bit_length,
+                    signed,
+                    ..
                 },
-            )
-            | (SignalKind::Digital, SignalDecode::Bitmask { bit_mask: 1.., .. })
+            ) => {
+                let total_bits = *byte_length * 8;
+                let ok = match bit_length {
+                    Some(bits) => {
+                        *bits >= 1
+                            && (!*signed || *bits >= 2)
+                            && bit_shift.checked_add(*bits).is_some_and(|end| end <= total_bits)
+                    }
+                    None => *bit_shift == 0,
+                };
+                if !ok {
+                    return Err(format!(
+                        "{name}: invalid bit window (bit_shift={bit_shift}, bit_length={bit_length:?}) for {total_bits}-bit numeric field."
+                    ));
+                }
+            }
+            (SignalKind::Digital, SignalDecode::Bitmask { bit_mask: 1.., .. })
             | (
                 SignalKind::Rotary,
                 SignalDecode::RotaryCounter {
@@ -269,6 +288,35 @@ mod tests {
         assert!(read("7e1", "7e9", "22", "3809", 1).is_ok());
         assert!(read("726", "72e", "22", "1234", 2).is_ok());
         assert!(read("7C0", "7C8", "22", "0010", 1).is_ok());
+
+        let base: VehicleProfile = serde_json::from_str(include_str!(
+            "../../../profiles/generic/obd2_generic.json"
+        ))
+        .unwrap();
+        for (byte_length, bit_shift, bit_length, signed, expect_ok) in [
+            (2, 0, Some(12), true, true),
+            (2, 4, Some(12), false, true),
+            (2, 5, Some(12), false, false),
+            (2, 2, None, false, false),
+            (1, 0, Some(1), true, false),
+            (1, 0, Some(1), false, true),
+        ] {
+            let mut p = base.clone();
+            let sig = p.signals.get_mut("accelerator").unwrap();
+            sig.decode = SignalDecode::Numeric {
+                byte_offset: 0,
+                byte_length,
+                bit_shift,
+                bit_length,
+                signed,
+                endian: super::super::schema::Endianness::Big,
+                scale: 1.0,
+                bias: 0.0,
+                sign_byte_index: None,
+                sign_negative_val: 1,
+            };
+            assert_eq!(profile(&p).is_ok(), expect_ok);
+        }
         assert!(filters("123", "70\r").is_err());
         for (timing, timeout) in [("ATAT2\r", "19"), ("ATAT2", "1\n")] {
             assert!(transport(&TransportConfig {

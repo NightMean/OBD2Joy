@@ -18,7 +18,7 @@ Guide me through Developer Tools in OBD2Joy. If the sidebar entry is missing, he
    - Brake pedal pressure or brake switch (usually ABS/ESC ECU)
    - Optional cabin/steering buttons
 3. Ask me to paste the scan/watch hex outputs from OBD2Joy at rest and while moving each control (e.g., wheel straight, +90° right, -90° left; pedal released vs pressed).
-4. From my hex samples, determine exact byte_offset, byte_length, signed, endian, scale, bias, and resting/max range.
+4. From my hex samples, determine exact byte_offset, byte_length, optional bit_shift and bit_length (for bit-packed 10/12/14-bit values), signed, endian, scale, bias, and resting/max range.
 5. Provide a downloadable JSON file for Vehicles → Import JSON. Explain how to select the model manually and test each control in preview. Output a single valid JSON file matching the OBD2Joy Schema v1 below (vehicles ONLY define normalized signals — never Xbox buttons or keyboard keys):
 
 {
