@@ -157,6 +157,14 @@ impl CanProtocol {
             CanProtocol::Iso1576529bit250k => "ATSP9",
         }
     }
+
+    pub fn is_29bit(self) -> Option<bool> {
+        match self {
+            CanProtocol::Auto => None,
+            CanProtocol::Iso1576511bit500k | CanProtocol::Iso1576511bit250k => Some(false),
+            CanProtocol::Iso1576529bit500k | CanProtocol::Iso1576529bit250k => Some(true),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

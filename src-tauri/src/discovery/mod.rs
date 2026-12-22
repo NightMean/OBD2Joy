@@ -2,7 +2,7 @@ use crate::transport::elm327::Elm327Transport;
 use crate::transport::simulator::SimulatorTransport;
 use crate::transport::ObdTransport;
 use crate::vehicle::policy;
-use crate::vehicle::schema::TransportConfig;
+use crate::vehicle::schema::{CanProtocol, TransportConfig};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -102,8 +102,16 @@ pub fn run_uds_scan(req: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
         ))
     };
 
+    let protocol = if req.tx_header.trim().len() == 8 {
+        CanProtocol::Iso1576529bit500k
+    } else {
+        CanProtocol::Iso1576511bit500k
+    };
     transport
-        .initialize(&TransportConfig::default())
+        .initialize(&TransportConfig {
+            protocol,
+            ..TransportConfig::default()
+        })
         .map_err(|e| e.to_string())?;
 
     let mut found = Vec::new();
@@ -174,7 +182,19 @@ impl SnifferHandle {
                 };
 
                 let result = (|| -> Result<(), crate::transport::TransportError> {
-                    transport.initialize(&TransportConfig::default())?;
+                    let is_29bit = if req.passive_can {
+                        req.can_filter.trim().len() == 8 || req.can_mask.trim().len() == 8
+                    } else {
+                        req.tx_header.trim().len() == 8
+                    };
+                    transport.initialize(&TransportConfig {
+                        protocol: if is_29bit {
+                            CanProtocol::Iso1576529bit500k
+                        } else {
+                            CanProtocol::Iso1576511bit500k
+                        },
+                        ..TransportConfig::default()
+                    })?;
                     let mut prev = HashMap::new();
                     if req.passive_can {
                         transport.start_passive_monitor(&req.can_filter, &req.can_mask)?;

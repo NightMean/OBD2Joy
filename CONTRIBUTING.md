@@ -43,7 +43,7 @@ Use unique masked values and stable lowercase IDs across profiles even when the 
 
 ## Read-only checks
 
-Use OBD service `01` with a two-digit PID on `7E0/7E8`, or UDS `22` with a four-digit DID on any distinct 11-bit diagnostic TX/RX pair in `700–7FF` (excluding functional broadcast `7DF`), as enforced in the [Rust read policy](src-tauri/src/vehicle/policy.rs). Write services, routines, and arbitrary adapter commands are blocked in Rust, and frame counts are bounded to `0–15`. Adding a new vehicle, module, or DID in `700–7FF` does not require a Rust change or app rebuild. Confirm each state and return to the starting state on hardware before submitting a profile.
+Use OBD service `01` (two-digit PID on `7E0/7E8` or 29-bit `xxDA<ecu>F1`/`xxDAF1<ecu>`), OEM/KWP service `21` (two-digit local ID), or UDS `22` (four-digit DID) on any distinct 11-bit (`700–7FF`, excluding `7DF`) or 29-bit physical ISO 15765-2 (`xxDAxxxx`, e.g. `18DA10F1`/`18DAF110`) diagnostic TX/RX pair, as enforced in the [Rust read policy](src-tauri/src/vehicle/policy.rs). Write services, routines, and arbitrary adapter commands are blocked in Rust, and frame counts are bounded to `0–15`. Adding a new vehicle, module, or read ID does not require a Rust change or app rebuild. Confirm each state and return to the starting state on hardware before submitting a profile.
 
 Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repository root. CI uses the same Rust loader and read policy as the app, including inherited and disabled signals. Passing this check does not verify a physical sensor or a vehicle model.
 
