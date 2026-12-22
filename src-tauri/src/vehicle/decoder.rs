@@ -14,6 +14,8 @@ pub fn decode_signal(payload: &[u8], spec: &SignalDecode) -> Option<DecodedValue
         SignalDecode::Numeric {
             byte_offset,
             byte_length,
+            bit_shift,
+            bit_length,
             signed,
             endian,
             scale,
@@ -29,7 +31,7 @@ pub fn decode_signal(payload: &[u8], spec: &SignalDecode) -> Option<DecodedValue
                 return None;
             }
             let slice = &payload[*byte_offset..end];
-            let raw_i64 = decode_int(slice, *endian, *signed)?;
+            let raw_i64 = decode_int(slice, *endian, *signed, *bit_shift, *bit_length)?;
             let mut val = (raw_i64 as f64) * (*scale) + (*bias);
             if let Some(sign_idx) = sign_byte_index {
                 if payload.get(*sign_idx)? == sign_negative_val {
@@ -73,41 +75,44 @@ pub fn decode_signal(payload: &[u8], spec: &SignalDecode) -> Option<DecodedValue
     }
 }
 
-fn decode_int(slice: &[u8], endian: Endianness, signed: bool) -> Option<i64> {
-    match (slice.len(), endian, signed) {
-        (1, _, false) => Some(slice[0] as i64),
-        (1, _, true) => Some((slice[0] as i8) as i64),
-        (2, Endianness::Big, false) => Some(u16::from_be_bytes([slice[0], slice[1]]) as i64),
-        (2, Endianness::Big, true) => Some(i16::from_be_bytes([slice[0], slice[1]]) as i64),
-        (2, Endianness::Little, false) => Some(u16::from_le_bytes([slice[0], slice[1]]) as i64),
-        (2, Endianness::Little, true) => Some(i16::from_le_bytes([slice[0], slice[1]]) as i64),
-        (3, Endianness::Big, false) => {
-            Some(u32::from_be_bytes([0, slice[0], slice[1], slice[2]]) as i64)
+fn decode_int(
+    slice: &[u8],
+    endian: Endianness,
+    signed: bool,
+    bit_shift: usize,
+    bit_length: Option<usize>,
+) -> Option<i64> {
+    let total_bits = slice.len().checked_mul(8)?;
+    let width = match bit_length {
+        Some(bits) => bits,
+        None => {
+            if bit_shift != 0 {
+                return None;
+            }
+            total_bits
         }
-        (3, Endianness::Big, true) => {
-            let sign_ext = if slice[0] & 0x80 != 0 { 0xFF } else { 0x00 };
-            Some(i32::from_be_bytes([sign_ext, slice[0], slice[1], slice[2]]) as i64)
+    };
+    if width == 0 || (signed && width < 2) || bit_shift.checked_add(width)? > total_bits {
+        return None;
+    }
+    let word: u64 = match (slice.len(), endian) {
+        (1, _) => u64::from(slice[0]),
+        (2, Endianness::Big) => u64::from(u16::from_be_bytes([slice[0], slice[1]])),
+        (2, Endianness::Little) => u64::from(u16::from_le_bytes([slice[0], slice[1]])),
+        (3, Endianness::Big) => u64::from(u32::from_be_bytes([0, slice[0], slice[1], slice[2]])),
+        (3, Endianness::Little) => u64::from(u32::from_le_bytes([slice[0], slice[1], slice[2], 0])),
+        (4, Endianness::Big) => u64::from(u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]])),
+        (4, Endianness::Little) => {
+            u64::from(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
         }
-        (3, Endianness::Little, false) => {
-            Some(u32::from_le_bytes([slice[0], slice[1], slice[2], 0]) as i64)
-        }
-        (3, Endianness::Little, true) => {
-            let sign_ext = if slice[2] & 0x80 != 0 { 0xFF } else { 0x00 };
-            Some(i32::from_le_bytes([slice[0], slice[1], slice[2], sign_ext]) as i64)
-        }
-        (4, Endianness::Big, false) => {
-            Some(u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]) as i64)
-        }
-        (4, Endianness::Big, true) => {
-            Some(i32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]) as i64)
-        }
-        (4, Endianness::Little, false) => {
-            Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]) as i64)
-        }
-        (4, Endianness::Little, true) => {
-            Some(i32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]) as i64)
-        }
-        _ => None,
+        _ => return None,
+    };
+    let mask = (1u64 << width) - 1;
+    let unsigned = (word >> bit_shift) & mask;
+    if signed && (unsigned & (1u64 << (width - 1))) != 0 {
+        Some((unsigned as i64) - (1i64 << width))
+    } else {
+        Some(unsigned as i64)
     }
 }
 
@@ -120,6 +125,8 @@ mod tests {
         let spec = SignalDecode::Numeric {
             byte_offset: 0,
             byte_length: 2,
+            bit_shift: 0,
+            bit_length: None,
             signed: true,
             endian: Endianness::Big,
             scale: -0.1,
@@ -140,6 +147,8 @@ mod tests {
         let brake_spec = SignalDecode::Numeric {
             byte_offset: 1,
             byte_length: 2,
+            bit_shift: 0,
+            bit_length: None,
             signed: false,
             endian: Endianness::Big,
             scale: 0.01,
@@ -154,6 +163,8 @@ mod tests {
         let accel_spec = SignalDecode::Numeric {
             byte_offset: 0,
             byte_length: 1,
+            bit_shift: 0,
+            bit_length: None,
             signed: false,
             endian: Endianness::Big,
             scale: 100.0 / 255.0,
@@ -167,10 +178,99 @@ mod tests {
     }
 
     #[test]
+    fn decodes_bit_packed_signed_and_unsigned_values() {
+        // Toyota-style 12-bit signed big-endian steering in low 12 bits (upper 4 bits are status flags).
+        let toyota_steer = SignalDecode::Numeric {
+            byte_offset: 0,
+            byte_length: 2,
+            bit_shift: 0,
+            bit_length: Some(12),
+            signed: true,
+            endian: Endianness::Big,
+            scale: 1.5,
+            bias: 0.0,
+            sign_byte_index: None,
+            sign_negative_val: 1,
+        };
+        assert_eq!(decode_signal(&[0xAF, 0xFF], &toyota_steer), Some(DecodedValue::Analog(-1.5)));
+        assert_eq!(decode_signal(&[0xF7, 0xFF], &toyota_steer), Some(DecodedValue::Analog(2047.0 * 1.5)));
+        assert_eq!(decode_signal(&[0x08, 0x00], &toyota_steer), Some(DecodedValue::Analog(-2048.0 * 1.5)));
+
+        // Upper-aligned 12-bit unsigned big-endian (bits 15..4, low 4 bits are flags).
+        let upper_12 = SignalDecode::Numeric {
+            byte_offset: 0,
+            byte_length: 2,
+            bit_shift: 4,
+            bit_length: Some(12),
+            signed: false,
+            endian: Endianness::Big,
+            scale: 1.0,
+            bias: 0.0,
+            sign_byte_index: None,
+            sign_negative_val: 1,
+        };
+        assert_eq!(decode_signal(&[0x12, 0x3F], &upper_12), Some(DecodedValue::Analog(0x123 as f64)));
+
+        // Little-endian 14-bit signed value shifted left by 2 bits.
+        let le_14 = SignalDecode::Numeric {
+            byte_offset: 0,
+            byte_length: 2,
+            bit_shift: 2,
+            bit_length: Some(14),
+            signed: true,
+            endian: Endianness::Little,
+            scale: 0.1,
+            bias: 0.0,
+            sign_byte_index: None,
+            sign_negative_val: 1,
+        };
+        // -10 in 14-bit two's complement = 0x3FF6; shifted << 2 with low bits 0b11 = 0xFFDB -> LE [0xDB, 0xFF]
+        assert!(matches!(
+            decode_signal(&[0xDB, 0xFF], &le_14),
+            Some(DecodedValue::Analog(v)) if (v - (-1.0)).abs() < 1e-6
+        ));
+
+        // 32-bit signed i32::MIN must not overflow.
+        let i32_min = SignalDecode::Numeric {
+            byte_offset: 0,
+            byte_length: 4,
+            bit_shift: 0,
+            bit_length: None,
+            signed: true,
+            endian: Endianness::Big,
+            scale: 1.0,
+            bias: 0.0,
+            sign_byte_index: None,
+            sign_negative_val: 1,
+        };
+        assert_eq!(
+            decode_signal(&[0x80, 0x00, 0x00, 0x00], &i32_min),
+            Some(DecodedValue::Analog(i32::MIN as f64))
+        );
+
+        // Out-of-bounds bit window returns None.
+        let invalid = SignalDecode::Numeric {
+            byte_offset: 0,
+            byte_length: 2,
+            bit_shift: 8,
+            bit_length: Some(12),
+            signed: false,
+            endian: Endianness::Big,
+            scale: 1.0,
+            bias: 0.0,
+            sign_byte_index: None,
+            sign_negative_val: 1,
+        };
+        assert_eq!(decode_signal(&[0xFF, 0xFF], &invalid), None);
+    }
+
+    #[test]
     fn separate_direction_byte_is_required_when_configured() {
         let spec = SignalDecode::Numeric {
             byte_offset: 0,
             byte_length: 1,
+            bit_shift: 0,
+            bit_length: None,
             signed: false,
             endian: Endianness::Big,
             scale: 1.0,

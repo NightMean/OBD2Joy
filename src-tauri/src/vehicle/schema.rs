@@ -245,6 +245,10 @@ pub enum SignalDecode {
         byte_offset: usize,
         byte_length: usize,
         #[serde(default)]
+        bit_shift: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bit_length: Option<usize>,
+        #[serde(default)]
         signed: bool,
         #[serde(default = "default_endian")]
         endian: Endianness,

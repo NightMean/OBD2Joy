@@ -72,6 +72,8 @@ export interface SignalDefinition {
         type: "numeric";
         byte_offset: number;
         byte_length: number;
+        bit_shift?: number;
+        bit_length?: number | null;
         signed: boolean;
         endian: "big" | "little";
         scale: number;
