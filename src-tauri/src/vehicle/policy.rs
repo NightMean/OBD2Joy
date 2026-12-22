@@ -20,38 +20,32 @@ pub fn profile_id(id: &str) -> bool {
     })
 }
 
-// Valid CAN IDs can address non-diagnostic systems. Review new physical routes in code.
+fn diag_id(value: &str) -> Option<u16> {
+    if !hex(value, 3) {
+        return None;
+    }
+    let id = u16::from_str_radix(value, 16).ok()?;
+    ((0x700..=0x7FF).contains(&id) && id != 0x7DF).then_some(id)
+}
+
+// Allow read-only OBD 01 and UDS 22 over standard 11-bit diagnostic CAN IDs (700–7FF) so new
+// vehicles and modules ship as JSON profiles without Rust changes while blocking writes/controls.
 pub fn read(tx: &str, rx: &str, service: &str, id: &str, frames: u8) -> Result<(), String> {
-    match (
-        tx.to_ascii_uppercase().as_str(),
-        rx.to_ascii_uppercase().as_str(),
-    ) {
-        ("70E", "778") => {
-            let ok = service == "22"
-                && match id.to_ascii_uppercase().as_str() {
-                    "1943" | "1958" => frames <= 1,
-                    "1970" => frames <= 2,
-                    _ => false,
-                };
-            if !ok {
-                return Err("Central electrics only supports verified reads (22 1943/1958 with 0–1 frames, 22 1970 with 0–2 frames).".into());
-            }
-        }
-        ("7E1", "7E9") => {
-            if service != "22" || !id.eq_ignore_ascii_case("3809") || frames > 1 {
-                return Err("Transmission control only supports the verified gear selector read (22 3809, 0 or 1 expected frames).".into());
-            }
-        }
-        ("7E0", "7E8") | ("710", "77A") | ("712", "77C") | ("713", "77D") | ("714", "77E") => {}
-        _ => return Err("Unsupported diagnostic TX/RX pair. Choose an approved route.".into()),
+    let (Some(tx_id), Some(rx_id)) = (diag_id(tx), diag_id(rx)) else {
+        return Err(
+            "Expected 3-digit hex diagnostic TX/RX headers in 700–7FF (excluding 7DF).".into(),
+        );
+    };
+    if tx_id == rx_id {
+        return Err("Diagnostic TX and RX headers must be different.".into());
     }
     let valid = match service {
-        "01" => tx.eq_ignore_ascii_case("7E0") && hex(id, 2),
+        "01" => tx_id == 0x7E0 && rx_id == 0x7E8 && hex(id, 2),
         "22" => hex(id, 4),
         _ => false,
     };
     if !valid || frames > 15 {
-        return Err("Expected an OBD 01 read with a one-byte PID or UDS 22 read with a two-byte DID and 0–15 frames.".into());
+        return Err("Expected an OBD 01 read with a one-byte PID on 7E0/7E8 or UDS 22 read with a two-byte DID and 0–15 frames.".into());
     }
     Ok(())
 }
@@ -255,28 +249,26 @@ mod tests {
             ("712", "77C", "22", "180B", 16),
             ("712", "77C\r", "22", "180B", 1),
             ("123", "77C", "22", "180B", 1),
-            ("70e", "778", "22", "1944", 1),
+            ("6FF", "77C", "22", "180B", 1),
+            ("712", "800", "22", "180B", 1),
+            ("712", "712", "22", "180B", 1),
+            ("7DF", "7E8", "22", "180B", 1),
+            ("7E0", "7DF", "22", "180B", 1),
             ("70E", "778", "2E", "1943", 1),
-            ("70E", "778", "22", "1943", 2),
-            ("70E", "778", "22", "1958", 2),
-            ("70E", "778", "2E", "1958", 1),
-            ("70E", "778", "22", "1970", 3),
-            ("70E", "778", "2E", "1970", 2),
-            ("70E", "77A", "22", "1943", 1),
-            ("7E1", "7E9", "22", "3808", 1),
-            ("7E1", "7E9", "2E", "3809", 1),
-            ("7E1", "7E9", "22", "3809", 2),
-            ("7E1", "7E8", "22", "3809", 1),
+            ("70E", "778", "2F", "1943", 1),
+            ("70E", "778", "31", "1943", 1),
+            ("712", "77C", "01", "49", 1),
             ("7E0", "7E8", "01", "49\n", 1),
             ("7DF", "7E8", "09", "02", 0),
         ] {
             assert!(read(tx, rx, service, id, frames).is_err());
         }
+        assert!(read("7E0", "7E8", "01", "49", 1).is_ok());
         assert!(read("712", "77c", "22", "180b", 1).is_ok());
         assert!(read("70e", "778", "22", "1943", 0).is_ok());
-        assert!(read("70e", "778", "22", "1958", 1).is_ok());
-        assert!(read("70e", "778", "22", "1970", 2).is_ok());
         assert!(read("7e1", "7e9", "22", "3809", 1).is_ok());
+        assert!(read("726", "72e", "22", "1234", 2).is_ok());
+        assert!(read("7C0", "7C8", "22", "0010", 1).is_ok());
         assert!(filters("123", "70\r").is_err());
         for (timing, timeout) in [("ATAT2\r", "19"), ("ATAT2", "1\n")] {
             assert!(transport(&TransportConfig {

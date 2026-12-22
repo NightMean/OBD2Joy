@@ -35,7 +35,7 @@ Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU 
 
 ### Step B — Scan an ECU for Readable DIDs
 1. Open **Developer Tools** (keep **Passive CAN** unchecked for gateway cars).
-2. Use only [approved diagnostic pairs](../src-tauri/src/vehicle/policy.rs) and at most 256 DIDs per scan. Enter the target ECU's **TX Header** and **RX Header**, and a small **DID Range** (for example, `1800-1820`).
+2. Use read-only UDS `22` on valid 11-bit diagnostic pairs in `700–7FF` (excluding `7DF`, per the [read policy](../src-tauri/src/vehicle/policy.rs)) and at most 256 DIDs per scan. Enter the target ECU's **TX Header** and **RX Header**, and a small **DID Range** (for example, `1800-1820`).
 3. Click **Scan Range** to see which DIDs respond and how many bytes they return.
 
 ### Step C — Watch Live Byte Changes
