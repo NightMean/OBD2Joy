@@ -1,4 +1,6 @@
 [
+  { "signal": "central_lock", "bytes": [48], "expected": false },
+  { "signal": "central_lock", "bytes": [49], "expected": true },
   { "signal": "light_switch", "bytes": [1, 0, 0, 0], "expected": 256 },
   { "signal": "light_switch", "bytes": [0, 1, 0, 0], "expected": 1 },
   { "signal": "light_switch", "bytes": [16, 0, 0, 0], "expected": 4096 },
