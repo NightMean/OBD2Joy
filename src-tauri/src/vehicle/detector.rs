@@ -2,7 +2,7 @@ use crate::transport::ObdTransport;
 use crate::vehicle::decoder::decode_signal;
 use crate::vehicle::loader::LoadedProfile;
 use crate::vehicle::schema::{
-    ProfileStatus, SignalPriority, SignalSource, TransportConfig, VehicleProfile,
+    ProfileStatus, SignalKind, SignalPriority, SignalSource, TransportConfig, VehicleProfile,
 };
 use regex::Regex;
 use serde::Serialize;
@@ -179,7 +179,10 @@ pub fn detect_vehicle(
         let mut truncated = false;
         {
             for (sig_name, sig_def) in &p.signals {
-                if !sig_def.enabled || sig_def.priority != SignalPriority::High {
+                if !sig_def.enabled
+                    || sig_def.priority != SignalPriority::High
+                    || sig_def.kind != SignalKind::Analog
+                {
                     continue;
                 }
                 if let SignalSource::Uds {
