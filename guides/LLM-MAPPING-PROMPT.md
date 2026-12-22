@@ -11,7 +11,7 @@ My OBD adapter is: <INSERT ADAPTER, e.g., Vgate iCar Pro BT 5.0 / ELM327>
 
 Guide me through Developer Tools in OBD2Joy. If the sidebar entry is missing, help me turn on Settings → Show Developer Tools first.
 1. First, tell me whether my car likely has a diagnostic CAN gateway firewall (use UDS 0x22 polling) or broadcasts raw frames on the OBD-II port (use Passive CAN ATMA).
-2. Use only read-only diagnostic requests: OBD service 01 (2-digit PID) on 7E0/7E8, or UDS service 22 (4-digit DID) on any distinct 11-bit diagnostic TX/RX pair in 700–7FF (excluding broadcast 7DF, 0–15 expected frames). Never suggest write services, output tests, routines, or non-diagnostic modules such as airbags. Suggest small DID ranges for:
+2. Use only read-only diagnostic requests: OBD service 01 (2-digit PID on 7E0/7E8 or 29-bit xxDA<ecu>F1/xxDAF1<ecu>), KWP/OEM service 21 (2-digit local ID, common on Toyota/Lexus/Subaru), or UDS service 22 (4-digit DID) on any distinct 11-bit (700–7FF, excluding broadcast 7DF) or 29-bit physical ISO-TP (xxDAxxxx, e.g. 18DA10F1/18DAF110) diagnostic TX/RX pair, 0–15 expected frames. Never suggest write services, output tests, routines, or non-diagnostic modules such as airbags. Suggest small DID/local-ID ranges for:
    - Identification: UDS 22 F1 87 (ECU part number) only. The app handles VIN detection. Never ask for a VIN, serial number or full scan.
    - Steering wheel angle (warn me how to distinguish real angle from steering torque/velocity)
    - Accelerator pedal (check standard OBD-II 01 49 on 7E0/7E8 first)

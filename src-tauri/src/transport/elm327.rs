@@ -1,7 +1,7 @@
 use crate::transport::isotp::{parse_isotp_uds_response, parse_raw_can_line, parse_vin_payload};
 use crate::transport::{ObdTransport, TransportError};
 use crate::vehicle::policy;
-use crate::vehicle::schema::TransportConfig;
+use crate::vehicle::schema::{CanProtocol, TransportConfig};
 use log::{debug, info};
 use serialport::SerialPort;
 use std::io::{Read, Write};
@@ -22,12 +22,52 @@ pub struct Elm327Transport {
     baud_rate: u32,
     timeout: Duration,
     port: Option<Box<dyn SerialPort>>,
-    current_tx: Option<String>,
-    current_rx: Option<String>,
+    protocol: CanProtocol,
+    headers: HeaderState,
     flow: FlowControl,
     monitoring: bool,
     line_buf: Vec<u8>,
     last_request: Option<Instant>,
+}
+
+#[derive(Default)]
+struct HeaderState {
+    cp: Option<String>,
+    tx: Option<String>,
+    rx: Option<String>,
+}
+
+impl HeaderState {
+    // 29-bit CAN headers split into ATCP <2-hex priority> + ATSH <6-hex header> for broad
+    // ELM327 v1.2+/v1.4/v1.5/v2.x and STN compatibility; ATCRA accepts both 3- and 8-hex IDs.
+    fn select(
+        &mut self,
+        tx_header: &str,
+        rx_header: &str,
+        mut send_ok: impl FnMut(&str) -> Result<(), TransportError>,
+    ) -> Result<(), TransportError> {
+        let tx_norm = tx_header.trim().to_ascii_uppercase();
+        if self.tx.as_deref() != Some(tx_norm.as_str()) {
+            if tx_norm.len() == 8 {
+                let (cp, sh) = tx_norm.split_at(2);
+                if self.cp.as_deref() != Some(cp) {
+                    send_ok(&format!("ATCP{cp}"))?;
+                    self.cp = Some(cp.to_owned());
+                }
+                send_ok(&format!("ATSH{sh}"))?;
+            } else {
+                send_ok(&format!("ATSH{tx_norm}"))?;
+            }
+            self.tx = Some(tx_norm);
+        }
+
+        let rx_norm = rx_header.trim().to_ascii_uppercase();
+        if !rx_norm.is_empty() && self.rx.as_deref() != Some(rx_norm.as_str()) {
+            send_ok(&format!("ATCRA{rx_norm}"))?;
+            self.rx = Some(rx_norm);
+        }
+        Ok(())
+    }
 }
 
 #[derive(Default)]
@@ -147,8 +187,8 @@ impl Elm327Transport {
             baud_rate,
             timeout: Duration::from_millis(timeout_ms.max(100)),
             port: None,
-            current_tx: None,
-            current_rx: None,
+            protocol: CanProtocol::Iso1576511bit500k,
+            headers: HeaderState::default(),
             flow: FlowControl::default(),
             monitoring: false,
             line_buf: Vec::with_capacity(256),
@@ -209,30 +249,19 @@ impl Elm327Transport {
     }
 
     fn set_headers(&mut self, tx_header: &str, rx_header: &str) -> Result<(), TransportError> {
-        let tx_norm = tx_header.trim().to_ascii_uppercase();
-        if self.current_tx.as_deref() != Some(tx_norm.as_str()) {
-            let resp = self.send_command(&format!("ATSH{tx_norm}"), Duration::ZERO)?;
+        let mut headers = std::mem::take(&mut self.headers);
+        let result = headers.select(tx_header, rx_header, |cmd| {
+            let resp = self.send_command(cmd, Duration::ZERO)?;
             if !resp.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
                 return Err(TransportError::Other(
                     "Adapter rejected the diagnostic address. Check the adapter and protocol."
                         .into(),
                 ));
             }
-            self.current_tx = Some(tx_norm);
-        }
-
-        let rx_norm = rx_header.trim().to_ascii_uppercase();
-        if !rx_norm.is_empty() && self.current_rx.as_deref() != Some(rx_norm.as_str()) {
-            let resp = self.send_command(&format!("ATCRA{rx_norm}"), Duration::ZERO)?;
-            if !resp.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
-                return Err(TransportError::Other(
-                    "Adapter rejected the diagnostic address. Check the adapter and protocol."
-                        .into(),
-                ));
-            }
-            self.current_rx = Some(rx_norm);
-        }
-        Ok(())
+            Ok(())
+        });
+        self.headers = headers;
+        result
     }
 }
 
@@ -253,8 +282,8 @@ impl ObdTransport for Elm327Transport {
         #[cfg(not(windows))]
         let port = builder.open()?;
         self.port = Some(port);
-        self.current_tx = None;
-        self.current_rx = None;
+        self.protocol = cfg.protocol;
+        self.headers = HeaderState::default();
         self.flow = FlowControl::default();
         self.monitoring = false;
         self.line_buf.clear();
@@ -293,13 +322,16 @@ impl ObdTransport for Elm327Transport {
         id: &str,
         expected_frames: u8,
     ) -> Result<Option<Vec<u8>>, TransportError> {
-        // Only the fixed VIN request may use the functional broadcast address.
-        if !(service == "09"
+        // Only the fixed VIN request may use the functional broadcast address (11-bit or 29-bit).
+        let is_vin_query = service == "09"
             && id == "02"
             && expected_frames == 0
-            && matches!(tx_header, "7DF" | "7E0")
-            && rx_header == "7E8")
-        {
+            && (matches!((tx_header, rx_header), ("7DF" | "7E0", "7E8"))
+                || matches!(
+                    (tx_header, rx_header),
+                    ("18DB33F1" | "18DA10F1", "18DAF110")
+                ));
+        if !is_vin_query {
             policy::read(tx_header, rx_header, service, id, expected_frames)
                 .map_err(TransportError::InvalidRequest)?;
         }
@@ -308,7 +340,7 @@ impl ObdTransport for Elm327Transport {
         }
         self.set_headers(tx_header, rx_header)?;
         let tx = tx_header.to_ascii_uppercase();
-        let physical = expected_frames != 1 && tx != "7DF";
+        let physical = expected_frames != 1 && !matches!(tx.as_str(), "7DF" | "18DB33F1");
         self.select_flow(physical.then_some(tx.as_str()))?;
 
         let svc = service.trim().to_ascii_uppercase();
@@ -344,16 +376,24 @@ impl ObdTransport for Elm327Transport {
     }
 
     fn read_vin(&mut self) -> Result<Option<String>, TransportError> {
-        // Standard OBD-II Mode 09 PID 02 (multi-frame, so expected_frames = 0)
-        let payload = self.read_uds("7DF", "7E8", "09", "02", 0)?;
-        if let Some(bytes) = payload {
-            if let Some(vin) = parse_vin_payload(&bytes) {
-                return Ok(Some(vin));
+        let attempts: &[(&str, &str)] = match self.protocol.is_29bit() {
+            Some(true) => &[("18DB33F1", "18DAF110"), ("18DA10F1", "18DAF110")],
+            Some(false) => &[("7DF", "7E8"), ("7E0", "7E8")],
+            None => &[
+                ("7DF", "7E8"),
+                ("7E0", "7E8"),
+                ("18DB33F1", "18DAF110"),
+                ("18DA10F1", "18DAF110"),
+            ],
+        };
+        for &(tx, rx) in attempts {
+            if let Some(bytes) = self.read_uds(tx, rx, "09", "02", 0)? {
+                if let Some(vin) = parse_vin_payload(&bytes) {
+                    return Ok(Some(vin));
+                }
             }
         }
-        // Fallback: direct physical request to primary Engine ECU 7E0
-        let payload = self.read_uds("7E0", "7E8", "09", "02", 0)?;
-        Ok(payload.and_then(|b| parse_vin_payload(&b)))
+        Ok(None)
     }
 
     fn start_passive_monitor(
@@ -427,10 +467,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn headers_split_29bit_priority_and_cache_changes() {
+        let mut headers = HeaderState::default();
+        let mut commands = Vec::new();
+        for (tx, rx) in [
+            ("18da10f1", "18daf110"),
+            ("18DA28F1", "18DAF128"),
+            ("14DA10F1", "18DAF110"),
+            ("712", "77c"),
+        ] {
+            headers
+                .select(tx, rx, |cmd| {
+                    commands.push(cmd.to_owned());
+                    Ok(())
+                })
+                .unwrap();
+        }
+        assert_eq!(
+            commands,
+            [
+                "ATCP18",
+                "ATSHDA10F1",
+                "ATCRA18DAF110",
+                "ATSHDA28F1",
+                "ATCRA18DAF128",
+                "ATCP14",
+                "ATSHDA10F1",
+                "ATCRA18DAF110",
+                "ATSH712",
+                "ATCRA77C",
+            ]
+        );
+    }
+
+    #[test]
     fn multi_frame_reads_do_not_leave_flow_control_on_another_module() {
         let mut flow = FlowControl::default();
         let mut commands = Vec::new();
-        for header in [Some("712"), Some("713"), Some("713"), None, Some("713")] {
+        for header in [
+            Some("712"),
+            Some("713"),
+            Some("713"),
+            None,
+            Some("18DA10F1"),
+        ] {
             flow.select(header, |cmd| {
                 commands.push(cmd.to_owned());
                 Ok(true)
@@ -447,6 +527,7 @@ mod tests {
                 "ATFCSH713",
                 "ATFCSM1",
                 "ATFCSM0",
+                "ATFCSH18DA10F1",
                 "ATFCSM1"
             ]
         );

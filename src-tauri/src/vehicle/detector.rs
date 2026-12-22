@@ -2,7 +2,8 @@ use crate::transport::ObdTransport;
 use crate::vehicle::decoder::decode_signal;
 use crate::vehicle::loader::LoadedProfile;
 use crate::vehicle::schema::{
-    ProfileStatus, SignalKind, SignalPriority, SignalSource, TransportConfig, VehicleProfile,
+    CanProtocol, ProfileStatus, SignalKind, SignalPriority, SignalSource, TransportConfig,
+    VehicleProfile,
 };
 use regex::Regex;
 use serde::Serialize;
@@ -53,7 +54,31 @@ pub fn detect_vehicle(
         .initialize(&TransportConfig::default())
         .map_err(|e| e.to_string())?;
 
-    let vin = transport.read_vin().map_err(|e| e.to_string())?;
+    let mut active_29bit = false;
+    let mut vin = transport.read_vin().map_err(|e| e.to_string())?;
+    let has_29bit_profile = profiles.iter().any(|lp| {
+        lp.profile
+            .transport
+            .as_ref()
+            .and_then(|t| t.protocol.is_29bit())
+            == Some(true)
+    });
+    if vin.is_none() && has_29bit_profile {
+        transport
+            .initialize(&TransportConfig {
+                protocol: CanProtocol::Iso1576529bit500k,
+                ..TransportConfig::default()
+            })
+            .map_err(|e| e.to_string())?;
+        vin = transport.read_vin().map_err(|e| e.to_string())?;
+        if vin.is_some() {
+            active_29bit = true;
+        } else {
+            transport
+                .initialize(&TransportConfig::default())
+                .map_err(|e| e.to_string())?;
+        }
+    }
 
     const MAX_IDENTIFICATION_READS: usize = 12;
     const MAX_SIGNAL_READS: usize = 8;
@@ -94,6 +119,9 @@ pub fn detect_vehicle(
         candidates.push((score, p, reasons));
         let mut seen = BTreeSet::new();
         for fp in &ident.ecu_fingerprints {
+            if (fp.tx.trim().len() == 8) != active_29bit {
+                continue;
+            }
             let route = (
                 fp.tx.to_ascii_uppercase(),
                 fp.rx.to_ascii_uppercase(),
@@ -193,6 +221,9 @@ pub fn detect_vehicle(
                     expected_frames,
                 } = &sig_def.source
                 {
+                    if (tx.trim().len() == 8) != active_29bit {
+                        continue;
+                    }
                     if live_probes.len() >= MAX_SIGNAL_READS {
                         truncated = true;
                         break;

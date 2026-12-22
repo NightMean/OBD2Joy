@@ -20,39 +20,81 @@ pub fn profile_id(id: &str) -> bool {
     })
 }
 
-fn diag_id(value: &str) -> Option<u16> {
-    if !hex(value, 3) {
-        return None;
-    }
-    let id = u16::from_str_radix(value, 16).ok()?;
-    ((0x700..=0x7FF).contains(&id) && id != 0x7DF).then_some(id)
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DiagAddr {
+    Bit11(u16),
+    Bit29(u32),
 }
 
-// Allow read-only OBD 01 and UDS 22 over standard 11-bit diagnostic CAN IDs (700–7FF) so new
-// vehicles and modules ship as JSON profiles without Rust changes while blocking writes/controls.
+fn diag_addr(value: &str) -> Option<DiagAddr> {
+    if hex(value, 3) {
+        let id = u16::from_str_radix(value, 16).ok()?;
+        ((0x700..=0x7FF).contains(&id) && id != 0x7DF).then_some(DiagAddr::Bit11(id))
+    } else if hex(value, 8) {
+        let id = u32::from_str_radix(value, 16).ok()?;
+        // ISO 15765-2 Normal Fixed Physical Addressing (e.g. 18DA10F1 / 18DAF110); excludes 18DB functional broadcast.
+        (id <= 0x1FFF_FFFF && ((id >> 16) & 0xFF) == 0xDA).then_some(DiagAddr::Bit29(id))
+    } else {
+        None
+    }
+}
+
+fn valid_can_id(value: &str) -> bool {
+    if hex(value, 3) {
+        true
+    } else if hex(value, 8) {
+        u32::from_str_radix(value, 16).is_ok_and(|id| id <= 0x1FFF_FFFF)
+    } else {
+        false
+    }
+}
+
+// Allow read-only OBD 01, KWP/OEM 21, and UDS 22 over standard 11-bit (700–7FF, excl. 7DF) or
+// 29-bit physical ISO 15765-2 (xxDAxxxx) diagnostic CAN IDs so new vehicles ship as JSON profiles
+// without Rust changes while write/control services and non-diagnostic traffic stay blocked.
 pub fn read(tx: &str, rx: &str, service: &str, id: &str, frames: u8) -> Result<(), String> {
-    let (Some(tx_id), Some(rx_id)) = (diag_id(tx), diag_id(rx)) else {
+    let (Some(tx_addr), Some(rx_addr)) = (diag_addr(tx), diag_addr(rx)) else {
         return Err(
-            "Expected 3-digit hex diagnostic TX/RX headers in 700–7FF (excluding 7DF).".into(),
+            "Expected matching 11-bit (700–7FF, excl. 7DF) or 29-bit physical (xxDAxxxx) diagnostic TX/RX headers.".into(),
         );
     };
-    if tx_id == rx_id {
-        return Err("Diagnostic TX and RX headers must be different.".into());
+    let same_width_distinct = match (tx_addr, rx_addr) {
+        (DiagAddr::Bit11(t), DiagAddr::Bit11(r)) => t != r,
+        (DiagAddr::Bit29(t), DiagAddr::Bit29(r)) => t != r,
+        _ => false,
+    };
+    if !same_width_distinct {
+        return Err("Diagnostic TX and RX headers must have the same bit width and differ.".into());
     }
     let valid = match service {
-        "01" => tx_id == 0x7E0 && rx_id == 0x7E8 && hex(id, 2),
+        "01" => {
+            hex(id, 2)
+                && match (tx_addr, rx_addr) {
+                    (DiagAddr::Bit11(0x7E0), DiagAddr::Bit11(0x7E8)) => true,
+                    (DiagAddr::Bit29(t), DiagAddr::Bit29(r)) => {
+                        (t & 0xFF) == 0xF1
+                            && ((r >> 8) & 0xFF) == 0xF1
+                            && ((t >> 8) & 0xFF) == (r & 0xFF)
+                    }
+                    _ => false,
+                }
+        }
+        "21" => hex(id, 2),
         "22" => hex(id, 4),
         _ => false,
     };
     if !valid || frames > 15 {
-        return Err("Expected an OBD 01 read with a one-byte PID on 7E0/7E8 or UDS 22 read with a two-byte DID and 0–15 frames.".into());
+        return Err("Expected OBD 01 (2-hex PID), service 21 (2-hex local ID), or UDS 22 (4-hex DID) with 0–15 frames.".into());
     }
     Ok(())
 }
 
 pub fn filters(filter: &str, mask: &str) -> Result<(), String> {
-    if [filter, mask].iter().any(|v| !v.is_empty() && !hex(v, 3)) {
-        return Err("CAN filter and mask must be empty or three hex digits.".into());
+    if [filter, mask].iter().any(|v| !v.is_empty() && !valid_can_id(v)) {
+        return Err("CAN filter and mask must be empty, 3 hex digits (11-bit), or 8 hex digits (29-bit <= 1FFFFFFF).".into());
+    }
+    if !filter.is_empty() && !mask.is_empty() && filter.len() != mask.len() {
+        return Err("CAN filter and mask must use the same bit width (both 11-bit or both 29-bit).".into());
     }
     Ok(())
 }
@@ -122,8 +164,35 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
     if let Some(config) = &p.transport {
         transport(config)?;
     }
+    let protocol_29bit = p
+        .transport
+        .as_ref()
+        .map(|cfg| cfg.protocol)
+        .or_else(|| p.extends.is_none().then(|| TransportConfig::default().protocol))
+        .and_then(|proto| proto.is_29bit());
+    if let (Some(cfg), Some(expect_29)) = (p.transport.as_ref(), protocol_29bit) {
+        let expected_len = if expect_29 { 8 } else { 3 };
+        if [&cfg.passive_can_filter, &cfg.passive_can_mask]
+            .iter()
+            .any(|v| !v.is_empty() && v.len() != expected_len)
+        {
+            return Err(format!(
+                "Passive CAN filter/mask width must match the configured {}-bit protocol.",
+                if expect_29 { 29 } else { 11 }
+            ));
+        }
+    }
     for fp in &p.identification.ecu_fingerprints {
         read(&fp.tx, &fp.rx, "22", &fp.did, 0)?;
+        if let Some(expect_29) = protocol_29bit {
+            if (fp.tx.len() == 8) != expect_29 {
+                return Err(format!(
+                    "ECU fingerprint {} header width does not match the configured {}-bit protocol.",
+                    fp.tx,
+                    if expect_29 { 29 } else { 11 }
+                ));
+            }
+        }
     }
     // A child without transport inherits it. Validate the effective mode after merging.
     let mode = p
@@ -246,10 +315,22 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
                 service,
                 id,
                 expected_frames,
-            } => read(tx, rx, service, id, *expected_frames).map_err(|e| format!("{name}: {e}"))?,
+            } => {
+                read(tx, rx, service, id, *expected_frames).map_err(|e| format!("{name}: {e}"))?;
+                if signal.enabled {
+                    if let Some(expect_29) = protocol_29bit {
+                        if (tx.len() == 8) != expect_29 {
+                            return Err(format!(
+                                "{name}: diagnostic header width ({tx}) does not match the configured {}-bit protocol.",
+                                if expect_29 { 29 } else { 11 }
+                            ));
+                        }
+                    }
+                }
+            }
             SignalSource::PassiveCan { can_id } => {
-                if !hex(can_id, 3) && !hex(can_id, 8) {
-                    return Err(format!("{name}: expected a three or eight digit CAN ID."));
+                if !valid_can_id(can_id) {
+                    return Err(format!("{name}: expected a valid 3-digit (11-bit) or 8-digit (29-bit <= 1FFFFFFF) CAN ID."));
                 }
             }
         }
@@ -279,6 +360,12 @@ mod tests {
             ("712", "77C", "01", "49", 1),
             ("7E0", "7E8", "01", "49\n", 1),
             ("7DF", "7E8", "09", "02", 0),
+            ("7E0", "7E8", "21", "0102", 1),
+            ("18DB33F1", "18DAF110", "22", "180B", 1),
+            ("28DA10F1", "18DAF110", "22", "180B", 1),
+            ("18DA10F1", "7E8", "22", "180B", 1),
+            ("18DA10F1", "18DA10F1", "22", "180B", 1),
+            ("18DA10F1", "18DAF128", "01", "49", 1),
         ] {
             assert!(read(tx, rx, service, id, frames).is_err());
         }
@@ -288,6 +375,13 @@ mod tests {
         assert!(read("7e1", "7e9", "22", "3809", 1).is_ok());
         assert!(read("726", "72e", "22", "1234", 2).is_ok());
         assert!(read("7C0", "7C8", "22", "0010", 1).is_ok());
+        assert!(read("7B0", "7B8", "21", "47", 1).is_ok());
+        assert!(read("18DA10F1", "18DAF110", "01", "49", 1).is_ok());
+        assert!(read("18da10f1", "18daf110", "22", "f187", 0).is_ok());
+        assert!(read("18DA28F1", "18DAF128", "21", "01", 2).is_ok());
+        assert!(filters("18DAF110", "1FFFFFFF").is_ok());
+        assert!(filters("18DAF110", "7FF").is_err());
+        assert!(filters("20000000", "1FFFFFFF").is_err());
 
         let base: VehicleProfile = serde_json::from_str(include_str!(
             "../../../profiles/generic/obd2_generic.json"

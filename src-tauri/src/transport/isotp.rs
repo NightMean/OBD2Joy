@@ -155,6 +155,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn parses_service_21_and_29bit_multiframe_responses() {
+        // Toyota-style 11-bit Service 21 local ID 47 reply (pos_sid 0x61) with leading NRC 78 stripped.
+        let s21 = vec![
+            "7B8037F2178".to_string(),
+            "7B8056147010203".to_string(),
+        ];
+        assert_eq!(
+            parse_isotp_uds_response(&s21, "7B8", "47", 0x61).unwrap(),
+            vec![0x01, 0x02, 0x03]
+        );
+
+        // Honda-style 29-bit UDS 22 multi-frame response from 18DAF110.
+        let bit29 = vec![
+            "18DAF11010096218100008DE".to_string(),
+            "18DAF11021010203AAAAAAAA".to_string(),
+        ];
+        assert_eq!(
+            parse_isotp_uds_response(&bit29, "18DAF110", "1810", 0x62).unwrap(),
+            vec![0x00, 0x08, 0xDE, 0x01, 0x02, 0x03]
+        );
+    }
+
+    #[test]
     fn parses_mqb_single_frame_steering_response() {
         let lines = vec!["77C06621812FCD701".to_string()];
         let payload = parse_isotp_uds_response(&lines, "77C", "1812", 0x62).unwrap();
