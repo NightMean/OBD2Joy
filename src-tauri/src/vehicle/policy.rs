@@ -27,11 +27,14 @@ pub fn read(tx: &str, rx: &str, service: &str, id: &str, frames: u8) -> Result<(
         rx.to_ascii_uppercase().as_str(),
     ) {
         ("70E", "778") => {
-            if service != "22"
-                || !matches!(id.to_ascii_uppercase().as_str(), "1943" | "1958")
-                || frames > 1
-            {
-                return Err("Central electrics only supports verified reads (22 1943, 22 1958, 0 or 1 expected frames).".into());
+            let ok = service == "22"
+                && match id.to_ascii_uppercase().as_str() {
+                    "1943" | "1958" => frames <= 1,
+                    "1970" => frames <= 2,
+                    _ => false,
+                };
+            if !ok {
+                return Err("Central electrics only supports verified reads (22 1943/1958 with 0–1 frames, 22 1970 with 0–2 frames).".into());
             }
         }
         ("7E0", "7E8") | ("710", "77A") | ("712", "77C") | ("713", "77D") | ("714", "77E") => {}
@@ -252,6 +255,8 @@ mod tests {
             ("70E", "778", "22", "1943", 2),
             ("70E", "778", "22", "1958", 2),
             ("70E", "778", "2E", "1958", 1),
+            ("70E", "778", "22", "1970", 3),
+            ("70E", "778", "2E", "1970", 2),
             ("70E", "77A", "22", "1943", 1),
             ("7E0", "7E8", "01", "49\n", 1),
             ("7DF", "7E8", "09", "02", 0),
@@ -261,6 +266,7 @@ mod tests {
         assert!(read("712", "77c", "22", "180b", 1).is_ok());
         assert!(read("70e", "778", "22", "1943", 0).is_ok());
         assert!(read("70e", "778", "22", "1958", 1).is_ok());
+        assert!(read("70e", "778", "22", "1970", 2).is_ok());
         assert!(filters("123", "70\r").is_err());
         for (timing, timeout) in [("ATAT2\r", "19"), ("ATAT2", "1\n")] {
             assert!(transport(&TransportConfig {
