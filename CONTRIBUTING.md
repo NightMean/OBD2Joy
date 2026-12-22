@@ -45,7 +45,7 @@ Use unique masked values and stable lowercase IDs across profiles even when the 
 
 Use OBD service `01` with a two-digit PID on `7E0/7E8`, or UDS `22` with a four-digit DID on a [permitted address pair](src-tauri/src/vehicle/policy.rs). New active routes require a reviewed change to the Rust policy. The adapter settings and frame counts are restricted. Profiles cannot provide arbitrary commands. The app reserves the VIN query for detection.
 
-Central electrics on `70E/778` permits only the verified reads `22 1943` (light switch and fog lights, 0–1 frames), `22 1958` (central lock, 0–1 frames), and `22 1970` (Auto Stop, 0–2 frames). Confirm each state and return to the starting state before adding it to a different model.
+Central electrics on `70E/778` permits only the verified reads `22 1943` (light switch and fog lights, 0–1 frames), `22 1958` (central lock, 0–1 frames), and `22 1970` (Auto Stop, 0–2 frames). Transmission control on `7E1/7E9` permits only the verified gear selector read `22 3809` (0–1 frames). Confirm each state and return to the starting state before adding it to a different model.
 
 Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repository root. CI uses the same Rust loader and read policy as the app, including inherited and disabled signals. Passing this check does not verify a physical sensor or a vehicle model.
 

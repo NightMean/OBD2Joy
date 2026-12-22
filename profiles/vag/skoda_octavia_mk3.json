@@ -30,6 +30,11 @@
         "answer": "Pulling the light dial out one or two steps still turns on the car’s fog lights. Map Off, Front fog, or Front + rear fog in Controls. Each position holds its assigned key or button until you push the dial back in; leave Off unmapped to release it."
       },
       {
+        "signal": "gear_selector",
+        "question": "Is it safe to move the DSG gear selector while playing?",
+        "answer": "Only move the DSG lever out of Park with the engine OFF, ignition ON, and the parking brake firmly engaged on level ground. Never shift out of Park with the engine running. OBD2Joy reads the selector on every polling cycle so + and − taps register quickly. Return the lever to P when finished."
+      },
+      {
         "signal": "light_switch",
         "question": "What does the light switch control in the game?",
         "answer": "The dial to the left of the steering wheel still controls the car’s lights. OBD2Joy reads the selected position, even when Auto changes the lights. Map each position in Controls. The assigned key or button stays held until the position changes. Leave Off unmapped to release it."
@@ -112,6 +117,35 @@
           { "id": "off", "label": "Off", "value": 0 },
           { "id": "front_fog", "label": "Front fog", "value": 1 },
           { "id": "rear_fog", "label": "Front + rear fog", "value": 16 }
+        ]
+      }
+    },
+    "gear_selector": {
+      "label": "Gear selector",
+      "enabled": true,
+      "kind": "selector",
+      "priority": "high",
+      "source": {
+        "type": "uds",
+        "tx": "7E1",
+        "rx": "7E9",
+        "service": "22",
+        "id": "3809",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "selector",
+        "byte_index": 0,
+        "bit_mask": 255,
+        "positions": [
+          { "id": "park", "label": "P", "value": 0 },
+          { "id": "reverse", "label": "R", "value": 1 },
+          { "id": "neutral", "label": "N", "value": 2 },
+          { "id": "drive", "label": "D", "value": 3 },
+          { "id": "sport", "label": "S", "value": 5 },
+          { "id": "manual", "label": "M", "value": 6 },
+          { "id": "shift_up", "label": "Shift up (+)", "value": 10 },
+          { "id": "shift_down", "label": "Shift down (−)", "value": 11 }
         ]
       }
     },
