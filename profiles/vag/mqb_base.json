@@ -100,7 +100,7 @@
         "rx": "77D",
         "service": "22",
         "id": "1810",
-        "expected_frames": 1
+        "expected_frames": 2
       },
       "decode": {
         "type": "numeric",
