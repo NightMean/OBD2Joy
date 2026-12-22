@@ -120,13 +120,12 @@ mod tests {
             sign_byte_index: None,
             sign_negative_val: 1,
         };
-        // Verified MQB frame: 0x0118 = +280 -> * -0.1 = -28.0 deg (Left)
-        let left = decode_signal(&[0x01, 0x18], &spec).unwrap();
-        assert!(matches!(left, DecodedValue::Analog(v) if (v - (-28.0)).abs() < 1e-6));
+        // The third byte is outside the angle field.
+        let left = decode_signal(&[0x03, 0x9F, 0x01], &spec).unwrap();
+        assert!(matches!(left, DecodedValue::Analog(v) if (v - (-92.7)).abs() < 1e-6));
 
-        // Negative raw (-280 = 0xFEE8) -> +28.0 deg (Right)
-        let right = decode_signal(&[0xFE, 0xE8], &spec).unwrap();
-        assert!(matches!(right, DecodedValue::Analog(v) if (v - 28.0).abs() < 1e-6));
+        let right = decode_signal(&[0xFC, 0xD7, 0x01], &spec).unwrap();
+        assert!(matches!(right, DecodedValue::Analog(v) if (v - 80.9).abs() < 1e-6));
     }
 
     #[test]

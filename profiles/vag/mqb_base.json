@@ -10,7 +10,7 @@
     "platform": "VAG MQB",
     "status": "base",
     "contributors": ["NightMean"],
-    "notes": "Shared MQB UDS/OBD-II channels: Power Steering 0x44 (712/77C DID 180B), Engine 0x01 (7E0/7E8 PID 49), ABS/ESC 0x03 (713/77D DID 1810). Compatible with VW Golf 7, Škoda Octavia Mk3, SEAT Leon 3, Audi A3 8V, Passat B8, Tiguan AD1."
+    "notes": "Shared MQB UDS/OBD-II channels: Power Steering 0x44 (712/77C DID 1812), Engine 0x01 (7E0/7E8 PID 49), ABS/ESC 0x03 (713/77D DID 1810). Steering position checked on a Škoda Octavia Mk3 (5E). Verify steering separately on other MQB vehicles such as VW Golf 7, SEAT Leon 3, Audi A3 8V, Passat B8 and Tiguan AD1."
   },
   "identification": {
     "vin_wmi": ["WVW", "WVG", "TMB", "VSS", "WAU"],
@@ -39,7 +39,7 @@
         "tx": "712",
         "rx": "77C",
         "service": "22",
-        "id": "180B",
+        "id": "1812",
         "expected_frames": 1
       },
       "decode": {

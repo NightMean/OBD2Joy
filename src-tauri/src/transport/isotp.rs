@@ -156,11 +156,12 @@ mod tests {
 
     #[test]
     fn parses_mqb_single_frame_steering_response() {
-        let lines = vec!["77C0562180B0118".to_string()];
-        let payload = parse_isotp_uds_response(&lines, "77C", "180B", 0x62).unwrap();
-        assert_eq!(payload, vec![0x01, 0x18]);
-        for malformed in ["77C0662180B0118", "77C0562180B0118F", "77\u{fffd}0562180B0118"] {
-            assert!(parse_isotp_uds_response(&[malformed.into()], "77C", "180B", 0x62).is_none());
+        let lines = vec!["77C06621812FCD701".to_string()];
+        let payload = parse_isotp_uds_response(&lines, "77C", "1812", 0x62).unwrap();
+        assert_eq!(payload, vec![0xFC, 0xD7, 0x01]);
+        assert!(parse_isotp_uds_response(&["77C0562180BFE05".into()], "77C", "1812", 0x62).is_none());
+        for malformed in ["77C06621812FCD7", "77C06621812FCD701F", "77\u{fffd}06621812FCD701"] {
+            assert!(parse_isotp_uds_response(&[malformed.into()], "77C", "1812", 0x62).is_none());
         }
     }
 

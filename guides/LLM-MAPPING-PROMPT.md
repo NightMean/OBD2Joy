@@ -55,7 +55,7 @@ Guide me through Developer Tools in OBD2Joy. If the sidebar entry is missing, he
       "enabled": true,
       "kind": "analog",
       "priority": "high",
-      "source": { "type": "uds", "tx": "712", "rx": "77C", "service": "22", "id": "180B", "expected_frames": 1 },
+      "source": { "type": "uds", "tx": "712", "rx": "77C", "service": "22", "id": "1812", "expected_frames": 1 },
       "decode": { "type": "numeric", "byte_offset": 0, "byte_length": 2, "signed": true, "endian": "big", "scale": -0.1, "bias": 0.0 },
       "range": { "min": -180.0, "max": 180.0, "rest": 0.0, "deadzone": 2.0, "unit": "deg" }
     }

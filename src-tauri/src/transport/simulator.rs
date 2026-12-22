@@ -57,11 +57,12 @@ impl ObdTransport for SimulatorTransport {
             });
         }
 
-        // MQB Power Steering G85 (712 / 180B): signed BE * -0.1 deg
-        if tx == "712" && svc == "22" && id == "180B" {
+        // MQB steering position (712 / 1812). The observed third byte stays at 01.
+        if tx == "712" && svc == "22" && id == "1812" {
             let deg = 145.0 * (t * 1.1).sin();
             let raw = (-deg / 0.1).round() as i16;
-            return Ok(Some(raw.to_be_bytes().to_vec()));
+            let [hi, lo] = raw.to_be_bytes();
+            return Ok(Some(vec![hi, lo, 0x01]));
         }
 
         // OBD-II Accelerator Pedal (7E0 / 01 49): 14.1% idle -> 85% full
