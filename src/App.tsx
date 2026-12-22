@@ -4,6 +4,7 @@ import appIcon from "../assets/icon.svg";
 import { api } from "./api";
 import { lastSetup, outputIssue, previewIssue, rememberSetup } from "./setup";
 import { help } from "./locales/en/help";
+import { connection } from "./locales/en/connection";
 import { HelpPage, type HelpSection } from "./pages/HelpPage";
 import { HelpPopover } from "./components/HelpPopover";
 import { EnableOutput } from "./components/EnableOutput";
@@ -180,7 +181,7 @@ export default function App() {
   const handleScanVehicle = async () => {
     let starting = false;
     setConnecting(true);
-    setTelemetry((prev) => ({ ...prev, error: undefined, status: "Scanning vehicle..." }));
+    setTelemetry((prev) => ({ ...prev, error: undefined, status: connection.connecting }));
     try {
       const report = await api.detectConnectedVehicle({
         portName: selectedPort || undefined,

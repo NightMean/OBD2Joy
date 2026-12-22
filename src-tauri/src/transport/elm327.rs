@@ -243,9 +243,15 @@ impl ObdTransport for Elm327Transport {
             "Opening serial port {} at {} baud",
             self.port_name, self.baud_rate
         );
-        let port = serialport::new(&self.port_name, self.baud_rate)
-            .timeout(Duration::from_millis(50))
-            .open()?;
+        let builder =
+            serialport::new(&self.port_name, self.baud_rate).timeout(Duration::from_millis(50));
+        #[cfg(windows)]
+        let port =
+            super::windows_open::open(&self.port_name, Duration::from_secs(20), move || {
+                Ok(builder.open()?)
+            })?;
+        #[cfg(not(windows))]
+        let port = builder.open()?;
         self.port = Some(port);
         self.current_tx = None;
         self.current_rx = None;
