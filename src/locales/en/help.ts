@@ -42,7 +42,7 @@ export const questions = [
   },
   {
     question: "Why is my adapter missing or unable to connect?",
-    answer: "Check adapter power. Pair Bluetooth in system settings or reconnect the USB cable. Return to Dashboard and select Refresh. On Windows, try the outgoing COM port. Close other diagnostic apps using that port. Check Adapter speed against the manufacturer’s baud setting if the port opens but initialization fails.",
+    answer: "Check adapter power. On Windows, open the pairing notification even if the adapter already appears in Dashboard. Enter the adapter PIN if asked. If the notification disappears, open Bluetooth settings and finish pairing. Select Refresh and choose the outgoing port. Close other diagnostic apps using the adapter. For USB, reconnect the cable. Check Adapter speed against the manufacturer’s instructions if initialization fails.",
     keywords: "no serial ports found pairing busy ELM327 acknowledgement timeout failed",
   },
   {

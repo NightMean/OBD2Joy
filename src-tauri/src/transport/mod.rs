@@ -1,6 +1,8 @@
 pub mod elm327;
 pub mod isotp;
 pub mod simulator;
+#[cfg(any(windows, test))]
+mod windows_open;
 
 use crate::vehicle::schema::TransportConfig;
 use serde::{Deserialize, Serialize};
