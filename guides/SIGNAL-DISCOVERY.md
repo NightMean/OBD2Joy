@@ -15,7 +15,7 @@ To troubleshoot a profile or add a new vehicle, turn on **Settings → Show Deve
 - **TX Header (Request ID):** The 3-character hex address you send a question *to* (for example, `7E0` = Engine ECU on almost all cars, `712` = Power Steering on VAG MQB).
 - **RX Header (Response ID):** The 3-character hex address the ECU replies *from* (usually TX + `8` for standard OBD-II like `7E8`, or TX + `6A` on VAG MQB like `77C`).
 - **OBD-II PID (`service: "01"`):** Standardized 2-hex-char sensor IDs (for example, `49` = Accelerator Pedal Position on most post-2008 cars).
-- **UDS DID (`service: "22"`):** Manufacturer-specific 4-hex-char sensor IDs (for example, `180B` = Steering Wheel Angle on VAG MQB Power Steering).
+- **UDS DID (`service: "22"`):** Manufacturer-specific 4-hex-char sensor IDs (for example, `1812` = steering wheel position on the tested Škoda Octavia Mk3).
 - **Passive CAN (`ATMA`):** Listening to raw broadcast traffic on the CAN bus without sending requests. Works on older non-gateway cars or tapped internal CAN buses; modern gateway cars (like VAG MQB) block raw broadcasts on the OBD-II port.
 
 ---
@@ -41,7 +41,7 @@ Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU 
 ### Step C — Watch Live Byte Changes
 1. Put the responding DIDs into **DIDs / Range** and click **Start Live Watch**.
 2. Slowly turn the steering wheel left and right (or press and release the brake pedal).
-3. Watch the **Live Byte Changes** table — bytes that change are highlighted in amber.
+3. Watch the **Live Byte Changes** table — bytes that change are highlighted in amber. For steering, compare center, a held left turn, a held right turn and center again. On the Octavia Mk3, DID `1812` stayed steady at each position. The first two bytes are a signed big-endian number. Multiply by −0.1 for degrees, with left negative. The third byte was `01` in each capture. DID `180B` could return near zero with the wheel still turned.
 4. **Watch out for false positives:**
    - **Steering torque / velocity:** Jumps while turning and drops back to `0` when you hold the wheel still at 90°. You want **angle**, which stays steady when you hold the wheel turned.
    - **Motor / rotor angle:** Stays offset (e.g., `-80°`) when the wheel is straight. Center should read near `0`.

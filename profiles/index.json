@@ -13,7 +13,7 @@
       "path": "vag/mqb_base.json",
       "schema_version": 1,
       "min_app_version": "0.1.0",
-      "sha256": "51e7fd34788ec084304803dd34fad333756a10d0422cffca66c280d92e05b2a4"
+      "sha256": "640089ff52c82fd122cb2d06472f1a7f40283626a84561cfe73487e7e1fde3bd"
     },
     {
       "id": "vag/skoda_octavia_mk3",
