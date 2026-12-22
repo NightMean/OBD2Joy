@@ -20,6 +20,11 @@
         "answer": "The center console button still locks and unlocks the doors. OBD2Joy reads the locked state, so it works like an on/off toggle switch: locked holds the assigned key or button, and unlocked releases it."
       },
       {
+        "signal": "engine_auto_stop",
+        "question": "How does the Auto Stop button work in the game?",
+        "answer": "The center console button still toggles the car’s Start-Stop system. OBD2Joy reads the button’s amber LED state, so it works like an on/off toggle switch: amber LED on holds the assigned key or button, and off releases it."
+      },
+      {
         "signal": "fog_lights",
         "question": "How do the fog light positions work in the game?",
         "answer": "Pulling the light dial out one or two steps still turns on the car’s fog lights. Map Off, Front fog, or Front + rear fog in Controls. Each position holds its assigned key or button until you push the dial back in; leave Off unmapped to release it."
@@ -63,6 +68,26 @@
         "type": "bitmask",
         "byte_index": 0,
         "bit_mask": 1,
+        "active_low": false
+      }
+    },
+    "engine_auto_stop": {
+      "label": "Auto Stop",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "70E",
+        "rx": "778",
+        "service": "22",
+        "id": "1970",
+        "expected_frames": 2
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 0,
+        "bit_mask": 16,
         "active_low": false
       }
     },
