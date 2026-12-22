@@ -93,7 +93,7 @@ pub fn parse_isotp_uds_response(
             }
             let total_len = (((first[0] & 0x0F) as usize) << 8) | (first[1] as usize);
             payload.extend_from_slice(&first[2..]);
-            // Some profiles intentionally request only the first frame (MQB brake).
+            // Some profiles intentionally request only the first frame.
             // Never join later bytes across a missing or out-of-order frame.
             for (index, cf) in frames.iter().enumerate().skip(1) {
                 if payload.len() >= total_len {

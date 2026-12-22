@@ -24,9 +24,54 @@ pub struct Elm327Transport {
     port: Option<Box<dyn SerialPort>>,
     current_tx: Option<String>,
     current_rx: Option<String>,
+    flow: FlowControl,
     monitoring: bool,
     line_buf: Vec<u8>,
     last_request: Option<Instant>,
+}
+
+#[derive(Default)]
+struct FlowControl {
+    header: Option<String>,
+    enabled: bool,
+    unsupported: bool,
+}
+
+impl FlowControl {
+    // On MQB the response ID does not imply the request ID. The adapter must
+    // acknowledge the first ISO-TP frame on the same physical route as the read.
+    fn select(
+        &mut self,
+        header: Option<&str>,
+        mut send: impl FnMut(&str) -> Result<bool, TransportError>,
+    ) -> Result<(), TransportError> {
+        if self.unsupported {
+            return Ok(());
+        }
+        if self.enabled && self.header.as_deref() != header {
+            if !send("ATFCSM0")? {
+                return Err(TransportError::Other(
+                    "Could not restore automatic flow control. Reconnect the adapter.".into(),
+                ));
+            }
+            self.enabled = false;
+        }
+        let Some(tx) = header else { return Ok(()) };
+        if self.enabled {
+            return Ok(());
+        }
+        if (self.header.is_none() && !send("ATFCSD300000")?)
+            || (self.header.as_deref() != Some(tx) && !send(&format!("ATFCSH{tx}"))?)
+            || !send("ATFCSM1")?
+        {
+            log::warn!("Adapter lacks manual ISO-TP flow control. Multi-frame readings may be intermittent.");
+            self.unsupported = true;
+        } else {
+            self.header = Some(tx.to_owned());
+            self.enabled = true;
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn response_lines(buf: &[u8]) -> Vec<String> {
@@ -104,6 +149,7 @@ impl Elm327Transport {
             port: None,
             current_tx: None,
             current_rx: None,
+            flow: FlowControl::default(),
             monitoring: false,
             line_buf: Vec::with_capacity(256),
             last_request: None,
@@ -144,6 +190,22 @@ impl Elm327Transport {
         }
 
         Ok(response_lines(&buf))
+    }
+
+    fn select_flow(&mut self, header: Option<&str>) -> Result<(), TransportError> {
+        let mut flow = std::mem::take(&mut self.flow);
+        let result = flow.select(header, |cmd| {
+            let reply = self.send_command(cmd, Duration::ZERO)?;
+            match reply.as_slice() {
+                [s] if s.eq_ignore_ascii_case("OK") => Ok(true),
+                [s] if s == "?" => Ok(false),
+                _ => Err(TransportError::Other(
+                    "No flow control acknowledgement. Reconnect the adapter.".into(),
+                )),
+            }
+        });
+        self.flow = flow;
+        result
     }
 
     fn set_headers(&mut self, tx_header: &str, rx_header: &str) -> Result<(), TransportError> {
@@ -187,6 +249,7 @@ impl ObdTransport for Elm327Transport {
         self.port = Some(port);
         self.current_tx = None;
         self.current_rx = None;
+        self.flow = FlowControl::default();
         self.monitoring = false;
         self.line_buf.clear();
 
@@ -238,6 +301,9 @@ impl ObdTransport for Elm327Transport {
             self.stop_passive_monitor()?;
         }
         self.set_headers(tx_header, rx_header)?;
+        let tx = tx_header.to_ascii_uppercase();
+        let physical = expected_frames != 1 && matches!(tx.as_str(), "710" | "712" | "713" | "714");
+        self.select_flow(physical.then_some(tx.as_str()))?;
 
         let svc = service.trim().to_ascii_uppercase();
         let id_clean = id.trim().replace(' ', "").to_ascii_uppercase();
@@ -290,6 +356,7 @@ impl ObdTransport for Elm327Transport {
         can_mask: &str,
     ) -> Result<(), TransportError> {
         policy::filters(can_filter, can_mask).map_err(TransportError::InvalidRequest)?;
+        self.select_flow(None)?;
         self.send_command("ATCAF0", Duration::from_millis(50))?;
         self.send_command("ATAL", Duration::from_millis(50))?;
         if !can_mask.trim().is_empty() {
@@ -338,6 +405,9 @@ impl ObdTransport for Elm327Transport {
     fn close(&mut self) {
         if self.port.is_some() {
             if self.stop_passive_monitor().is_ok() {
+                if let Err(e) = self.select_flow(None) {
+                    log::warn!("Failed to reset flow control on close: {e}");
+                }
                 let _ = self.send_command("ATPC", Duration::from_millis(50));
             }
             self.port = None;
@@ -349,6 +419,34 @@ impl ObdTransport for Elm327Transport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn multi_frame_reads_do_not_leave_flow_control_on_another_module() {
+        let mut flow = FlowControl::default();
+        let mut commands = Vec::new();
+        for header in [Some("712"), Some("713"), Some("713"), None, Some("713")] {
+            flow.select(header, |cmd| {
+                commands.push(cmd.to_owned());
+                Ok(true)
+            })
+            .unwrap();
+        }
+        assert_eq!(
+            commands,
+            [
+                "ATFCSD300000",
+                "ATFCSH712",
+                "ATFCSM1",
+                "ATFCSM0",
+                "ATFCSH713",
+                "ATFCSM1",
+                "ATFCSM0",
+                "ATFCSM1"
+            ]
+        );
+        assert!(flow.select(None, |_| Ok(false)).is_err());
+        assert!(flow.enabled);
+    }
     #[test]
     fn monitor_consumes_buffered_frames_before_reading_more_and_waits_for_prompt() {
         use std::io::Cursor;

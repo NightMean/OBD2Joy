@@ -36,9 +36,9 @@
 
 | Adapter | Connection | Reported update rate |
 | --- | --- | --- |
-| Vgate iCar Pro Bluetooth 5.0 | Bluetooth (SPP) | About 3–5 Hz, user estimate |
+| Vgate iCar Pro Bluetooth 5.0 | Bluetooth (SPP) | 3.4–4.0 Hz in Windows preview |
 
-The estimated rate still needs a repeat test in the car. Update rates vary with the vehicle, profile and connection.
+The Vgate readings were sampled over 30 seconds with steering, accelerator and brake enabled. Rates vary with the vehicle, profile and connection. A single sensor can update much faster than the complete set.
 
 **What does Hz mean?** OBD2Joy counts completed controller updates per second. One update can include several vehicle readings. At 5 Hz, updates are about 200 ms apart. At 3 Hz, they are about 333 ms apart. Steering may feel uneven at that speed. Individual sensors can update less often. The counter cannot measure the full delay between moving the wheel and seeing the game respond.
 
@@ -88,7 +88,7 @@ Check power and pairing, then select **Refresh** on Dashboard. On Windows, try t
 
 ### Why is the polling rate low? Would another adapter help?
 
-The vehicle response times, number of requests and connection all affect Hz. Look for missing readings in preview and connection errors in **Logs**. Changing the game preset leaves vehicle polling unchanged. To compare adapters, keep the same vehicle, computer and profile. Change one thing at a time.
+The vehicle response times, number of requests and connection all affect Hz. Each switch between modules also takes time. Look for missing readings in preview and connection errors in **Logs**. For MQB vehicles, the adapter must support ISO-TP flow control with a custom address to receive multi-part brake readings reliably. Changing the game preset leaves vehicle polling unchanged. To compare adapters, keep the same vehicle, computer and profile. Change one thing at a time.
 
 ### Why does preview work but the game ignores my controls?
 
