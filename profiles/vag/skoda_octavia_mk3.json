@@ -20,6 +20,11 @@
         "answer": "The center console button still locks and unlocks the doors. OBD2Joy reads the locked state, so it works like an on/off toggle switch: locked holds the assigned key or button, and unlocked releases it."
       },
       {
+        "signal": "fog_lights",
+        "question": "How do the fog light positions work in the game?",
+        "answer": "Pulling the light dial out one or two steps still turns on the car’s fog lights. Map Off, Front fog, or Front + rear fog in Controls. Each position holds its assigned key or button until you push the dial back in; leave Off unmapped to release it."
+      },
+      {
         "signal": "light_switch",
         "question": "What does the light switch control in the game?",
         "answer": "The dial to the left of the steering wheel still controls the car’s lights. OBD2Joy reads the selected position, even when Auto changes the lights. Map each position in Controls. The assigned key or button stays held until the position changes. Leave Off unmapped to release it."
@@ -59,6 +64,30 @@
         "byte_index": 0,
         "bit_mask": 1,
         "active_low": false
+      }
+    },
+    "fog_lights": {
+      "label": "Fog lights",
+      "enabled": true,
+      "kind": "selector",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "70E",
+        "rx": "778",
+        "service": "22",
+        "id": "1943",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "selector",
+        "byte_index": 2,
+        "bit_mask": 255,
+        "positions": [
+          { "id": "off", "label": "Off", "value": 0 },
+          { "id": "front_fog", "label": "Front fog", "value": 1 },
+          { "id": "rear_fog", "label": "Front + rear fog", "value": 16 }
+        ]
       }
     },
     "light_switch": {
