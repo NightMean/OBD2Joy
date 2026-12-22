@@ -308,8 +308,7 @@ impl ObdTransport for Elm327Transport {
         }
         self.set_headers(tx_header, rx_header)?;
         let tx = tx_header.to_ascii_uppercase();
-        let physical =
-            expected_frames != 1 && matches!(tx.as_str(), "70E" | "710" | "712" | "713" | "714");
+        let physical = expected_frames != 1 && tx != "7DF";
         self.select_flow(physical.then_some(tx.as_str()))?;
 
         let svc = service.trim().to_ascii_uppercase();
