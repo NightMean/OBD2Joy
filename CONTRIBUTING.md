@@ -37,11 +37,15 @@ This synthetic `decode` example illustrates the format. Obtain the actual source
 }
 ```
 
-The decoder compares the byte at the zero-based index after applying the mask, without shifting bits. Use unique masked values and stable lowercase IDs across profiles even when the raw codes differ. Include neutral if the vehicle reports it. An unknown code or a short payload clears the previous reading. The existing passive CAN timeout also applies. A control that only reports neutral cannot identify individual gears.
+The decoder reads one byte at the zero-based index by default. Set `byte_length` to 2 for a two-byte position, most significant byte first. It applies the mask without shifting bits. The [Octavia light switch](profiles/vag/skoda_octavia_mk3.json) uses both bytes to distinguish `10 00` (parking lights, 4096) from `00 10` (dipped headlights, 16).
+
+Use unique masked values and stable lowercase IDs across profiles even when the raw codes differ. Include neutral if the vehicle reports it. An unknown code or a short payload clears the previous reading. The existing passive CAN timeout also applies. A control that only reports neutral cannot identify individual gears.
 
 ## Read-only checks
 
 Use OBD service `01` with a two-digit PID on `7E0/7E8`, or UDS `22` with a four-digit DID on a [permitted address pair](src-tauri/src/vehicle/policy.rs). New active routes require a reviewed change to the Rust policy. The adapter settings and frame counts are restricted. Profiles cannot provide arbitrary commands. The app reserves the VIN query for detection.
+
+Central electrics on `70E/778` permits only the verified light switch read `22 1943`. Use one expected frame, or zero for automatic detection. Confirm each position and return to the starting position before adding it to a different model.
 
 Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repository root. CI uses the same Rust loader and read policy as the app, including inherited and disabled signals. Passing this check does not verify a physical sensor or a vehicle model.
 

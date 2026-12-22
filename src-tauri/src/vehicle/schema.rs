@@ -227,12 +227,18 @@ fn default_expected_frames() -> u8 {
     1
 }
 
+fn default_selector_length() -> usize {
+    1
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SignalDecode {
     Selector {
         byte_index: usize,
-        bit_mask: u8,
+        #[serde(default = "default_selector_length")]
+        byte_length: usize,
+        bit_mask: u16,
         positions: Vec<SelectorPosition>,
     },
     Numeric {
@@ -269,7 +275,7 @@ pub enum SignalDecode {
 pub struct SelectorPosition {
     pub id: String,
     pub label: String,
-    pub value: u8,
+    pub value: u16,
 }
 
 fn default_endian() -> Endianness {

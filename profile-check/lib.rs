@@ -117,8 +117,8 @@ fn recorded_samples_match_the_resolved_profiles() {
                 let matches = match reading {
                     Some(DecodedValue::Analog(value)) => expected.as_f64().is_some_and(|v| (value - v).abs() < 1e-5),
                     Some(DecodedValue::Digital(value)) => expected.as_bool() == Some(value),
-                    Some(DecodedValue::Selector(value)) | Some(DecodedValue::RotaryRaw(value)) =>
-                        expected.as_u64() == Some(value.into()),
+                    Some(DecodedValue::Selector(value)) => expected.as_u64() == Some(value.into()),
+                    Some(DecodedValue::RotaryRaw(value)) => expected.as_u64() == Some(value.into()),
                     None => false,
                 };
                 assert!(matches, "{id} {key}: expected {expected}, got {reading:?}");

@@ -318,8 +318,11 @@ impl ControllerRuntime {
                                 DecodedValue::Digital(b) => {
                                     digital_map.insert(k.clone(), b);
                                 }
-                                DecodedValue::Selector(r) | DecodedValue::RotaryRaw(r) => {
-                                    analog_map.insert(k.clone(), r as f64);
+                                DecodedValue::Selector(r) => {
+                                    analog_map.insert(k.clone(), f64::from(r));
+                                }
+                                DecodedValue::RotaryRaw(r) => {
+                                    analog_map.insert(k.clone(), f64::from(r));
                                 }
                             }
                         }

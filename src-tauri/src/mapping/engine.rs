@@ -55,7 +55,7 @@ impl BindingRule {
         }
     }
 
-    fn selector_value(&self, profile: &VehicleProfile) -> Option<u8> {
+    fn selector_value(&self, profile: &VehicleProfile) -> Option<u16> {
         if matches!(self.target, BindingTarget::GamepadAxis { .. }) {
             return None;
         }
@@ -454,6 +454,35 @@ mod tests {
             let frame = engine.evaluate(&values, &profile, Instant::now());
             assert_eq!(frame.keyboard_keys.contains("Digit1"), first);
             assert_eq!(frame.gamepad_buttons.contains(&GamepadButton::B), second);
+        }
+    }
+
+    #[test]
+    fn octavia_light_switch_distinguishes_the_same_bit_in_each_byte() {
+        use crate::vehicle::decoder::decode_signal;
+        let profile = load_octavia();
+        let mut engine = MappingEngine::new(serde_json::from_str(
+            r#"{"id":"test","name":"Lights","bindings":[
+            {"id":"park","signal":"light_switch","mode":"selector_hold","position":"parking_lights",
+             "target":{"type":"keyboard_key","key":"KeyL"}},
+            {"id":"dip","signal":"light_switch","mode":"selector_hold","position":"dipped_headlights",
+             "target":{"type":"gamepad_button","button":"b"}}
+        ]}"#,
+        ).unwrap());
+        for (bytes, parking, dipped) in [
+            (&[16, 0][..], true, false),
+            (&[0, 16], false, true),
+            (&[16], false, false),
+            (&[16, 16], false, false),
+            (&[1, 0], false, false),
+        ] {
+            let values = decode_signal(bytes, &profile.signals["light_switch"].decode)
+                .map(|v| ("light_switch".into(), v))
+                .into_iter()
+                .collect();
+            let frame = engine.evaluate(&values, &profile, Instant::now());
+            assert_eq!(frame.keyboard_keys.contains("KeyL"), parking);
+            assert_eq!(frame.gamepad_buttons.contains(&GamepadButton::B), dipped);
         }
     }
 

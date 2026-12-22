@@ -4,7 +4,7 @@ use super::schema::{Endianness, SignalDecode};
 pub enum DecodedValue {
     Analog(f64),
     Digital(bool),
-    Selector(u8),
+    Selector(u16),
     RotaryRaw(u8),
 }
 
@@ -40,10 +40,17 @@ pub fn decode_signal(payload: &[u8], spec: &SignalDecode) -> Option<DecodedValue
         }
         SignalDecode::Selector {
             byte_index,
+            byte_length,
             bit_mask,
             positions,
         } => {
-            let code = payload.get(*byte_index)? & bit_mask;
+            let end = byte_index.checked_add(*byte_length)?;
+            let raw = match payload.get(*byte_index..end)? {
+                [byte] => u16::from(*byte),
+                [hi, lo] => u16::from_be_bytes([*hi, *lo]),
+                _ => return None,
+            };
+            let code = raw & bit_mask;
             positions
                 .iter()
                 .any(|p| p.value == code)
