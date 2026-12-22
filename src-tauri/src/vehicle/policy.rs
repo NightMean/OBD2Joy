@@ -21,20 +21,19 @@ pub fn profile_id(id: &str) -> bool {
 }
 
 // Valid CAN IDs can address non-diagnostic systems. Review new physical routes in code.
-pub fn route(tx: &str, rx: &str) -> Result<(), String> {
+pub fn read(tx: &str, rx: &str, service: &str, id: &str, frames: u8) -> Result<(), String> {
     match (
         tx.to_ascii_uppercase().as_str(),
         rx.to_ascii_uppercase().as_str(),
     ) {
-        ("7E0", "7E8") | ("710", "77A") | ("712", "77C") | ("713", "77D") | ("714", "77E") => {
-            Ok(())
+        ("70E", "778") => {
+            if service != "22" || id != "1943" || frames > 1 {
+                return Err("Central electrics only supports the light switch read (22 1943, 0 or 1 expected frames).".into());
+            }
         }
-        _ => Err("Unsupported diagnostic TX/RX pair. Choose an approved route.".into()),
+        ("7E0", "7E8") | ("710", "77A") | ("712", "77C") | ("713", "77D") | ("714", "77E") => {}
+        _ => return Err("Unsupported diagnostic TX/RX pair. Choose an approved route.".into()),
     }
-}
-
-pub fn read(tx: &str, rx: &str, service: &str, id: &str, frames: u8) -> Result<(), String> {
-    route(tx, rx)?;
     let valid = match service {
         "01" => tx.eq_ignore_ascii_case("7E0") && hex(id, 2),
         "22" => hex(id, 4),
@@ -132,14 +131,20 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
             (
                 SignalKind::Selector,
                 SignalDecode::Selector {
+                    byte_length,
                     bit_mask,
                     positions,
                     ..
                 },
             ) => {
-                if *bit_mask == 0 || positions.is_empty() {
+                if !matches!(*byte_length, 1 | 2) || (*byte_length == 1 && *bit_mask > 255) {
                     return Err(format!(
-                        "{name}: expected a nonzero mask and at least one selector position."
+                        "{name}: expected a one- or two-byte selector and a matching mask, got {byte_length} bytes and mask {bit_mask}."
+                    ));
+                }
+                if *bit_mask == 0 || positions.is_empty() || positions.len() > 256 {
+                    return Err(format!(
+                        "{name}: expected a nonzero mask and 1–256 selector positions."
                     ));
                 }
                 let mut ids = std::collections::HashSet::new();
@@ -239,12 +244,17 @@ mod tests {
             ("712", "77C", "22", "180B", 16),
             ("712", "77C\r", "22", "180B", 1),
             ("123", "77C", "22", "180B", 1),
+            ("70e", "778", "22", "1944", 1),
+            ("70E", "778", "2E", "1943", 1),
+            ("70E", "778", "22", "1943", 2),
+            ("70E", "77A", "22", "1943", 1),
             ("7E0", "7E8", "01", "49\n", 1),
             ("7DF", "7E8", "09", "02", 0),
         ] {
             assert!(read(tx, rx, service, id, frames).is_err());
         }
         assert!(read("712", "77c", "22", "180b", 1).is_ok());
+        assert!(read("70e", "778", "22", "1943", 0).is_ok());
         assert!(filters("123", "70\r").is_err());
         for (timing, timeout) in [("ATAT2\r", "19"), ("ATAT2", "1\n")] {
             assert!(transport(&TransportConfig {

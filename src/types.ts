@@ -77,7 +77,7 @@ export interface SignalDefinition {
         scale: number;
         bias: number;
       }
-    | { type: "selector"; byte_index: number; bit_mask: number; positions: SelectorPosition[] }
+    | { type: "selector"; byte_index: number; byte_length?: 1 | 2; bit_mask: number; positions: SelectorPosition[] }
     | { type: "bitmask"; byte_index: number; bit_mask: number; active_low: boolean }
     | { type: "rotary_counter"; byte_index: number; pulse_ms: number };
   range?: SignalRange;

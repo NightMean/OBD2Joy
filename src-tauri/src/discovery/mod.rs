@@ -53,7 +53,7 @@ pub struct SnifferDiffEvent {
 }
 
 /// Parse comma-separated DIDs or hex ranges like `1800-1820,F187`.
-pub fn parse_did_list(spec: &str) -> Result<Vec<String>, String> {
+fn approved_dids(tx: &str, rx: &str, spec: &str) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     for part in spec.split(',') {
         let p = part.trim().to_ascii_uppercase();
@@ -84,12 +84,14 @@ pub fn parse_did_list(spec: &str) -> Result<Vec<String>, String> {
     if out.is_empty() || out.len() > 256 {
         return Err("Choose between 1 and 256 DIDs.".into());
     }
+    for did in &out {
+        policy::read(tx, rx, "22", did, 0)?;
+    }
     Ok(out)
 }
 
 pub fn run_uds_scan(req: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
-    policy::route(&req.tx_header, &req.rx_header)?;
-    let dids = parse_did_list(&req.did_spec)?;
+    let dids = approved_dids(&req.tx_header, &req.rx_header, &req.did_spec)?;
     let mut transport: Box<dyn ObdTransport> = if req.simulate {
         Box::new(SimulatorTransport::new())
     } else {
@@ -153,8 +155,7 @@ impl SnifferHandle {
             policy::filters(&req.can_filter, &req.can_mask)?;
             Vec::new()
         } else {
-            policy::route(&req.tx_header, &req.rx_header)?;
-            parse_did_list(&req.did_spec)?
+            approved_dids(&req.tx_header, &req.rx_header, &req.did_spec)?
         };
         let stop_flag = Arc::new(AtomicBool::new(false));
         let stop_clone = Arc::clone(&stop_flag);

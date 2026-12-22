@@ -284,6 +284,10 @@ mod tests {
         let id = "vag/skoda_octavia_mk3";
         let mut child = repo.raw[id].clone();
         child.profile.transport = None;
+        // Isolate the synthetic pedal from the model's own diagnostic inputs.
+        for signal in child.profile.signals.values_mut() {
+            signal.enabled = false;
+        }
         let mut pedal = repo.resolve(id).unwrap().profile.signals["accelerator"].clone();
         pedal.kind = SignalKind::Digital;
         child.profile.signals.insert("pedal".into(), pedal.clone());

@@ -170,10 +170,18 @@
               "type": "object",
               "required": ["type", "byte_index", "bit_mask", "positions"],
               "additionalProperties": false,
+              "if": { "required": ["byte_length"], "properties": { "byte_length": { "const": 2 } } },
+              "else": {
+                "properties": {
+                  "bit_mask": { "maximum": 255 },
+                  "positions": { "items": { "properties": { "value": { "maximum": 255 } } } }
+                }
+              },
               "properties": {
                 "type": { "const": "selector" },
                 "byte_index": { "type": "integer", "minimum": 0 },
-                "bit_mask": { "type": "integer", "minimum": 1, "maximum": 255 },
+                "byte_length": { "type": "integer", "enum": [1, 2], "default": 1, "description": "Two-byte selectors use the most significant byte first." },
+                "bit_mask": { "type": "integer", "minimum": 1, "maximum": 65535 },
                 "positions": {
                   "type": "array",
                   "minItems": 1,
@@ -185,7 +193,7 @@
                     "properties": {
                       "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
                       "label": { "type": "string", "pattern": "\\S" },
-                      "value": { "type": "integer", "minimum": 0, "maximum": 255 }
+                      "value": { "type": "integer", "minimum": 0, "maximum": 65535 }
                     }
                   }
                 }

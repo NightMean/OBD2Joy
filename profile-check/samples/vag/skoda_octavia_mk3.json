@@ -1,4 +1,8 @@
 [
+  { "signal": "light_switch", "bytes": [1, 0, 0, 0], "expected": 256 },
+  { "signal": "light_switch", "bytes": [0, 1, 0, 0], "expected": 1 },
+  { "signal": "light_switch", "bytes": [16, 0, 0, 0], "expected": 4096 },
+  { "signal": "light_switch", "bytes": [0, 16, 0, 0], "expected": 16 },
   { "signal": "steering_angle", "bytes": [3, 159, 1], "expected": -92.7 },
   { "signal": "steering_angle", "bytes": [252, 215, 1], "expected": 80.9 },
   { "signal": "steering_angle", "bytes": [255, 238, 1], "expected": 1.8 },

@@ -15,6 +15,11 @@
     "notes": "Verified on Škoda Octavia Mk3 5E (EA288 TDI) with Vgate iCar Pro BT 5.0.",
     "tips": [
       {
+        "signal": "light_switch",
+        "question": "What does the light switch control in the game?",
+        "answer": "The dial to the left of the steering wheel still controls the car’s lights. OBD2Joy reads the selected position, even when Auto changes the lights. Map each position in Controls. The assigned key or button stays held until the position changes. Leave Off unmapped to release it."
+      },
+      {
         "signal": "brake",
         "question": "Why does the brake gauge stay below 100%?",
         "answer": "The gauge uses 35 bar as full travel. The test notes suggest a game calibration of about 15–20 bar with the engine off. Check the reading in preview before adjusting your game."
@@ -30,5 +35,32 @@
       { "tx": "714", "rx": "77E", "did": "F187", "prefix": "5E0", "label": "Instrument Cluster 0x17 (Octavia 5E)" }
     ]
   },
-  "signals": {}
+  "signals": {
+    "light_switch": {
+      "label": "Light switch",
+      "enabled": true,
+      "kind": "selector",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "70E",
+        "rx": "778",
+        "service": "22",
+        "id": "1943",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "selector",
+        "byte_index": 0,
+        "byte_length": 2,
+        "bit_mask": 65535,
+        "positions": [
+          { "id": "off", "label": "Off", "value": 256 },
+          { "id": "auto", "label": "Auto", "value": 1 },
+          { "id": "parking_lights", "label": "Parking lights", "value": 4096 },
+          { "id": "dipped_headlights", "label": "Dipped headlights", "value": 16 }
+        ]
+      }
+    }
+  }
 }
