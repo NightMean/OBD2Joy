@@ -15,6 +15,11 @@
     "notes": "Verified on Škoda Octavia Mk3 5E (EA288 TDI) with Vgate iCar Pro BT 5.0.",
     "tips": [
       {
+        "signal": "central_lock",
+        "question": "How does the central lock button work in the game?",
+        "answer": "The center console button still locks and unlocks the doors. OBD2Joy reads the locked state, so it works like an on/off toggle switch: locked holds the assigned key or button, and unlocked releases it."
+      },
+      {
         "signal": "light_switch",
         "question": "What does the light switch control in the game?",
         "answer": "The dial to the left of the steering wheel still controls the car’s lights. OBD2Joy reads the selected position, even when Auto changes the lights. Map each position in Controls. The assigned key or button stays held until the position changes. Leave Off unmapped to release it."
@@ -36,6 +41,26 @@
     ]
   },
   "signals": {
+    "central_lock": {
+      "label": "Central lock",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "70E",
+        "rx": "778",
+        "service": "22",
+        "id": "1958",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 0,
+        "bit_mask": 1,
+        "active_low": false
+      }
+    },
     "light_switch": {
       "label": "Light switch",
       "enabled": true,
