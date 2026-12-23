@@ -32,6 +32,8 @@ export const api = {
   exportVehicleProfile: (profile: VehicleProfile) => invoke<string>("export_vehicle_profile", { profile }),
   importUserProfileJson: (rawJson: string) =>
     invoke<string>("import_user_profile_json", { rawJson }),
+  removeUserProfile: (id: string) =>
+    invoke<boolean>("remove_user_profile", { id }),
   openBluetoothSettings: () => invoke<void>("open_bluetooth_settings"),
   listSerialPorts: () => invoke<SerialPortInfo[]>("list_serial_ports"),
 

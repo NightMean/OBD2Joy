@@ -106,9 +106,12 @@ fn directory(
 // the whole layer so children can precede their parents in directory order.
 fn overlay(repo: &mut ProfileRepository, layer: ProfileRepository, warnings: &mut Vec<String>) {
     let previous = repo.clone();
-    for (id, value) in layer.raw {
+    for (id, mut value) in layer.raw {
         match compatible(&value.profile) {
             Ok(()) => {
+                if value.layer == ProfileLayer::User && previous.raw.contains_key(&id) {
+                    value.overrides_catalog = true;
+                }
                 repo.raw.insert(id, value);
             }
             Err(e) => warnings.push(format!("{id}: {e}")),
@@ -215,6 +218,117 @@ pub fn save_local(
     repo.resolve_all().map_err(|e| e.to_string())?;
     atomic_write(&path, body.as_bytes())?;
     Ok(body)
+}
+
+#[derive(Deserialize)]
+struct ProfileIdOnly {
+    id: String,
+}
+
+fn find_user_profile_files(user_dir: &Path, target_id: &str) -> Result<Vec<std::path::PathBuf>, String> {
+    if !user_dir.exists() {
+        return Ok(Vec::new());
+    }
+    let mut matched = Vec::new();
+    let mut stack = vec![user_dir.to_path_buf()];
+    while let Some(current) = stack.pop() {
+        let entries = fs::read_dir(&current).map_err(|e| e.to_string())?;
+        for entry in entries {
+            let path = entry.map_err(|e| e.to_string())?.path();
+            if path.is_dir() {
+                if current == user_dir && path.file_name().and_then(|n| n.to_str()) == Some("schema") {
+                    continue;
+                }
+                stack.push(path);
+                continue;
+            }
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if (current == user_dir && file_name == "index.json") || file_name.ends_with(".schema.json") {
+                continue;
+            }
+            if let Ok(text) = fs::read_to_string(&path) {
+                if let Ok(parsed) = serde_json::from_str::<ProfileIdOnly>(&text) {
+                    if parsed.id == target_id {
+                        matched.push(path);
+                    }
+                }
+            }
+        }
+    }
+    Ok(matched)
+}
+
+/// Remove a user-layer profile by ID. Returns `Ok(true)` if a catalog (bundled/synced/retained)
+/// profile with the same ID is restored underneath, or `Ok(false)` if it was a standalone local profile.
+pub fn remove_local(bundled: &Path, data: &Path, id: &str) -> Result<bool, String> {
+    if !policy::profile_id(id) {
+        return Err(format!("Invalid vehicle ID '{id}'."));
+    }
+    let user_dir = data.join("user_profiles");
+    let matched = find_user_profile_files(&user_dir, id)?;
+    if matched.is_empty() {
+        return Err(format!("No local profile found for '{id}'."));
+    }
+
+    // Build the catalog layers without user profiles to see whether a catalog version sits underneath.
+    let mut warnings = Vec::new();
+    let mut catalog = ProfileRepository::new();
+    overlay(
+        &mut catalog,
+        directory(bundled, ProfileLayer::Bundled, &mut warnings)?,
+        &mut warnings,
+    );
+    let synced = match saved(data)
+        .and_then(|snapshot| snapshot.map(|s| from_snapshot(&s, data)).transpose())
+    {
+        Ok(value) => value,
+        Err(_) => None,
+    };
+    let synced_layer = match synced {
+        Some(repo) => repo,
+        None => directory(&data.join("synced_profiles"), ProfileLayer::Synced, &mut warnings)?,
+    };
+    overlay(&mut catalog, synced_layer, &mut warnings);
+    let restored_catalog = catalog.raw.contains_key(id);
+
+    // Ensure no other valid local profile becomes unresolvable after removing `id`.
+    let current_user = directory(&user_dir, ProfileLayer::User, &mut Vec::new())?;
+    let mut after = catalog;
+    for (other_id, lp) in &current_user.raw {
+        if other_id != id {
+            after.raw.insert(other_id.clone(), lp.clone());
+        }
+    }
+    for other_id in current_user.raw.keys() {
+        if other_id == id {
+            continue;
+        }
+        if let Err(err) = after.resolve(other_id) {
+            return Err(format!(
+                "Cannot remove '{id}' because local profile '{other_id}' depends on it ({err})."
+            ));
+        }
+    }
+
+    for path in &matched {
+        fs::remove_file(path).map_err(|e| format!("Failed to remove local profile '{id}': {e}"))?;
+        // Clean up empty nested vendor folders under user_profiles/.
+        let mut parent = path.parent();
+        while let Some(dir) = parent {
+            if dir == user_dir {
+                break;
+            }
+            if fs::remove_dir(dir).is_err() {
+                break;
+            }
+            parent = dir.parent();
+        }
+    }
+
+    Ok(restored_catalog)
 }
 
 fn digest(text: &str) -> String {
@@ -453,5 +567,78 @@ mod tests {
             ..ok_entry
         };
         assert!(!is_profile_compatible(&newer_schema, &app_ver).unwrap());
+    }
+
+    #[test]
+    fn remove_local_restores_catalog_deletes_standalone_and_blocks_dependent_child() {
+        let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles");
+        let data = std::env::temp_dir().join(format!(
+            "obdjoy-remove-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&data).unwrap();
+
+        let id = "vag/skoda_octavia_mk3";
+        let repo = installed(&bundled, &data, &mut Vec::new()).unwrap();
+        let original = repo.resolve(id).unwrap();
+        assert_eq!(original.layer, ProfileLayer::Bundled);
+        assert!(!original.overrides_catalog);
+
+        // Saving a local override sets overrides_catalog = true.
+        let mut overridden = original.profile.clone();
+        overridden.meta.model = "Local Octavia Override".into();
+        save_local(&bundled, &data, overridden).unwrap();
+        let active = installed(&bundled, &data, &mut Vec::new())
+            .unwrap()
+            .resolve(id)
+            .unwrap();
+        assert_eq!(active.layer, ProfileLayer::User);
+        assert!(active.overrides_catalog);
+        assert_eq!(active.profile.meta.model, "Local Octavia Override");
+
+        // Removing the override restores the catalog profile underneath.
+        assert_eq!(remove_local(&bundled, &data, id).unwrap(), true);
+        let restored = installed(&bundled, &data, &mut Vec::new())
+            .unwrap()
+            .resolve(id)
+            .unwrap();
+        assert_eq!(restored.layer, ProfileLayer::Bundled);
+        assert!(!restored.overrides_catalog);
+        assert_eq!(restored.profile.meta.model, original.profile.meta.model);
+
+        // Removing a catalog-only profile or invalid ID fails cleanly.
+        assert!(remove_local(&bundled, &data, id).is_err());
+        assert!(remove_local(&bundled, &data, "../escape").is_err());
+
+        // Standalone local base + dependent child: base cannot be removed while child depends on it.
+        let mut custom_base = original.profile.clone();
+        custom_base.id = "custom/test_base".into();
+        custom_base.extends = None;
+        save_local(&bundled, &data, custom_base).unwrap();
+
+        let mut custom_child = original.profile.clone();
+        custom_child.id = "custom/test_child".into();
+        custom_child.extends = Some("custom/test_base".into());
+        save_local(&bundled, &data, custom_child).unwrap();
+
+        let loaded_base = installed(&bundled, &data, &mut Vec::new())
+            .unwrap()
+            .resolve("custom/test_base")
+            .unwrap();
+        assert!(!loaded_base.overrides_catalog);
+        assert!(remove_local(&bundled, &data, "custom/test_base").is_err());
+
+        // Removing child first succeeds (standalone -> Ok(false)), then removing base succeeds.
+        assert_eq!(remove_local(&bundled, &data, "custom/test_child").unwrap(), false);
+        assert_eq!(remove_local(&bundled, &data, "custom/test_base").unwrap(), false);
+        let final_repo = installed(&bundled, &data, &mut Vec::new()).unwrap();
+        assert!(!final_repo.raw.contains_key("custom/test_child"));
+        assert!(!final_repo.raw.contains_key("custom/test_base"));
+
+        fs::remove_dir_all(data).unwrap();
     }
 }

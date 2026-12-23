@@ -18,7 +18,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use sync::github_profiles::{
-    sync_profiles_from_github, ProfileSyncReport, installed, save_local,
+    sync_profiles_from_github, ProfileSyncReport, installed, remove_local, save_local,
 };
 use tauri::{AppHandle, Manager, State};
 use transport::elm327::Elm327Transport;
@@ -216,6 +216,27 @@ fn import_user_profile_json(
         format!("Imported local profile '{id}'."),
     );
     Ok(id)
+}
+
+#[tauri::command]
+fn remove_user_profile(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<bool, String> {
+    let _guard = state
+        .catalog
+        .try_lock()
+        .map_err(|_| "A vehicle update is in progress.")?;
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let restored = remove_local(&resolve_resource_dir(&app, "profiles"), &data, &id)?;
+    let msg = if restored {
+        format!("Removed local override for '{id}'; restored catalog version.")
+    } else {
+        format!("Removed local profile '{id}'.")
+    };
+    state.logs.push(Some(&app), LogLevel::Info, "profiles", msg);
+    Ok(restored)
 }
 
 #[tauri::command]
@@ -419,6 +440,7 @@ pub fn run() {
             list_presets,
             save_user_preset,
             import_user_profile_json,
+            remove_user_profile,
             export_vehicle_profile,
             list_serial_ports,
             open_bluetooth_settings,

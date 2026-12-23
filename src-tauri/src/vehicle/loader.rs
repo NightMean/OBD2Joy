@@ -39,6 +39,7 @@ pub struct LoadedProfile {
     pub profile: VehicleProfile,
     pub layer: ProfileLayer,
     pub source_path: PathBuf,
+    pub overrides_catalog: bool,
 }
 
 /// Manages layered vehicle profile directories and resolves `extends` inheritance.
@@ -137,6 +138,7 @@ impl ProfileRepository {
                 profile,
                 layer,
                 source_path: path,
+                overrides_catalog: false,
             },
         );
         Ok(())
@@ -236,6 +238,7 @@ impl ProfileRepository {
             profile: merged,
             layer: child.layer,
             source_path: child.source_path.clone(),
+            overrides_catalog: child.overrides_catalog,
         })
     }
 }
