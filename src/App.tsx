@@ -283,6 +283,13 @@ export default function App() {
     return id;
   };
 
+  const handleRemoveUserProfile = async (id: string) => {
+    if (telemetry.running) throw new Error("Disconnect before removing a vehicle profile.");
+    const restored = await api.removeUserProfile(id);
+    await loadProfiles();
+    return restored;
+  };
+
   const handleClearLogs = async () => {
     await api.clearLogs().catch(() => {});
     setLogs([]);
@@ -434,6 +441,7 @@ export default function App() {
               }}
               onSyncProfiles={handleSyncProfiles}
               onImportProfileJson={handleImportProfileJson}
+              onRemoveUserProfile={handleRemoveUserProfile}
             />
           )}
 

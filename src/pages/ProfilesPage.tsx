@@ -1,7 +1,7 @@
 import { VehicleTips } from "../components/VehicleTips";
 import { api } from "../api";
 import { useMemo, useRef, useState } from "react";
-import { CloudDownload, Download, Upload, Check, Sliders, ChevronDown, ChevronRight } from "lucide-react";
+import { CloudDownload, Download, Upload, Check, Sliders, ChevronDown, ChevronRight, RotateCcw, Trash2 } from "lucide-react";
 import { TestedTransmissions } from "../components/TestedTransmissions";
 import { vehicles } from "../locales/en/vehicles";
 import { searchTerms } from "../search";
@@ -14,6 +14,7 @@ interface Props {
   onConfigureControls: (id: string) => void;
   onSyncProfiles: () => Promise<ProfileSyncReport>;
   onImportProfileJson: (rawJson: string) => Promise<string>;
+  onRemoveUserProfile: (id: string) => Promise<boolean>;
 }
 
 export function ProfilesPage({
@@ -23,6 +24,7 @@ export function ProfilesPage({
   onConfigureControls,
   onSyncProfiles,
   onImportProfileJson,
+  onRemoveUserProfile,
 }: Props) {
   const [query, setQuery] = useState("");
   const [makeFilter, setMakeFilter] = useState("all");
@@ -35,6 +37,7 @@ export function ProfilesPage({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<{ id: string; text: string; local: boolean } | null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -64,6 +67,7 @@ export function ProfilesPage({
 
   const handleSync = async () => {
     setSyncReport(null);
+    setConfirmRemoveId(null);
     setSyncing(true);
     setError(null);
     setNotice(null);
@@ -99,6 +103,7 @@ export function ProfilesPage({
     setError(null);
     setNotice(null);
     setPending(null);
+    setConfirmRemoveId(null);
     setSyncReport(null);
     if (file.size > 2 * 1024 * 1024) return setError(vehicles.tooLarge);
     try {
@@ -118,11 +123,28 @@ export function ProfilesPage({
     setBusy(true);
     setError(null);
     setNotice(null);
+    setConfirmRemoveId(null);
     setSyncReport(null);
     try {
       setNotice(vehicles.exported(await api.exportVehicleProfile(inspected.profile)));
     } catch (e) { setError(String(e)); }
     finally { setBusy(false); }
+  };
+
+  const handleRemoveLocal = async (id: string) => {
+    setBusy(true);
+    setConfirmRemoveId(null);
+    setError(null);
+    setNotice(null);
+    setSyncReport(null);
+    try {
+      const restored = await onRemoveUserProfile(id);
+      setNotice(restored ? vehicles.resetDone(id) : vehicles.removedDone(id));
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -177,7 +199,7 @@ export function ProfilesPage({
             <Upload size={14} />
             Import JSON
           </button>
-          <button className="btn btn-primary" disabled={syncing || busy || !!pending} onClick={handleSync}>
+          <button className="btn btn-primary" disabled={syncing || busy || !!pending || !!confirmRemoveId} onClick={handleSync}>
             <CloudDownload size={14} />
             {syncing ? "Syncing..." : "Sync from GitHub"}
           </button>
@@ -241,7 +263,10 @@ export function ProfilesPage({
                     key={p.id}
                     type="button"
                     className={`vehicle-list-item ${isInspected ? "selected" : ""}`}
-                    onClick={() => setInspectedId(p.id)}
+                    onClick={() => {
+                      setInspectedId(p.id);
+                      setConfirmRemoveId(null);
+                    }}
                   >
                     <div style={{ minWidth: 0 }}>
                       <div
@@ -320,6 +345,53 @@ export function ProfilesPage({
               </div>
 
               {inspected.layer === "retained" && <div className="alert">{vehicles.retained}</div>}
+              {inspected.layer === "user" && inspected.overrides_catalog && (
+                confirmRemoveId === inspected.profile.id ? (
+                  <div className="alert warn">
+                    <span>{vehicles.confirmReset(inspected.profile.id)}</span>
+                    <div className="row" style={{ gap: 8 }}>
+                      <button className="btn btn-sm" disabled={busy} onClick={() => setConfirmRemoveId(null)}>
+                        {vehicles.cancel}
+                      </button>
+                      <button
+                        className="btn btn-sm btn-danger"
+                        disabled={busy || syncing}
+                        onClick={() => handleRemoveLocal(inspected.profile.id)}
+                      >
+                        <RotateCcw size={13} /> {vehicles.resetToCatalog}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="alert warn">
+                    <span>{vehicles.userOverride}</span>
+                    <button
+                      className="btn btn-sm"
+                      disabled={busy || syncing}
+                      onClick={() => setConfirmRemoveId(inspected.profile.id)}
+                    >
+                      <RotateCcw size={13} /> {vehicles.resetToCatalog}
+                    </button>
+                  </div>
+                )
+              )}
+              {inspected.layer === "user" && !inspected.overrides_catalog && confirmRemoveId === inspected.profile.id && (
+                <div className="alert warn">
+                  <span>{vehicles.confirmRemove(inspected.profile.id)}</span>
+                  <div className="row" style={{ gap: 8 }}>
+                    <button className="btn btn-sm" disabled={busy} onClick={() => setConfirmRemoveId(null)}>
+                      {vehicles.cancel}
+                    </button>
+                    <button
+                      className="btn btn-sm btn-danger"
+                      disabled={busy || syncing}
+                      onClick={() => handleRemoveLocal(inspected.profile.id)}
+                    >
+                      <Trash2 size={13} /> {vehicles.removeLocal}
+                    </button>
+                  </div>
+                </div>
+              )}
               {inspected.profile.meta.notes && (
                 <p className="muted" style={{ lineHeight: 1.55, fontSize: 13 }}>
                   {inspected.profile.meta.notes}
@@ -388,6 +460,15 @@ export function ProfilesPage({
                   justifyContent: "flex-end",
                 }}
               >
+                {inspected.layer === "user" && !inspected.overrides_catalog && (
+                  <button
+                    className="btn btn-sm btn-danger"
+                    disabled={busy || syncing}
+                    onClick={() => setConfirmRemoveId(inspected.profile.id)}
+                  >
+                    <Trash2 size={14} /> {vehicles.removeLocal}
+                  </button>
+                )}
                 <button className="btn btn-sm" disabled={busy || syncing} onClick={exportFile}>
                   <Download size={14} /> {vehicles.exportFile}
                 </button>

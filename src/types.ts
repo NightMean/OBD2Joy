@@ -100,6 +100,7 @@ export interface LoadedProfile {
   profile: VehicleProfile;
   layer: ProfileLayer;
   source_path: string;
+  overrides_catalog: boolean;
 }
 
 export type GamepadAxis =

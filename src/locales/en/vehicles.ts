@@ -14,6 +14,15 @@ export const vehicles = {
     ? `Replace your saved ${id} profile? Export it first if you want to keep a backup.`
     : `A profile for ${id} already exists. This local copy will take priority over catalog updates.`,
   imported: "Profile imported. Select Use This Vehicle and check the inputs in preview.",
+  userOverride: "This local copy overrides catalog updates for this vehicle.",
+  resetToCatalog: "Use catalog version",
+  removeLocal: "Remove local copy",
+  confirmReset: (id: string) =>
+    `Remove your local override for ${id} and restore the catalog version? Export it first if you want a backup.`,
+  confirmRemove: (id: string) =>
+    `Remove your local ${id} profile? Export it first if you want a backup.`,
+  resetDone: (id: string) => `Restored the catalog profile for ${id}.`,
+  removedDone: (id: string) => `Removed local profile ${id}.`,
   unsupported: "Select a vehicle manually or import a community profile in Vehicles.",
   tips: "Vehicle tips",
   imageError: "Unable to display this picture.",
