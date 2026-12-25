@@ -196,6 +196,23 @@ impl Elm327Transport {
         }
     }
 
+    fn open_port(&self) -> Result<Box<dyn SerialPort>, TransportError> {
+        info!(
+            "Opening serial port {} at {} baud",
+            self.port_name, self.baud_rate
+        );
+        let builder =
+            serialport::new(&self.port_name, self.baud_rate).timeout(Duration::from_millis(50));
+        #[cfg(windows)]
+        let port =
+            super::windows_open::open(&self.port_name, Duration::from_secs(20), move || {
+                Ok(builder.open()?)
+            })?;
+        #[cfg(not(windows))]
+        let port = builder.open()?;
+        Ok(port)
+    }
+
     fn send_command(
         &mut self,
         cmd: &str,
@@ -268,20 +285,13 @@ impl Elm327Transport {
 impl ObdTransport for Elm327Transport {
     fn initialize(&mut self, cfg: &TransportConfig) -> Result<(), TransportError> {
         policy::transport(cfg).map_err(TransportError::InvalidRequest)?;
-        info!(
-            "Opening serial port {} at {} baud",
-            self.port_name, self.baud_rate
-        );
-        let builder =
-            serialport::new(&self.port_name, self.baud_rate).timeout(Duration::from_millis(50));
-        #[cfg(windows)]
-        let port =
-            super::windows_open::open(&self.port_name, Duration::from_secs(20), move || {
-                Ok(builder.open()?)
-            })?;
-        #[cfg(not(windows))]
-        let port = builder.open()?;
-        self.port = Some(port);
+        // Detection initializes again to try another protocol. Ports open exclusively, so keep the
+        // handle. The ATZ below resets the adapter.
+        if self.port.is_some() {
+            self.stop_passive_monitor()?;
+        } else {
+            self.port = Some(self.open_port()?);
+        }
         self.protocol = cfg.protocol;
         self.headers = HeaderState::default();
         self.flow = FlowControl::default();
