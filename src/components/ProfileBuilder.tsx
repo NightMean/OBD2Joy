@@ -68,11 +68,16 @@ export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabl
   async function share(copy: boolean) {
     setError(""); setMessage("");
     if (!slug(make) || !slug(model)) return setError(t.name);
+    // Eight-digit addresses need the 29-bit protocol. Before an input is added, use the entered address.
+    const read = entries[0]?.[1].source;
+    const address = read?.type === "uds" ? read.tx : read?.type === "passive_can" ? read.can_id
+      : passive ? filter || mask : tx;
     const draft: VehicleProfile = {
       schema_version: 1, min_app_version: "0.1.0", id: slug(make) + "/" + slug(model),
       meta: { make: make.trim(), model: model.trim(), status: "community", contributors: [], tips: copy ? [] : tips },
       identification: { vin_wmi: [], vin_regex: [], ecu_fingerprints: [] },
-      transport: { protocol: "iso15765_11bit_500k", mode: passive ? "passive_can" : "uds_poll",
+      transport: { protocol: address.trim().length === 8 ? "iso15765_29bit_500k" : "iso15765_11bit_500k",
+        mode: passive ? "passive_can" : "uds_poll",
         adaptive_timing: "ATAT2", st_timeout_hex: "19", low_priority_every_n: 5,
         passive_can_filter: passive ? filter : "", passive_can_mask: passive ? mask : "" },
       signals,
