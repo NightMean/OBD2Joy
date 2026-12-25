@@ -296,14 +296,14 @@ pub fn remove_local(bundled: &Path, data: &Path, id: &str) -> Result<bool, Strin
 
     // Ensure no other valid local profile becomes unresolvable after removing `id`.
     let current_user = directory(&user_dir, ProfileLayer::User, &mut Vec::new())?;
+    let mut before = catalog.clone();
+    before.raw.extend(current_user.raw.clone());
     let mut after = catalog;
-    for (other_id, lp) in &current_user.raw {
-        if other_id != id {
-            after.raw.insert(other_id.clone(), lp.clone());
-        }
-    }
-    for other_id in current_user.raw.keys() {
-        if other_id == id {
+    after
+        .raw
+        .extend(current_user.raw.clone().into_iter().filter(|(other, _)| other != id));
+    for other_id in current_user.raw.keys().filter(|other| *other != id) {
+        if before.resolve(other_id).is_err() {
             continue;
         }
         if let Err(err) = after.resolve(other_id) {
@@ -631,6 +631,16 @@ mod tests {
             .unwrap();
         assert!(!loaded_base.overrides_catalog);
         assert!(remove_local(&bundled, &data, "custom/test_base").is_err());
+
+        // A local profile that was already unusable must not block removing other profiles.
+        let mut orphan = original.profile.clone();
+        orphan.id = "custom/orphan".into();
+        orphan.extends = Some("custom/missing".into());
+        fs::write(
+            data.join("user_profiles/custom/orphan.json"),
+            serde_json::to_string(&orphan).unwrap(),
+        )
+        .unwrap();
 
         // Removing child first succeeds (standalone -> Ok(false)), then removing base succeeds.
         assert_eq!(remove_local(&bundled, &data, "custom/test_child").unwrap(), false);
