@@ -1,3 +1,5 @@
+use crate::engine::logs::LogLevel;
+use crate::record;
 use crate::transport::elm327::Elm327Transport;
 use crate::transport::simulator::SimulatorTransport;
 use crate::transport::ObdTransport;
@@ -118,7 +120,7 @@ pub fn run_uds_scan(req: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
     for did in dids {
         if let Some(payload) = transport
             .read_uds(&req.tx_header, &req.rx_header, "22", &did, 0)
-            .map_err(|_| "Scan stopped. Check the adapter connection and try again.")?
+            .map_err(|e| format!("Scan stopped. Check the adapter connection and try again. {e}"))?
         {
             let u16_be = if payload.len() >= 2 {
                 Some(u16::from_be_bytes([payload[0], payload[1]]))
@@ -234,8 +236,9 @@ impl SnifferHandle {
                     Ok(())
                 })();
                 transport.close();
-                if result.is_err() && !stop_clone.load(Ordering::Relaxed) {
-                    log::warn!("Live Watch stopped after an adapter error");
+                if let (Err(e), false) = (result, stop_clone.load(Ordering::Relaxed)) {
+                    record(&app, LogLevel::Error, "developer tools",
+                        format!("Live Watch stopped after an adapter error. {e}"));
                     if on_error.send(()).is_err() {
                         log::warn!("Developer Tools no longer available");
                     }

@@ -1,6 +1,8 @@
 use super::game_output::GameOutput;
+use super::logs::LogLevel;
 use crate::mapping::engine::{MappingEngine, OutputFrame};
 use crate::mapping::schema::BindingPreset;
+use crate::record;
 use crate::transport::elm327::Elm327Transport;
 use crate::transport::simulator::SimulatorTransport;
 use crate::transport::ObdTransport;
@@ -84,6 +86,7 @@ impl ControllerRuntime {
                 };
 
                 if let Err(err) = transport.initialize(&adapter_config) {
+                    record(&app, LogLevel::Error, "connection", format!("Connection failed. {err}"));
                     let _ = app.emit(
                         "telemetry",
                         TelemetrySnapshot {
@@ -108,6 +111,7 @@ impl ControllerRuntime {
                         &adapter_config.passive_can_filter,
                         &adapter_config.passive_can_mask,
                     ) {
+                        record(&app, LogLevel::Error, "connection", format!("Passive CAN failed. {err}"));
                         let _ = app.emit(
                             "telemetry",
                             TelemetrySnapshot {
@@ -244,7 +248,8 @@ impl ControllerRuntime {
                         decoded.clear();
                         last_seen.clear();
                         engine_clone.lock().expect("engine mutex poisoned").reset_inputs();
-                        warn!("Transport error ({err_msg}); attempting reconnect in 1s...");
+                        record(&app, LogLevel::Warn, "connection",
+                            format!("Connection lost. Reconnecting. {err_msg}"));
                         let _ = app.emit(
                             "telemetry",
                             TelemetrySnapshot {
@@ -272,9 +277,9 @@ impl ControllerRuntime {
                             }
                         });
                         if let Err(e) = retry {
-                            output.error = Some(format!(
-                                "Reconnect failed. Check the adapter and try again. {e}"
-                            ));
+                            let message = format!("Reconnect failed. Check the adapter and try again. {e}");
+                            record(&app, LogLevel::Error, "connection", message.as_str());
+                            output.error = Some(message);
                             break;
                         }
                         dry_run_clone.store(true, Ordering::Relaxed);
@@ -294,14 +299,13 @@ impl ControllerRuntime {
                         output.stop();
                     } else if !has_input {
                         output.stop();
-                        output.error = Some(
-                            "No mapped inputs are responding. Check the vehicle and controls."
-                                .into(),
-                        );
+                        let message = "No mapped inputs are responding. Check the vehicle and controls.";
+                        record(&app, LogLevel::Warn, "output", message);
+                        output.error = Some(message.into());
                         dry_run_clone.store(true, Ordering::Relaxed);
                     } else if let Err(e) = output.send(targets, &frame) {
                         dry_run_clone.store(true, Ordering::Relaxed);
-                        warn!("Output stopped: {e}");
+                        record(&app, LogLevel::Error, "output", format!("Game output stopped. {e}"));
                     }
 
                     cycle += 1;

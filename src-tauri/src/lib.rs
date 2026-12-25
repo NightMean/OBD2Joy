@@ -36,6 +36,11 @@ pub struct AppState {
     catalog: Mutex<()>,
 }
 
+/// Add an entry to the Logs page.
+pub(crate) fn record(app: &AppHandle, level: LogLevel, component: &str, message: impl Into<String>) {
+    app.state::<AppState>().logs.push(Some(app), level, component, message);
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct AppBuildInfo {
     pub version: &'static str,
@@ -129,9 +134,17 @@ fn list_presets(app: AppHandle) -> Result<Vec<BindingPreset>, String> {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.extension().and_then(|e| e.to_str()) == Some("json") {
-                if let Ok(text) = fs::read_to_string(&path) {
-                    if let Ok(preset) = serde_json::from_str::<BindingPreset>(&text) {
+                let preset = fs::read_to_string(&path)
+                    .map_err(|e| e.to_string())
+                    .and_then(|text| serde_json::from_str::<BindingPreset>(&text).map_err(|e| e.to_string()));
+                match preset {
+                    Ok(preset) => {
                         map.insert(preset.id.clone(), preset);
+                    }
+                    Err(e) => {
+                        let name = entry.file_name();
+                        record(&app, LogLevel::Warn, "presets",
+                            format!("Skipped control preset file {}. {e}", name.to_string_lossy()));
                     }
                 }
             }
@@ -269,7 +282,7 @@ async fn detect_connected_vehicle(
     simulate: bool,
 ) -> Result<DetectionReport, String> {
     let profiles = load_all_profiles(&app)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    let result = tauri::async_runtime::spawn_blocking(move || {
         let mut transport: Box<dyn ObdTransport> = if simulate {
             Box::new(SimulatorTransport::new())
         } else {
@@ -284,14 +297,22 @@ async fn detect_connected_vehicle(
         res
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    if let Err(e) = &result {
+        record(&app, LogLevel::Error, "connection", format!("Vehicle check failed. {e}"));
+    }
+    result
 }
 
 #[tauri::command]
-async fn scan_uds_dids(request: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
-    tauri::async_runtime::spawn_blocking(move || run_uds_scan(request))
+async fn scan_uds_dids(app: AppHandle, request: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
+    let result = tauri::async_runtime::spawn_blocking(move || run_uds_scan(request))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    if let Err(e) = &result {
+        record(&app, LogLevel::Error, "developer tools", e.as_str());
+    }
+    result
 }
 
 #[tauri::command]
