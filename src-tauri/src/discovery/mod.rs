@@ -154,10 +154,13 @@ pub struct SnifferHandle {
 }
 
 impl SnifferHandle {
+    /// Start Live Watch. The new thread waits for `previous` to close the port, so the caller
+    /// (the UI thread) never blocks on a slow adapter.
     pub fn start(
         app: AppHandle,
         req: SnifferRequest,
         on_error: tauri::ipc::Channel<()>,
+        previous: Option<Self>,
     ) -> Result<Self, String> {
         let dids = if req.passive_can {
             policy::filters(&req.can_filter, &req.can_mask)?;
@@ -171,6 +174,7 @@ impl SnifferHandle {
         let handle = thread::Builder::new()
             .name("obd-sniffer".to_string())
             .spawn(move || {
+                drop(previous);
                 let mut transport: Box<dyn ObdTransport> = if req.simulate {
                     Box::new(SimulatorTransport::new())
                 } else {

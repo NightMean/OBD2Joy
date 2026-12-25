@@ -20,6 +20,15 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+// The adapter port has one owner. Run the commands that open or close it in order, so a new
+// connection waits until the previous owner has released the port.
+let adapterQueue: Promise<unknown> = Promise.resolve();
+function invokeAdapter<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  const result = adapterQueue.then(() => invoke<T>(command, args));
+  adapterQueue = result.catch(() => {});
+  return result;
+}
+
 export const api = {
   getBuildInfo: () => invoke<AppBuildInfo>("get_build_info"),
   getPlatformCapabilities: () => invoke<PlatformCapabilities>("get_platform_capabilities"),
@@ -42,7 +51,7 @@ export const api = {
     baudRate: number;
     simulate: boolean;
   }) =>
-    invoke<DetectionReport>("detect_connected_vehicle", {
+    invokeAdapter<DetectionReport>("detect_connected_vehicle", {
       portName: params.portName ?? null,
       baudRate: params.baudRate,
       simulate: params.simulate,
@@ -56,9 +65,9 @@ export const api = {
     dry_run: boolean;
     profile: VehicleProfile;
     preset: BindingPreset;
-  }) => invoke<void>("start_session", { config }),
+  }) => invokeAdapter<void>("start_session", { config }),
 
-  stopSession: () => invoke<void>("stop_session"),
+  stopSession: () => invokeAdapter<void>("stop_session"),
   setSessionDryRun: (dryRun: boolean) => invoke<void>("set_session_dry_run", { dryRun }),
   updateActivePreset: (preset: BindingPreset) => invoke<void>("update_active_preset", { preset }),
   triggerTapA: () => invoke<void>("trigger_tap_a"),
@@ -70,7 +79,7 @@ export const api = {
     tx_header: string;
     rx_header: string;
     did_spec: string;
-  }) => invoke<DiscoveredDid[]>("scan_uds_dids", { request }),
+  }) => invokeAdapter<DiscoveredDid[]>("scan_uds_dids", { request }),
 
   startSniffer: (request: {
     port_name: string | null;
@@ -85,10 +94,10 @@ export const api = {
   }, onFailure: () => void) => {
     const onError = new Channel<void>();
     onError.onmessage = onFailure;
-    return invoke<void>("start_sniffer", { request, onError });
+    return invokeAdapter<void>("start_sniffer", { request, onError });
   },
 
-  stopSniffer: () => invoke<void>("stop_sniffer"),
+  stopSniffer: () => invokeAdapter<void>("stop_sniffer"),
 
   syncGithubProfiles: () => invoke<ProfileSyncReport>("sync_github_profiles"),
 
