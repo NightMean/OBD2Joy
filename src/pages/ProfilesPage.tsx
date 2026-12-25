@@ -182,6 +182,7 @@ export function ProfilesPage({
             <option value="all">All Status</option>
             <option value="verified">Verified</option>
             <option value="community">Community</option>
+            <option value="experimental">Experimental</option>
             <option value="base">Platform Base</option>
             <option value="generic">Generic</option>
           </select>
