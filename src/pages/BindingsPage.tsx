@@ -7,6 +7,7 @@ import { presetName, unsupportedKey } from "../setup";
 import { useEffect, useState } from "react";
 import { Plus, Save, Trash2, Keyboard, ArrowRight, AlertTriangle } from "lucide-react";
 import { HelpPopover } from "../components/HelpPopover";
+import { NumberField } from "../components/NumberField";
 import type {
   BindingMode,
   PlatformCapabilities,
@@ -757,58 +758,44 @@ export function BindingsPage({
                 {(activeRule.mode === "bipolar_axis" ||
                   activeRule.mode === "unipolar_axis") && (
                   <div className="grid-2">
-                    <div className="field">
-                      <label>Deadzone</label>
-                      <input
-                        type="number"
-                        step="0.5"
-                        value={effectiveDeadzone(activeRule, profile.signals[activeRule.signal])}
-                        onChange={(e) =>
-                          updateRule(activeRule.id, { deadzone: Number(e.target.value) })
-                        }
-                      />
-                    </div>
-                    <div className="field">
-                      <label>Response Curve</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0.2"
-                        max="4"
-                        value={activeRule.curve}
-                        onChange={(e) =>
-                          updateRule(activeRule.id, { curve: Number(e.target.value) })
-                        }
-                      />
-                    </div>
+                    <NumberField
+                      key={`deadzone-${activeRule.id}`}
+                      label="Deadzone"
+                      step={0.5}
+                      min={0}
+                      value={effectiveDeadzone(activeRule, profile.signals[activeRule.signal])}
+                      onChange={(deadzone) => updateRule(activeRule.id, { deadzone })}
+                    />
+                    <NumberField
+                      key={`curve-${activeRule.id}`}
+                      label="Response Curve"
+                      step={0.1}
+                      min={0.2}
+                      max={4}
+                      value={activeRule.curve}
+                      onChange={(curve) => updateRule(activeRule.id, { curve })}
+                    />
                   </div>
                 )}
 
                 {(activeRule.mode === "threshold_high" ||
                   activeRule.mode === "threshold_low") && (
                   <div className="grid-2">
-                    <div className="field">
-                      <label>Trigger Threshold</label>
-                      <input
-                        type="number"
-                        step="1"
-                        value={effectiveThreshold(activeRule)}
-                        onChange={(e) =>
-                          updateRule(activeRule.id, { threshold: Number(e.target.value) })
-                        }
-                      />
-                    </div>
-                    <div className="field">
-                      <label>Hysteresis (Anti-Chatter)</label>
-                      <input
-                        type="number"
-                        step="0.5"
-                        value={activeRule.hysteresis ?? 0}
-                        onChange={(e) =>
-                          updateRule(activeRule.id, { hysteresis: Number(e.target.value) })
-                        }
-                      />
-                    </div>
+                    <NumberField
+                      key={`threshold-${activeRule.id}`}
+                      label="Trigger Threshold"
+                      step={1}
+                      value={effectiveThreshold(activeRule)}
+                      onChange={(threshold) => updateRule(activeRule.id, { threshold })}
+                    />
+                    <NumberField
+                      key={`hysteresis-${activeRule.id}`}
+                      label="Hysteresis (Anti-Chatter)"
+                      step={0.5}
+                      min={0}
+                      value={activeRule.hysteresis ?? 0}
+                      onChange={(hysteresis) => updateRule(activeRule.id, { hysteresis })}
+                    />
                   </div>
                 )}
 
