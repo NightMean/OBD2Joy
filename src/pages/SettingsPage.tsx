@@ -1,3 +1,4 @@
+import { api } from "../api";
 import { settings } from "../locales/en/settings";
 import { useState, useEffect } from "react";
 import { RefreshCw, Copy, Check, ExternalLink } from "lucide-react";
@@ -25,7 +26,10 @@ export function SettingsPage({ buildInfo, prerequisites, developer, onDeveloperC
     try {
       if (available) {
         setUpdateStatus(settings.installing);
-        await available.downloadAndInstall();
+        await available.download();
+        // The Windows installer ends this process at once. Release game output first.
+        await api.stopSession();
+        await available.install();
         await relaunch();
         return;
       }

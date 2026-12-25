@@ -404,6 +404,21 @@ impl ControllerRuntime {
             let _ = handle.join();
         }
     }
+
+    /// Stop on app exit. The loop releases game output before it closes the adapter, so a port
+    /// that is slow to open or close may be abandoned after `limit`.
+    pub fn stop_within(mut self, limit: Duration) {
+        self.stop_flag.store(true, Ordering::Relaxed);
+        let deadline = Instant::now() + limit;
+        while self.handle.as_ref().is_some_and(|h| !h.is_finished()) {
+            if Instant::now() >= deadline {
+                warn!("Controller runtime still closing at exit");
+                self.handle = None;
+                return;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
 }
 
 impl Drop for ControllerRuntime {
