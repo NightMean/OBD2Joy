@@ -428,6 +428,8 @@ pub fn run() {
             logs,
             catalog: Mutex::new(()),
         })
+        // Tauri denies new windows. The plugin sends target="_blank" links to the default browser.
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
