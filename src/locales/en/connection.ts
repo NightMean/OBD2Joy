@@ -1,6 +1,7 @@
 export const connection = {
   connecting: "Connecting…",
   retry: "Try again",
+  wait: "Wait until the connection attempt ends, then try again.",
   windowsSetup: "Plug in a USB adapter or pair a Bluetooth adapter in Windows, then select Refresh.",
   settings: "Open Bluetooth settings",
   notification: (name: string) => `If Windows asks to pair ${name}, open the notification and enter the adapter PIN if prompted.`,
