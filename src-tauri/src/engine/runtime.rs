@@ -5,7 +5,7 @@ use crate::mapping::schema::BindingPreset;
 use crate::record;
 use crate::transport::elm327::Elm327Transport;
 use crate::transport::simulator::SimulatorTransport;
-use crate::transport::ObdTransport;
+use crate::transport::{ObdTransport, TransportError};
 use crate::vehicle::decoder::{decode_signal, DecodedValue};
 use crate::vehicle::schema::{SignalPriority, SignalSource, TransportMode, VehicleProfile};
 use log::{info, warn};
@@ -39,6 +39,33 @@ pub struct TelemetrySnapshot {
     pub signals: BTreeMap<String, f64>,
     pub digital_signals: BTreeMap<String, bool>,
     pub output: OutputFrame,
+}
+
+type Replies = BTreeMap<(String, String, String, String, u8), Option<Vec<u8>>>;
+
+/// Send each identical request once per cycle. A missing reply is kept as well, because every
+/// unanswered request costs a full adapter timeout.
+fn read_shared(
+    transport: &mut dyn ObdTransport,
+    replies: &mut Replies,
+    source: &SignalSource,
+) -> Result<Option<Vec<u8>>, TransportError> {
+    let SignalSource::Uds { tx, rx, service, id, expected_frames } = source else {
+        return Ok(None);
+    };
+    let key = (
+        tx.to_ascii_uppercase(),
+        rx.to_ascii_uppercase(),
+        service.to_ascii_uppercase(),
+        id.to_ascii_uppercase(),
+        *expected_frames,
+    );
+    if let Some(reply) = replies.get(&key) {
+        return Ok(reply.clone());
+    }
+    let reply = transport.read_uds(tx, rx, service, id, *expected_frames)?;
+    replies.insert(key, reply.clone());
+    Ok(reply)
 }
 
 pub struct ControllerRuntime {
@@ -182,9 +209,7 @@ impl ControllerRuntime {
                         }
                     } else {
                         let poll_low = cycle % low_every == 0;
-                        // Group identical UDS requests in this cycle to avoid polling the same DID twice
-                        let mut uds_cache: BTreeMap<(String, String, String, String), Vec<u8>> =
-                            BTreeMap::new();
+                        let mut replies = Replies::new();
 
                         for (sig_name, sig_def) in &cfg.profile.signals {
                             if stop_clone.load(Ordering::Relaxed) {
@@ -199,34 +224,16 @@ impl ControllerRuntime {
                             if sig_def.priority == SignalPriority::Low && !poll_low {
                                 continue;
                             }
-                            if let SignalSource::Uds {
-                                tx,
-                                rx,
-                                service,
-                                id,
-                                expected_frames,
-                            } = &sig_def.source
-                            {
-                                let key = (
-                                    tx.to_ascii_uppercase(),
-                                    rx.to_ascii_uppercase(),
-                                    service.to_ascii_uppercase(),
-                                    id.to_ascii_uppercase(),
-                                );
-                                let payload = if let Some(cached) = uds_cache.get(&key) {
-                                    Some(cached.clone())
-                                } else {
-                                    match transport.read_uds(tx, rx, service, id, *expected_frames)
-                                    {
-                                        Ok(Some(bytes)) => {
-                                            uds_cache.insert(key, bytes.clone());
-                                            Some(bytes)
-                                        }
-                                        Ok(None) => None,
-                                        Err(e) => {
-                                            read_error = Some(e.to_string());
-                                            break;
-                                        }
+                            if let SignalSource::Uds { .. } = &sig_def.source {
+                                let payload = match read_shared(
+                                    transport.as_mut(),
+                                    &mut replies,
+                                    &sig_def.source,
+                                ) {
+                                    Ok(payload) => payload,
+                                    Err(e) => {
+                                        read_error = Some(e.to_string());
+                                        break;
                                     }
                                 };
                                 decoded.remove(sig_name);
