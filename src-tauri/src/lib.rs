@@ -17,10 +17,11 @@ use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::Duration;
 use sync::github_profiles::{
     sync_profiles_from_github, ProfileSyncReport, installed, remove_local, save_local,
 };
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, RunEvent, State};
 use transport::elm327::Elm327Transport;
 use transport::simulator::SimulatorTransport;
 use transport::{ObdTransport, SerialPortInfo};
@@ -455,6 +456,16 @@ pub fn run() {
             update_active_preset,
             trigger_tap_a
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running OBD2Joy");
+        .build(tauri::generate_context!())
+        .expect("error while running OBD2Joy")
+        .run(|app, event| {
+            // The event loop ends the process without dropping managed state. Keys sent to the
+            // system would stay held, so stop the session explicitly.
+            if matches!(event, RunEvent::Exit) {
+                let runtime = app.state::<AppState>().runtime.lock().ok().and_then(|mut r| r.take());
+                if let Some(runtime) = runtime {
+                    runtime.stop_within(Duration::from_secs(3));
+                }
+            }
+        });
 }
