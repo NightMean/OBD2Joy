@@ -1,15 +1,19 @@
+fn git(args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("git").args(args).output().ok()?;
+    let text = String::from_utf8(output.stdout).ok()?.trim().to_string();
+    (output.status.success() && !text.is_empty()).then_some(text)
+}
+
 fn main() {
-    // Capture git commit hash & dirty state for build identity
-    let commit = std::process::Command::new("git")
-        .args(["rev-parse", "--short", "HEAD"])
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "unknown".to_string());
+    let commit = git(&["rev-parse", "--short", "HEAD"]).unwrap_or_else(|| "unknown".to_string());
     println!("cargo:rustc-env=APP_GIT_COMMIT={commit}");
-    println!("cargo:rerun-if-changed=../.git/HEAD");
+    // HEAD changes with the branch. Its log changes with every commit on the same branch.
+    for name in ["HEAD", "logs/HEAD"] {
+        // Cargo rebuilds every time when a watched file is missing.
+        if let Some(path) = git(&["rev-parse", "--git-path", name]).filter(|p| std::path::Path::new(p).exists()) {
+            println!("cargo:rerun-if-changed={path}");
+        }
+    }
 
     tauri_build::build();
 }
