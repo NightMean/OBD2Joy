@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { Gauge, Sliders, Car, Wrench, Settings, ScrollText, CircleHelp } from "lucide-react";
 import appIcon from "../assets/icon.svg";
 import { api } from "./api";
@@ -69,6 +69,8 @@ export default function App() {
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>(EMPTY_TELEMETRY);
   const [detection, setDetection] = useState<DetectionReport | null>(null);
   const [connecting, setConnecting] = useState(false);
+  // The preset the running session uses. The selection can change while the adapter connects.
+  const sessionPreset = useRef<BindingPreset | null>(null);
 
   const loadProfiles = useCallback(async () => {
     try {
@@ -167,6 +169,7 @@ export default function App() {
     const prof = profiles.find(p => p.profile.id === profileId)?.profile;
     const pres = activePreset;
     if (!prof || !pres) throw new Error("Select an available vehicle and control preset.");
+    sessionPreset.current = pres;
     await api.startSession({
       port_name: selectedPort || null,
       baud_rate: baudRate,
@@ -233,12 +236,19 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (!telemetry.running || !activePreset || activePreset === sessionPreset.current) return;
+    sessionPreset.current = activePreset;
+    void runCommand(() => api.updateActivePreset(activePreset));
+  }, [telemetry.running, activePreset]);
+
   const handleDisconnect = () => runCommand(async () => {
     await api.stopSession();
     setDetection(null);
   });
 
   const handleChangeProfile = (nextId: string) => runCommand(async () => {
+    if (connecting && nextId !== selectedProfileId) throw new Error(connection.wait);
     if (telemetry.running && nextId !== selectedProfileId) {
       await api.stopSession();
       setTelemetry(EMPTY_TELEMETRY);
@@ -250,19 +260,8 @@ export default function App() {
     setSelectedProfileId(nextId);
   });
 
-  const handleSelectPreset = (id: string) => {
-    setSelectedPresetId(id);
-    const found = presets.find((p) => p.id === id);
-    if (found && telemetry.running) {
-      void runCommand(() => api.updateActivePreset(found));
-    }
-  };
-
   const handleChangePreset = (next: BindingPreset) => {
     setPresets((prev) => prev.map((p) => (p.id === next.id ? next : p)));
-    if (telemetry.running) {
-      void runCommand(() => api.updateActivePreset(next));
-    }
   };
 
   const handleSavePreset = async (preset: BindingPreset) => {
@@ -270,6 +269,7 @@ export default function App() {
   };
 
   const handleSyncProfiles = async () => {
+    if (connecting) throw new Error(connection.wait);
     if (telemetry.running) throw new Error("Disconnect before updating vehicle profiles.");
     const rep = await api.syncGithubProfiles();
     await loadProfiles();
@@ -277,6 +277,7 @@ export default function App() {
   };
 
   const handleImportProfileJson = async (rawJson: string) => {
+    if (connecting) throw new Error(connection.wait);
     if (telemetry.running) throw new Error("Disconnect before importing a vehicle profile.");
     const id = await api.importUserProfileJson(rawJson);
     await loadProfiles();
@@ -284,6 +285,7 @@ export default function App() {
   };
 
   const handleRemoveUserProfile = async (id: string) => {
+    if (connecting) throw new Error(connection.wait);
     if (telemetry.running) throw new Error("Disconnect before removing a vehicle profile.");
     const restored = await api.removeUserProfile(id);
     await loadProfiles();
@@ -389,7 +391,7 @@ export default function App() {
               selectedProfileId={selectedProfileId}
               presets={presets}
               selectedPresetId={selectedPresetId}
-              onSelectPreset={handleSelectPreset}
+              onSelectPreset={setSelectedPresetId}
               telemetry={telemetry}
               detection={detection}
               connecting={connecting}
@@ -418,7 +420,7 @@ export default function App() {
               presets={presets}
               preset={activePreset}
               profile={activeProfile}
-              onSelectPreset={handleSelectPreset}
+              onSelectPreset={setSelectedPresetId}
               onChangePreset={handleChangePreset}
               onSavePreset={handleSavePreset}
               onCaptureChange={setCapturing}
