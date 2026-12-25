@@ -47,7 +47,13 @@ pub struct ControllerRuntime {
 }
 
 impl ControllerRuntime {
-    pub fn start(app: AppHandle, cfg: SessionConfig) -> Result<Self, String> {
+    /// Start a session. The new thread waits for `previous` to close the port, so the caller
+    /// (the UI thread) never blocks on a slow adapter.
+    pub fn start(
+        app: AppHandle,
+        cfg: SessionConfig,
+        previous: Option<Self>,
+    ) -> Result<Self, String> {
         crate::vehicle::policy::profile(&cfg.profile)?;
         let adapter_config = cfg.profile.transport.clone().ok_or("Resolve the vehicle profile before starting preview.")?;
         let stop_flag = Arc::new(AtomicBool::new(false));
@@ -65,6 +71,7 @@ impl ControllerRuntime {
         let handle = thread::Builder::new()
             .name("obd-controller-loop".to_string())
             .spawn(move || {
+                drop(previous);
                 let mut transport: Box<dyn ObdTransport> = if cfg.simulate {
                     Box::new(SimulatorTransport::new())
                 } else {

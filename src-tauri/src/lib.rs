@@ -302,20 +302,19 @@ fn start_sniffer(
     on_error: tauri::ipc::Channel<()>,
 ) -> Result<(), String> {
     let mut guard = state.sniffer.lock().map_err(|e| e.to_string())?;
-    if let Some(mut existing) = guard.take() {
-        existing.stop();
-    }
-    *guard = Some(SnifferHandle::start(app, request, on_error)?);
+    let previous = guard.take();
+    *guard = Some(SnifferHandle::start(app, request, on_error, previous)?);
     Ok(())
 }
 
+// Closing the adapter can take seconds, or 20 while Windows opens a Bluetooth port. Wait off the
+// UI thread and outside the lock so the window and the other session commands stay responsive.
 #[tauri::command]
-fn stop_sniffer(state: State<'_, AppState>) -> Result<(), String> {
-    let mut guard = state.sniffer.lock().map_err(|e| e.to_string())?;
-    if let Some(mut existing) = guard.take() {
-        existing.stop();
-    }
-    Ok(())
+async fn stop_sniffer(state: State<'_, AppState>) -> Result<(), String> {
+    let existing = state.sniffer.lock().map_err(|e| e.to_string())?.take();
+    tauri::async_runtime::spawn_blocking(move || drop(existing))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -337,9 +336,7 @@ fn start_session(
     config: SessionConfig,
 ) -> Result<(), String> {
     let mut guard = state.runtime.lock().map_err(|e| e.to_string())?;
-    if let Some(mut existing) = guard.take() {
-        existing.stop();
-    }
+    let previous = guard.take();
     let label = format!(
         "Starting {} session ({} / {})...",
         if config.simulate {
@@ -353,7 +350,7 @@ fn start_session(
         config.preset.name
     );
     state.logs.push(Some(&app), LogLevel::Info, "runtime", label);
-    match ControllerRuntime::start(app.clone(), config) {
+    match ControllerRuntime::start(app.clone(), config, previous) {
         Ok(rt) => {
             *guard = Some(rt);
             Ok(())
@@ -368,10 +365,12 @@ fn start_session(
 }
 
 #[tauri::command]
-fn stop_session(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let mut guard = state.runtime.lock().map_err(|e| e.to_string())?;
-    if let Some(mut existing) = guard.take() {
-        existing.stop();
+async fn stop_session(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let existing = state.runtime.lock().map_err(|e| e.to_string())?.take();
+    if let Some(existing) = existing {
+        tauri::async_runtime::spawn_blocking(move || drop(existing))
+            .await
+            .map_err(|e| e.to_string())?;
         state
             .logs
             .push(Some(&app), LogLevel::Info, "runtime", "Session stopped.");
