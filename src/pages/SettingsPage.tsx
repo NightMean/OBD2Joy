@@ -1,48 +1,19 @@
-import { api } from "../api";
 import { settings } from "../locales/en/settings";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { RefreshCw, Copy, Check, ExternalLink } from "lucide-react";
-import { check, type Update } from "@tauri-apps/plugin-updater";
-import { relaunch } from "@tauri-apps/plugin-process";
+import type { AppUpdate } from "../appUpdate";
 import type { AppBuildInfo, PrerequisiteItem } from "../types";
 
 interface Props {
+  update: AppUpdate;
   developer: boolean;
   onDeveloperChange: (enabled: boolean) => void;
   buildInfo: AppBuildInfo | null;
   prerequisites: PrerequisiteItem[];
 }
 
-export function SettingsPage({ buildInfo, prerequisites, developer, onDeveloperChange }: Props) {
-  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
+export function SettingsPage({ update, buildInfo, prerequisites, developer, onDeveloperChange }: Props) {
   const [copied, setCopied] = useState(false);
-
-  const [available, setAvailable] = useState<Update | null>(null);
-  useEffect(() => () => { if (available) void available.close(); }, [available]);
-
-  const handleCheckAppUpdate = async () => {
-    setChecking(true);
-    try {
-      if (available) {
-        setUpdateStatus(settings.installing);
-        await available.download();
-        // The Windows installer ends this process at once. Release game output first.
-        await api.stopSession();
-        await available.install();
-        await relaunch();
-        return;
-      }
-      setUpdateStatus(settings.checking);
-      const update = await check({ timeout: 15000 });
-      setAvailable(update);
-      setUpdateStatus(update ? settings.available(update.version) : settings.latest);
-    } catch {
-      setUpdateStatus(available ? settings.installFailed : settings.checkFailed);
-    } finally {
-      setChecking(false);
-    }
-  };
 
   const versionStr = buildInfo ? `v${buildInfo.version}` : "v0.1.0";
   const commitStr = buildInfo?.git_commit ?? "local";
@@ -64,17 +35,17 @@ export function SettingsPage({ buildInfo, prerequisites, developer, onDeveloperC
               Application Updates
             </div>
             <div className="muted">
-              {updateStatus ?? "Check for newer releases."}
+              {update.status ?? "Check for newer releases."}
             </div>
           </div>
           <button
             className="btn btn-primary"
             style={{ minWidth: 170 }}
-            disabled={checking}
-            onClick={handleCheckAppUpdate}
+            disabled={update.busy}
+            onClick={update.run}
           >
             <RefreshCw size={15} />
-            {available ? settings.install : settings.check}
+            {update.available ? settings.install : settings.check}
           </button>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Gauge, Sliders, Car, Wrench, Settings, ScrollText, CircleHelp } from "lucide-react";
 import appIcon from "../assets/icon.svg";
 import { api } from "./api";
+import { useAppUpdate } from "./appUpdate";
 import { lastSetup, outputIssue, previewIssue, rememberSetup } from "./setup";
 import { help } from "./locales/en/help";
 import { connection } from "./locales/en/connection";
@@ -60,6 +61,7 @@ export default function App() {
   const [selectedPort, setSelectedPort] = useState("");
   const [baudRate, setBaudRate] = useState(() => lastSetup()?.baud ?? 115200);
   const [developerDraft, setDeveloperDraft] = useState(NEW_DRAFT);
+  const appUpdate = useAppUpdate();
   const [capturing, setCapturing] = useState(false);
   const [commandError, setCommandError] = useState("");
 
@@ -477,7 +479,7 @@ export default function App() {
           ))}
 
           {tab === "settings" && (
-            <SettingsPage buildInfo={buildInfo} prerequisites={prerequisites}
+            <SettingsPage update={appUpdate} buildInfo={buildInfo} prerequisites={prerequisites}
               developer={developer} onDeveloperChange={value => {
                 localStorage.setItem("obd2joy.developer", value ? "on" : "off");
                 setDeveloper(value);

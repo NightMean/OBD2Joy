@@ -1,0 +1,46 @@
+import { useState } from "react";
+import { check, type Update } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { api } from "./api";
+import { settings } from "./locales/en/settings";
+
+export interface AppUpdate {
+  status: string | null;
+  busy: boolean;
+  available: boolean;
+  run: () => Promise<void>;
+}
+
+/** Checks for an update, then installs it. Use it in the application shell: a download must
+ * continue and report its result when the user opens another page. */
+export function useAppUpdate(): AppUpdate {
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [update, setUpdate] = useState<Update | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    try {
+      if (update) {
+        setStatus(settings.installing);
+        await update.download();
+        // The Windows installer ends this process at once. Release game output first.
+        await api.stopSession();
+        await update.install();
+        await relaunch();
+        return;
+      }
+      setStatus(settings.checking);
+      const found = await check({ timeout: 15000 });
+      setUpdate(found);
+      setStatus(found ? settings.available(found.version) : settings.latest);
+    } catch (e) {
+      console.error("App update failed", e);
+      setStatus(update ? settings.installFailed : settings.checkFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return { status, busy, available: !!update, run };
+}
