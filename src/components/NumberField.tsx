@@ -9,10 +9,15 @@ interface Props {
   onChange: (value: number) => void;
 }
 
-/** Keeps unfinished text such as "-" or an empty field out of the saved value. */
+/** Applies a number when editing ends. A half-typed value could press a key in the game. */
 export function NumberField({ label, value, step, min = -Infinity, max = Infinity, onChange }: Props) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    setDraft(null);
+    if (draft !== "" && +draft >= min && +draft <= max && +draft !== value) onChange(+draft);
+  };
   return <div className="field">
     <label htmlFor={id}>{label}</label>
     <input
@@ -22,12 +27,9 @@ export function NumberField({ label, value, step, min = -Infinity, max = Infinit
       min={Number.isFinite(min) ? min : undefined}
       max={Number.isFinite(max) ? max : undefined}
       value={draft ?? value}
-      onChange={e => {
-        const text = e.target.value;
-        setDraft(text);
-        if (text !== "" && +text >= min && +text <= max) onChange(+text);
-      }}
-      onBlur={() => setDraft(null)}
+      onChange={e => setDraft(e.target.value)}
+      onKeyDown={e => { if (e.key === "Enter") commit(); }}
+      onBlur={commit}
     />
   </div>;
 }
