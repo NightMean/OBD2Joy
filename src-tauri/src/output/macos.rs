@@ -1,8 +1,28 @@
 use crate::mapping::engine::OutputFrame;
 use crate::output::{OutputBackend, OutputError};
+use core_foundation::base::TCFType;
+use core_foundation::boolean::CFBoolean;
+use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
+use core_foundation::string::{CFString, CFStringRef};
 use core_graphics::event::{CGEvent, CGEventTapLocation};
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
 use std::collections::BTreeSet;
+
+#[link(name = "ApplicationServices", kind = "framework")]
+extern "C" {
+    static kAXTrustedCheckOptionPrompt: CFStringRef;
+    fn AXIsProcessTrustedWithOptions(options: CFDictionaryRef) -> u8;
+}
+
+/// macOS drops keyboard events without an error when this permission is missing.
+pub(super) fn accessibility_allowed(ask: bool) -> bool {
+    // SAFETY: the constant is a valid CFString, and the options live until the call returns.
+    unsafe {
+        let key = CFString::wrap_under_get_rule(kAXTrustedCheckOptionPrompt);
+        let options = CFDictionary::from_CFType_pairs(&[(key, CFBoolean::from(ask))]);
+        AXIsProcessTrustedWithOptions(options.as_concrete_TypeRef()) != 0
+    }
+}
 
 pub struct MacOsOutput {
     enable_keyboard: bool,
@@ -14,6 +34,12 @@ impl MacOsOutput {
         if enable_gamepad {
             return Err(OutputError::GamepadUnavailable(
                 "Virtual gamepads are not supported natively on macOS. Switch to a Keyboard preset or Dry-Run mode."
+                    .to_string(),
+            ));
+        }
+        if enable_keyboard && !accessibility_allowed(true) {
+            return Err(OutputError::KeyboardUnavailable(
+                "Allow OBD2Joy in System Settings > Privacy & Security > Accessibility. Then enable output again. Restart the app if this message returns."
                     .to_string(),
             ));
         }

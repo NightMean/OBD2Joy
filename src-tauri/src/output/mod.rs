@@ -157,7 +157,8 @@ pub fn check_prerequisites() -> Vec<PrerequisiteItem> {
         items.push(PrerequisiteItem {
             id: "macos_accessibility".to_string(),
             name: "macOS Accessibility Permission".to_string(),
-            status: PrereqStatus::Info,
+            // Not "missing": the first attempt to enable output opens the macOS request.
+            status: if macos::accessibility_allowed(false) { PrereqStatus::Ready } else { PrereqStatus::Info },
             detail: "Allow OBD2Joy in System Settings > Privacy & Security > Accessibility for keyboard output. Native virtual gamepads are not supported on macOS.".to_string(),
             action_label: None,
             action_url: None,
