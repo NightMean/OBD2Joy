@@ -6,7 +6,17 @@ import { discovery as t } from "../locales/en/discovery";
 import type { SignalDefinition, SnifferDiffEvent, VehicleTip, VehicleProfile } from "../types";
 import guide from "../../guides/LLM-MAPPING-PROMPT.md?raw";
 
+/** The parts of a new profile that must survive a visit to another page. */
+export interface ProfileDraft {
+  make: string;
+  model: string;
+  signals: VehicleProfile["signals"];
+  tips: VehicleTip[];
+}
+
 interface Props {
+  draft: ProfileDraft;
+  onDraftChange: (patch: Partial<ProfileDraft>) => void;
   passive: boolean;
   tx: string;
   rx: string;
@@ -21,10 +31,7 @@ function slug(value: string) {
     .replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 }
 
-export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabled }: Props) {
-  const [tips, setTips] = useState<VehicleTip[]>([]);
-  const [make, setMake] = useState("");
-  const [model, setModel] = useState("");
+export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftChange, passive, tx, rx, filter, mask, readings, disabled }: Props) {
   const [label, setLabel] = useState("");
   const [source, setSource] = useState("");
   const [byte, setByte] = useState("0");
@@ -33,7 +40,6 @@ export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabl
   const [low, setLow] = useState(false);
   const [min, setMin] = useState("0");
   const [max, setMax] = useState("255");
-  const [signals, setSignals] = useState<VehicleProfile["signals"]>({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -61,7 +67,7 @@ export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabl
         : { type: "bitmask", byte_index: +byte, bit_mask: 1 << +bit, active_low: low },
       ...(analog && { range: { min: +min, max: +max, rest: +min } }),
     };
-    setSignals({ ...signals, [key]: signal });
+    onDraftChange({ signals: { ...signals, [key]: signal } });
     setLabel("");
   }
 
@@ -100,13 +106,13 @@ export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabl
     <div className="card-title">{t.title}</div>
     <p className="muted">{t.intro}</p>
     <div className="grid-2">
-      <label className="field">{t.make}<input type="text" value={make} onChange={e => setMake(e.target.value)} /></label>
-      <label className="field">{t.model}<input type="text" value={model} onChange={e => setModel(e.target.value)} /></label>
+      <label className="field">{t.make}<input type="text" value={make} onChange={e => onDraftChange({ make: e.target.value })} /></label>
+      <label className="field">{t.model}<input type="text" value={model} onChange={e => onDraftChange({ model: e.target.value })} /></label>
     </div>
     {entries.map(([key, signal]) => <div key={key} className="row">
       <strong>{signal.label}</strong><span className="muted">{signal.kind}</span>
       <button className="btn btn-sm" disabled={tips.some(tip => tip.signal === key)} onClick={() => {
-        const next = { ...signals }; delete next[key]; setSignals(next);
+        const next = { ...signals }; delete next[key]; onDraftChange({ signals: next });
       }}>{t.remove}</button>
     </div>)}
     {mixed ? <div className="alert warn">{t.separate}</div> : disabled || !sample ?
@@ -133,7 +139,7 @@ export function ProfileBuilder({ passive, tx, rx, filter, mask, readings, disabl
       </div>
       <p className="muted">{t.inputHint}</p>
     </>}
-    <TipEditor signals={signals} tips={tips} onChange={setTips} />
+    <TipEditor signals={signals} tips={tips} onChange={tips => onDraftChange({ tips })} />
     {!entries.length && <span className="muted">{t.empty}</span>}
     <div className="row">
       <button className="btn" disabled={saving || mixed} onClick={() => share(true)}><Copy size={14}/>{t.prompt}</button>

@@ -12,7 +12,7 @@ import { DrivePage } from "./pages/DrivePage";
 import { BindingsPage } from "./pages/BindingsPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
 import { discovery } from "./locales/en/discovery";
-import { DiscoveryPage } from "./pages/DiscoveryPage";
+import { DiscoveryPage, NEW_DRAFT } from "./pages/DiscoveryPage";
 import { LogsPage } from "./pages/LogsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import type {
@@ -59,6 +59,7 @@ export default function App() {
   const [ports, setPorts] = useState<SerialPortInfo[]>([]);
   const [selectedPort, setSelectedPort] = useState("");
   const [baudRate, setBaudRate] = useState(() => lastSetup()?.baud ?? 115200);
+  const [developerDraft, setDeveloperDraft] = useState(NEW_DRAFT);
   const [capturing, setCapturing] = useState(false);
   const [commandError, setCommandError] = useState("");
 
@@ -467,6 +468,8 @@ export default function App() {
 
           {developer && tab === "discovery" && (telemetry.running || connecting ? <div className="alert warn">{discovery.busy}</div> : (
             <DiscoveryPage
+              draft={developerDraft}
+              onDraftChange={patch => setDeveloperDraft(prev => ({ ...prev, ...patch }))}
               selectedPort={selectedPort}
               baudRate={baudRate}
               simulate={false}

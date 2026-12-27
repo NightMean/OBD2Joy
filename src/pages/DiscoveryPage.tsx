@@ -2,22 +2,33 @@ import { discovery } from "../locales/en/discovery";
 import { useEffect, useRef, useState } from "react";
 import { Radio, Search, Square, HelpCircle } from "lucide-react";
 import { api } from "../api";
-import { ProfileBuilder } from "../components/ProfileBuilder";
+import { ProfileBuilder, type ProfileDraft } from "../components/ProfileBuilder";
 import type { DiscoveredDid, SnifferDiffEvent } from "../types";
 
+export interface DeveloperDraft extends ProfileDraft {
+  passiveCan: boolean;
+  txHeader: string;
+  rxHeader: string;
+  didSpec: string;
+  canFilter: string;
+  canMask: string;
+}
+
+export const NEW_DRAFT: DeveloperDraft = {
+  make: "", model: "", signals: {}, tips: [],
+  passiveCan: false, txHeader: "712", rxHeader: "77C", didSpec: "1800-1820,F187", canFilter: "", canMask: "",
+};
+
 interface Props {
+  draft: DeveloperDraft;
+  onDraftChange: (patch: Partial<DeveloperDraft>) => void;
   selectedPort: string;
   baudRate: number;
   simulate: boolean;
 }
 
-export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
-  const [passiveCan, setPassiveCan] = useState(false);
-  const [txHeader, setTxHeader] = useState("712");
-  const [rxHeader, setRxHeader] = useState("77C");
-  const [didSpec, setDidSpec] = useState("1800-1820,F187");
-  const [canFilter, setCanFilter] = useState("");
-  const [canMask, setCanMask] = useState("");
+export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, simulate }: Props) {
+  const { passiveCan, txHeader, rxHeader, didSpec, canFilter, canMask } = draft;
 
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<DiscoveredDid[]>([]);
@@ -116,7 +127,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
                 type="checkbox"
                 checked={passiveCan}
                 disabled={watching || scanning}
-                onChange={(e) => { setDiffs([]); setScanResults([]); setPassiveCan(e.target.checked); }}
+                onChange={(e) => { setDiffs([]); setScanResults([]); onDraftChange({ passiveCan: e.target.checked }); }}
               />
               Passive CAN (ATMA)
             </label>
@@ -140,15 +151,15 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
             <>
               <div className="field" style={{ width: 100 }}>
                 <label>TX Header</label>
-                <input type="text" value={txHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setTxHeader(e.target.value); }} />
+                <input type="text" value={txHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); onDraftChange({ txHeader: e.target.value }); }} />
               </div>
               <div className="field" style={{ width: 100 }}>
                 <label>RX Header</label>
-                <input type="text" value={rxHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setRxHeader(e.target.value); }} />
+                <input type="text" value={rxHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); onDraftChange({ rxHeader: e.target.value }); }} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label>DIDs / Range</label>
-                <input type="text" value={didSpec} onChange={(e) => setDidSpec(e.target.value)} />
+                <input type="text" value={didSpec} onChange={(e) => onDraftChange({ didSpec: e.target.value })} />
               </div>
               <button className="btn" disabled={scanning || watching} onClick={handleScan}>
                 <Search size={14} />
@@ -163,7 +174,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
                   type="text"
                   placeholder="e.g. 080"
                   value={canFilter}
-                  disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setCanFilter(e.target.value); }}
+                  disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); onDraftChange({ canFilter: e.target.value }); }}
                 />
               </div>
               <div className="field" style={{ width: 140 }}>
@@ -172,7 +183,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
                   type="text"
                   placeholder="e.g. 7F0"
                   value={canMask}
-                  disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setCanMask(e.target.value); }}
+                  disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); onDraftChange({ canMask: e.target.value }); }}
                 />
               </div>
             </>
@@ -257,7 +268,7 @@ export function DiscoveryPage({ selectedPort, baudRate, simulate }: Props) {
         )}
       </div>
 
-      <ProfileBuilder passive={passiveCan} tx={txHeader} rx={rxHeader} filter={canFilter} mask={canMask}
+      <ProfileBuilder draft={draft} onDraftChange={onDraftChange} passive={passiveCan} tx={txHeader} rx={rxHeader} filter={canFilter} mask={canMask}
         disabled={watching || scanning} readings={diffs} />
     </>
   );
