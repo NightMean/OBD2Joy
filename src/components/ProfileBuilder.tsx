@@ -58,10 +58,12 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
           : !bit || !Number.isInteger(+bit) || +bit < 0 || +bit > 7)) {
       return setError(t.invalid);
     }
+    // One frame is faster to read. It holds four data bytes, or the first three of a longer reply.
+    const firstFrame = sample.bytes.length <= 4 || +byte < 3;
     const signal: SignalDefinition = {
       label: label.trim(), enabled: true, priority: "high", kind: analog ? "analog" : "digital",
       source: passive ? { type: "passive_can", can_id: id }
-        : { type: "uds", tx, rx, service: "22", id, expected_frames: 1 },
+        : { type: "uds", tx, rx, service: "22", id, expected_frames: firstFrame ? 1 : 0 },
       decode: analog
         ? { type: "numeric", byte_offset: +byte, byte_length: 1, signed: false, endian: "big", scale: 1, bias: 0 }
         : { type: "bitmask", byte_index: +byte, bit_mask: 1 << +bit, active_low: low },

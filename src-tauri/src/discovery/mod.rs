@@ -6,7 +6,7 @@ use crate::transport::ObdTransport;
 use crate::vehicle::policy;
 use crate::vehicle::schema::{CanProtocol, TransportConfig};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
@@ -210,18 +210,28 @@ impl SnifferHandle {
                             }
                         }
                     } else {
+                        let mut single_frame = HashSet::new();
                         while !stop_clone.load(Ordering::Relaxed) {
                             for did in &dids {
                                 if stop_clone.load(Ordering::Relaxed) {
                                     break;
                                 }
-                                if let Some(data) = transport.read_uds(
+                                // The first frame of a long reply holds only three data bytes. Ask
+                                // for one frame, which is faster, after a reply that fits in it.
+                                let frames = u8::from(single_frame.contains(did));
+                                let reply = transport.read_uds(
                                     &req.tx_header,
                                     &req.rx_header,
                                     "22",
                                     did,
-                                    1,
-                                )? {
+                                    frames,
+                                )?;
+                                if reply.as_ref().is_some_and(|data| data.len() <= 4) {
+                                    single_frame.insert(did);
+                                } else {
+                                    single_frame.remove(did);
+                                }
+                                if let Some(data) = reply {
                                     emit_if_changed(
                                         &app,
                                         &mut prev,
