@@ -145,7 +145,14 @@ impl MappingEngine {
                             .deadzone
                             .or_else(|| range.and_then(|r| r.deadzone))
                             .unwrap_or(0.0);
-                        let norm = map_bipolar(v, max_abs, dz, rule.invert, rule.curve);
+                        // An input without negative values, such as a pedal, rests at its minimum.
+                        let base = rule
+                            .min_override
+                            .or_else(|| range.and_then(|r| r.min))
+                            .unwrap_or(0.0)
+                            .max(0.0);
+                        let v = if base > 0.0 { (v - base).max(0.0) } else { v };
+                        let norm = map_bipolar(v, max_abs - base, dz, rule.invert, rule.curve);
                         if let BindingTarget::GamepadAxis { axis } = rule.target {
                             apply_bipolar_axis(&mut frame, axis, norm);
                         }
