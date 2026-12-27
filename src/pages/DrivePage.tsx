@@ -115,10 +115,11 @@ export function DrivePage(props: Props) {
   const clutch = activeProfile?.signals.clutch;
   const pedals = [
     ...(clutch?.enabled && clutch.kind === "analog"
-      ? [{ key: "clutch", label: vehicles.clutch, min: 0, max: 100, color: "var(--accent)" }] : []),
-    { key: "brake", label: "Brake", min: 0.5, max: 35, color: "var(--red)" },
-    { key: "accelerator", label: "Accelerator", min: 15, max: 85, color: "var(--green)" },
-  ];
+      ? [{ key: "clutch", label: vehicles.clutch, color: "var(--accent)" }] : []),
+    { key: "brake", label: "Brake", color: "var(--red)" },
+    { key: "accelerator", label: "Accelerator", color: "var(--green)" },
+    // A pedal switch is shown with the additional inputs.
+  ].filter(({ key }) => (activeProfile?.signals[key]?.kind ?? "analog") === "analog");
   const angle = telemetry.signals.steering_angle;
   const usesStick = bindings.some(b => b.signal === "steering_angle" && b.target.type === "gamepad_axis" && b.target.axis === "left_stick_x");
   const pressed = [
@@ -150,10 +151,10 @@ export function DrivePage(props: Props) {
         <section>
           <h2>Pedals</h2>
           <div className="pedal-wrap">
-            {pedals.map(({ key, label, min, max, color }) => {
+            {pedals.map(({ key, label, color }) => {
               const val = telemetry.signals[key];
               const range = activeProfile?.signals[key]?.range;
-              const pct = val === undefined ? undefined : normalizePercent(val, range?.min ?? min, range?.max ?? max);
+              const pct = val === undefined ? undefined : normalizePercent(val, range?.min ?? 0, range?.max ?? 100);
               return <div key={key} className="pedal-col">
                 <strong>{label}</strong>
                 {val === undefined ? <span className="muted">{missing(key)}</span> : <>
