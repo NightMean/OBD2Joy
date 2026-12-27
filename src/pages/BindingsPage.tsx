@@ -156,6 +156,8 @@ export function BindingsPage({
     return () => window.clearTimeout(timeout);
   }, [saveResult]);
 
+  useEffect(() => setCaptureIssue(""), [preset]);
+
   const applyCapturedTarget = (ruleId: string, target: BindingTarget) => {
     if (!preset || !profile) return;
     const next: BindingPreset = {
@@ -535,6 +537,8 @@ export function BindingsPage({
                     } ${!rule.enabled ? "disabled" : ""}`}
                     onClick={() => setSelectedRuleId(rule.id)}
                     onKeyDown={(e) => {
+                      // Leave keys pressed on the checkbox and the keycap to those controls.
+                      if (e.target !== e.currentTarget) return;
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
                         setSelectedRuleId(rule.id);
