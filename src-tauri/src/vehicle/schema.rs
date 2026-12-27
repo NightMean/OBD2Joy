@@ -23,6 +23,7 @@ pub struct VehicleProfile {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProfileMeta {
     pub make: String,
     pub model: String,
@@ -240,7 +241,7 @@ fn default_selector_length() -> usize {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SignalDecode {
     Selector {
         byte_index: usize,
@@ -311,6 +312,7 @@ pub enum Endianness {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SignalRange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min: Option<f64>,

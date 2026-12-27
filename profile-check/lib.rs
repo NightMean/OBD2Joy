@@ -42,6 +42,12 @@ fn catalog_matches_manifest_and_resolves_read_only_profiles() {
         assert_eq!(loaded.source_path, dir.join(entry.path));
         assert_eq!(loaded.profile.schema_version, entry.schema_version);
         assert_eq!(loaded.profile.min_app_version, entry.min_app_version);
+        // An older app skips a newer parent. Its children must be skipped as well.
+        let version = |id: &str| semver::Version::parse(&repo.raw[id].profile.min_app_version).unwrap();
+        for ancestor in repo.lineage(&entry.id) {
+            assert!(version(&entry.id) >= version(&ancestor),
+                "{}: min_app_version must not be lower than in {ancestor}", entry.id);
+        }
     }
     assert_eq!(ids.len(), count, "unlisted or duplicate profile file");
 }
@@ -55,6 +61,26 @@ fn rejects_unapproved_reads_even_in_disabled_signals() {
     let schema::SignalSource::Uds {service, ..} = &mut rpm.source else {panic!()};
     *service = "00".into();
     assert!(policy::profile(&profile).is_err());
+}
+
+#[test]
+fn rejects_misspelled_fields_and_unusable_identification() {
+    let text = include_str!("../profiles/vag/skoda_octavia_mk3.json");
+    let source: serde_json::Value = serde_json::from_str(text).unwrap();
+    let accepted = |edit: &dyn Fn(&mut serde_json::Value)| {
+        let mut value = source.clone();
+        edit(&mut value);
+        serde_json::from_value::<schema::VehicleProfile>(value)
+            .is_ok_and(|p| policy::profile(&p).is_ok())
+    };
+    assert!(accepted(&|_| {}));
+    let signal = source["signals"].as_object().unwrap().keys().next().unwrap().clone();
+    // Ignoring a decoder field changes the reading.
+    assert!(!accepted(&|p| p["signals"][&signal]["decode"]["active_lo"] = true.into()));
+    assert!(!accepted(&|p| p["identification"]["vin_wmi"] = vec!["TM"].into()));
+    assert!(!accepted(&|p| p["identification"]["vin_regex"] = vec!["^TMB(?=J)"].into()));
+    assert!(!accepted(&|p| p["identification"]["ecu_fingerprints"] =
+        serde_json::json!([{"tx": "712", "rx": "77C", "did": "F187", "prefix": ""}])));
 }
 
 #[test]

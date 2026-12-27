@@ -12,7 +12,8 @@ pub fn profile_id(id: &str) -> bool {
     let Some((brand, model)) = id.split_once('/') else {
         return false;
     };
-    [brand, model].iter().all(|part| {
+    // The loader skips profiles/schema, so a vehicle stored there would never appear.
+    brand != "schema" && [brand, model].iter().all(|part| {
         !part.is_empty()
             && part
                 .bytes()
@@ -182,7 +183,21 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
             ));
         }
     }
+    if let Some(code) = p
+        .identification
+        .vin_wmi
+        .iter()
+        .find(|code| code.len() != 3 || !code.bytes().all(|c| c.is_ascii_alphanumeric()))
+    {
+        return Err(format!("Expected a three-character VIN manufacturer code, got '{code}'."));
+    }
+    for pattern in &p.identification.vin_regex {
+        regex::Regex::new(pattern).map_err(|e| format!("Invalid VIN pattern '{pattern}': {e}"))?;
+    }
     for fp in &p.identification.ecu_fingerprints {
+        if fp.prefix.trim().is_empty() {
+            return Err(format!("ECU fingerprint {} needs a part number prefix.", fp.tx));
+        }
         read(&fp.tx, &fp.rx, "22", &fp.did, 0)?;
         if let Some(expect_29) = protocol_29bit {
             if (fp.tx.len() == 8) != expect_29 {
