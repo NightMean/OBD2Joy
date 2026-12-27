@@ -78,10 +78,13 @@ pub struct ControllerRuntime {
 impl ControllerRuntime {
     /// Start a session. The new thread waits for `previous` to close the port, so the caller
     /// (the UI thread) never blocks on a slow adapter.
+    ///
+    /// The thread holds `active` until it has released game output and closed the adapter.
     pub fn start(
         app: AppHandle,
         cfg: SessionConfig,
         previous: Option<Self>,
+        active: Arc<()>,
     ) -> Result<Self, String> {
         crate::vehicle::policy::profile(&cfg.profile)?;
         let adapter_config = cfg.profile.transport.clone().ok_or("Resolve the vehicle profile before starting preview.")?;
@@ -100,6 +103,7 @@ impl ControllerRuntime {
         let handle = thread::Builder::new()
             .name("obd-controller-loop".to_string())
             .spawn(move || {
+                let _active = active;
                 drop(previous);
                 let mut transport: Box<dyn ObdTransport> = if cfg.simulate {
                     Box::new(SimulatorTransport::new())
@@ -423,19 +427,23 @@ impl ControllerRuntime {
         }
     }
 
-    /// Stop on app exit. The loop releases game output before it closes the adapter, so a port
-    /// that is slow to open or close may be abandoned after `limit`.
-    pub fn stop_within(mut self, limit: Duration) {
+    /// Ask the session to stop without waiting for it.
+    pub fn request_stop(mut self) {
         self.stop_flag.store(true, Ordering::Relaxed);
-        let deadline = Instant::now() + limit;
-        while self.handle.as_ref().is_some_and(|h| !h.is_finished()) {
-            if Instant::now() >= deadline {
-                warn!("Controller runtime still closing at exit");
-                self.handle = None;
-                return;
-            }
-            thread::sleep(Duration::from_millis(5));
+        self.handle = None;
+    }
+}
+
+/// Wait on app exit until every session thread has ended, including one that Disconnect is still
+/// closing. A port that is slow to open or close may be abandoned after `limit`.
+pub fn wait_until_idle(active: &Arc<()>, limit: Duration) {
+    let deadline = Instant::now() + limit;
+    while Arc::strong_count(active) > 1 {
+        if Instant::now() >= deadline {
+            warn!("Controller runtime still closing at exit");
+            return;
         }
+        thread::sleep(Duration::from_millis(5));
     }
 }
 

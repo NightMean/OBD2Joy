@@ -9,14 +9,14 @@ pub mod vehicle;
 
 use discovery::{run_uds_scan, DiscoveredDid, SnifferHandle, SnifferRequest, UdsScanRequest};
 use engine::logs::{AppLogEntry, AppLogStore, LogLevel};
-use engine::runtime::{ControllerRuntime, SessionConfig};
+use engine::runtime::{wait_until_idle, ControllerRuntime, SessionConfig};
 use mapping::schema::BindingPreset;
 use output::{check_prerequisites, platform_capabilities, PlatformCapabilities, PrerequisiteItem};
 use serde::Serialize;
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use sync::github_profiles::{
     sync_profiles_from_github, ProfileSyncReport, installed, remove_local, save_local,
@@ -31,6 +31,8 @@ use vehicle::schema::VehicleProfile;
 
 pub struct AppState {
     pub runtime: Mutex<Option<ControllerRuntime>>,
+    /// Shared with every session thread, so exit can wait for a session that is still closing.
+    active_sessions: Arc<()>,
     pub sniffer: Mutex<Option<SnifferHandle>>,
     pub logs: AppLogStore,
     catalog: Mutex<()>,
@@ -374,7 +376,7 @@ fn start_session(
         config.preset.name
     );
     state.logs.push(Some(&app), LogLevel::Info, "runtime", label);
-    match ControllerRuntime::start(app.clone(), config, previous) {
+    match ControllerRuntime::start(app.clone(), config, previous, Arc::clone(&state.active_sessions)) {
         Ok(rt) => {
             *guard = Some(rt);
             Ok(())
@@ -448,6 +450,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(AppState {
             runtime: Mutex::new(None),
+            active_sessions: Arc::new(()),
             sniffer: Mutex::new(None),
             logs,
             catalog: Mutex::new(()),
@@ -487,10 +490,11 @@ pub fn run() {
             // The event loop ends the process without dropping managed state. Keys sent to the
             // system would stay held, so stop the session explicitly.
             if matches!(event, RunEvent::Exit) {
-                let runtime = app.state::<AppState>().runtime.lock().ok().and_then(|mut r| r.take());
-                if let Some(runtime) = runtime {
-                    runtime.stop_within(Duration::from_secs(3));
+                let state = app.state::<AppState>();
+                if let Some(runtime) = state.runtime.lock().ok().and_then(|mut r| r.take()) {
+                    runtime.request_stop();
                 }
+                wait_until_idle(&state.active_sessions, Duration::from_secs(3));
             }
         });
 }
