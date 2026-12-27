@@ -6,6 +6,7 @@ use evdev::{
     Key, UinputAbsSetup,
 };
 use std::collections::BTreeSet;
+use std::{thread, time::Duration};
 
 pub struct LinuxOutput {
     gamepad: Option<evdev::uinput::VirtualDevice>,
@@ -75,6 +76,8 @@ impl LinuxOutput {
                 .map_err(|e| OutputError::KeyboardUnavailable(e.to_string()))?
                 .build()
                 .map_err(|e| OutputError::KeyboardUnavailable(e.to_string()))?;
+            // The desktop needs time to open a new device. It misses a key pressed before that.
+            thread::sleep(Duration::from_millis(300));
             Some(dev)
         } else {
             None
