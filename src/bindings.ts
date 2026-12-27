@@ -1,8 +1,19 @@
-import type { BindingRule, SignalDefinition, VehicleProfile } from "./types";
+import type { BindingMode, BindingRule, GamepadAxis, SignalDefinition, VehicleProfile } from "./types";
 
 // Match MappingEngine when switching targets leaves a preset value unset.
 export function effectiveThreshold(rule: BindingRule) {
   return rule.threshold ?? (rule.mode === "threshold_low" ? -50 : 50);
+}
+
+/** A light press: a quarter of the travel from rest, in the units of the car input. */
+export function defaultThreshold(signal: SignalDefinition | undefined, mode: BindingMode) {
+  const { min = 0, max = 100, rest = min < 0 ? 0 : min } = signal?.range ?? {};
+  const end = mode === "threshold_low" && min < 0 ? min : max;
+  return Math.round((rest + (end - rest) / 4) * 10) / 10;
+}
+
+export function modeForAxis(axis: GamepadAxis): BindingMode {
+  return axis === "left_trigger" || axis === "right_trigger" ? "unipolar_axis" : "bipolar_axis";
 }
 
 export function effectiveDeadzone(rule: BindingRule, signal: SignalDefinition) {

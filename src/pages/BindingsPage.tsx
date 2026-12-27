@@ -1,5 +1,5 @@
 import { VehicleTips } from "../components/VehicleTips";
-import { bindingAvailable, effectiveDeadzone, effectiveThreshold, positions, supportsInversion } from "../bindings";
+import { bindingAvailable, defaultThreshold, effectiveDeadzone, effectiveThreshold, modeForAxis, positions, supportsInversion } from "../bindings";
 import { vehicles } from "../locales/en/vehicles";
 import { AXES, BUTTONS, formatKeyLabel, formatTargetBadge, friendlySignalName } from "../controlLabels";
 import { settings } from "../locales/en/settings";
@@ -70,6 +70,15 @@ function allowedModesFor(
     { value: "threshold_high", label: "Press When Above Threshold" },
     { value: "threshold_low", label: "Press When Below Threshold" },
   ];
+}
+
+function isThreshold(mode: BindingMode) {
+  return mode === "threshold_high" || mode === "threshold_low";
+}
+
+/** Fill in a usable threshold when a binding starts to use one. */
+function thresholdFor(rule: BindingRule, mode: BindingMode, signal: SignalDefinition | undefined) {
+  return isThreshold(mode) ? rule.threshold ?? defaultThreshold(signal, mode) : rule.threshold;
 }
 
 function formatRuleSummary(rule: BindingRule, signal: SignalDefinition): string {
@@ -157,16 +166,12 @@ export function BindingsPage({
         const allowed = allowedModesFor(kind, target.type);
         let nextMode = b.mode;
         if (!allowed.some((m) => m.value === nextMode)) {
-          if (target.type === "gamepad_axis") {
-            nextMode =
-              target.axis === "left_trigger" || target.axis === "right_trigger"
-                ? "unipolar_axis"
-                : "bipolar_axis";
-          } else {
-            nextMode = allowed[0]?.value ?? "threshold_high";
-          }
+          nextMode = allowed[0]?.value ?? "threshold_high";
         }
-        return { ...b, target, mode: nextMode };
+        if (target.type === "gamepad_axis" && targetKey(target) !== targetKey(b.target)) {
+          nextMode = modeForAxis(target.axis);
+        }
+        return { ...b, target, mode: nextMode, threshold: thresholdFor(b, nextMode, profile.signals[b.signal]) };
       }),
     };
     onChangePreset(next);
@@ -337,6 +342,9 @@ export function BindingsPage({
     updateRule(rule.id, {
       signal: nextSignal, target, mode: nextMode, position: nextPosition(nextSignal),
       invert: kind === "selector" ? false : rule.invert,
+      // These use the units of the previous car input.
+      min_override: undefined, max_override: undefined, deadzone: undefined, hysteresis: undefined,
+      threshold: isThreshold(nextMode) ? defaultThreshold(profile.signals[nextSignal], nextMode) : undefined,
     });
   };
 
@@ -352,7 +360,7 @@ export function BindingsPage({
     const nextMode = allowed.some((m) => m.value === rule.mode)
       ? rule.mode
       : allowed[0]?.value ?? "threshold_high";
-    updateRule(rule.id, { target, mode: nextMode });
+    updateRule(rule.id, { target, mode: nextMode, threshold: thresholdFor(rule, nextMode, profile.signals[rule.signal]) });
   };
 
   const addRule = () => {
@@ -370,16 +378,17 @@ export function BindingsPage({
       ["Space", "KeyE", "KeyQ", "KeyF", "KeyG", "KeyH", "KeyR"].find((k) => !usedKeys.has(k)) ??
       "KeyT";
     const id = `rule_${Date.now()}`;
+    const mode = allowedModesFor(sigKind, "keyboard_key")[0].value;
     const rule: BindingRule = {
       id,
       signal: nextSig,
       enabled: true,
       target: { type: "keyboard_key", key: defaultKey },
-      mode: allowedModesFor(sigKind, "keyboard_key")[0].value,
+      mode,
       position: nextPosition(nextSig),
       invert: false,
       curve: 1.0,
-      threshold: sigKind === "analog" ? 25 : undefined,
+      threshold: sigKind === "analog" ? defaultThreshold(profile.signals[nextSig], mode) : undefined,
       hysteresis: sigKind === "analog" ? 2 : undefined,
     };
     onChangePreset({ ...preset, bindings: [...preset.bindings, rule] });
@@ -681,14 +690,10 @@ export function BindingsPage({
                     {activeRule.target.type === "gamepad_axis" && (
                       <select
                         value={activeRule.target.axis}
-                        onChange={(e) =>
-                          updateRule(activeRule.id, {
-                            target: {
-                              type: "gamepad_axis",
-                              axis: e.target.value as GamepadAxis,
-                            },
-                          })
-                        }
+                        onChange={(e) => {
+                          const axis = e.target.value as GamepadAxis;
+                          updateRule(activeRule.id, { target: { type: "gamepad_axis", axis }, mode: modeForAxis(axis) });
+                        }}
                       >
                         {AXES.map((a) => (
                           <option key={a.value} value={a.value}>
