@@ -92,11 +92,13 @@ impl LinuxOutput {
 impl OutputBackend for LinuxOutput {
     fn apply(&mut self, frame: &OutputFrame) -> Result<(), OutputError> {
         if let Some(pad) = self.gamepad.as_mut() {
+            // Up is positive in the frame, as on Windows. Linux reports up as negative.
+            let up_negative = |y: i16| -i32::from(y).max(-32767);
             let mut events = vec![
                 InputEvent::new(EventType::ABSOLUTE, AbsoluteAxisType::ABS_X.0, frame.left_stick_x as i32),
-                InputEvent::new(EventType::ABSOLUTE, AbsoluteAxisType::ABS_Y.0, frame.left_stick_y as i32),
+                InputEvent::new(EventType::ABSOLUTE, AbsoluteAxisType::ABS_Y.0, up_negative(frame.left_stick_y)),
                 InputEvent::new(EventType::ABSOLUTE, AbsoluteAxisType::ABS_RX.0, frame.right_stick_x as i32),
-                InputEvent::new(EventType::ABSOLUTE, AbsoluteAxisType::ABS_RY.0, frame.right_stick_y as i32),
+                InputEvent::new(EventType::ABSOLUTE, AbsoluteAxisType::ABS_RY.0, up_negative(frame.right_stick_y)),
                 InputEvent::new(EventType::ABSOLUTE, AbsoluteAxisType::ABS_Z.0, frame.left_trigger as i32),
                 InputEvent::new(EventType::ABSOLUTE, AbsoluteAxisType::ABS_RZ.0, frame.right_trigger as i32),
             ];
@@ -148,8 +150,10 @@ fn map_linux_button(btn: GamepadButton) -> Key {
     match btn {
         GamepadButton::A => Key::BTN_SOUTH,
         GamepadButton::B => Key::BTN_EAST,
-        GamepadButton::X => Key::BTN_WEST,
-        GamepadButton::Y => Key::BTN_NORTH,
+        // The kernel names BTN_NORTH also BTN_X and BTN_WEST also BTN_Y. Xbox drivers and games
+        // use the letters, not the compass directions.
+        GamepadButton::X => Key::BTN_NORTH,
+        GamepadButton::Y => Key::BTN_WEST,
         GamepadButton::Lb => Key::BTN_TL,
         GamepadButton::Rb => Key::BTN_TR,
         GamepadButton::Start => Key::BTN_START,
