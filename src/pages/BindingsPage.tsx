@@ -76,9 +76,25 @@ function isThreshold(mode: BindingMode) {
   return mode === "threshold_high" || mode === "threshold_low";
 }
 
-/** Fill in a usable threshold when a binding starts to use one. */
+/** A threshold for one direction can press the output at rest in the other direction. */
 function thresholdFor(rule: BindingRule, mode: BindingMode, signal: SignalDefinition | undefined) {
-  return isThreshold(mode) ? rule.threshold ?? defaultThreshold(signal, mode) : rule.threshold;
+  if (!isThreshold(mode) || (mode === rule.mode && rule.threshold !== undefined)) return rule.threshold;
+  return defaultThreshold(signal, mode);
+}
+
+const STICK_AXES: GamepadAxis[] = ["left_stick_x", "left_stick_y", "right_stick_x", "right_stick_y"];
+
+function pressedTargets(pad: Gamepad, allowAxis: boolean): BindingTarget[] {
+  const targets: BindingTarget[] = [];
+  if (allowAxis && pad.buttons[6]?.value > 0.5) targets.push({ type: "gamepad_axis", axis: "left_trigger" });
+  if (allowAxis && pad.buttons[7]?.value > 0.5) targets.push({ type: "gamepad_axis", axis: "right_trigger" });
+  for (const [index, button] of Object.entries(GAMEPAD_INDEX_MAP)) {
+    if (button && pad.buttons[Number(index)]?.pressed) targets.push({ type: "gamepad_button", button });
+  }
+  if (allowAxis) STICK_AXES.forEach((axis, index) => {
+    if (Math.abs(pad.axes[index] ?? 0) > 0.65) targets.push({ type: "gamepad_axis", axis });
+  });
+  return targets;
 }
 
 function formatRuleSummary(rule: BindingRule, signal: SignalDefinition): string {
@@ -171,7 +187,7 @@ export function BindingsPage({
           nextMode = allowed[0]?.value ?? "threshold_high";
         }
         if (target.type === "gamepad_axis" && targetKey(target) !== targetKey(b.target)) {
-          nextMode = modeForAxis(target.axis);
+          nextMode = modeForAxis(target.axis, profile.signals[b.signal]);
         }
         return { ...b, target, mode: nextMode, threshold: thresholdFor(b, nextMode, profile.signals[b.signal]) };
       }),
@@ -199,6 +215,8 @@ export function BindingsPage({
     const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      // Enter still repeats while the key that opened the capture is held.
+      if (e.repeat) return;
       if (e.code === "Escape") {
         setCapturingRuleId(null);
         return;
@@ -212,43 +230,20 @@ export function BindingsPage({
     };
 
     let rafId = 0;
+    // Inputs held since the capture opened, such as a worn stick, count only after a release.
+    let held: Set<string> | undefined;
     const pollGamepad = () => {
       if (!capabilities?.supports_gamepad) return;
-      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-      for (const pad of pads) {
+      const active = new Map<string, BindingTarget>();
+      for (const pad of navigator.getGamepads?.() ?? []) {
         if (!pad) continue;
-        if (allowAxis && pad.buttons[6]?.value > 0.5) {
-          applyCapturedTarget(capturingRuleId, { type: "gamepad_axis", axis: "left_trigger" });
-          return;
-        }
-        if (allowAxis && pad.buttons[7]?.value > 0.5) {
-          applyCapturedTarget(capturingRuleId, { type: "gamepad_axis", axis: "right_trigger" });
-          return;
-        }
-        for (const [idxStr, btn] of Object.entries(GAMEPAD_INDEX_MAP)) {
-          const idx = Number(idxStr);
-          if (btn && pad.buttons[idx]?.pressed) {
-            applyCapturedTarget(capturingRuleId, { type: "gamepad_button", button: btn });
-            return;
-          }
-        }
-        if (!allowAxis) continue;
-        if (Math.abs(pad.axes[0] ?? 0) > 0.65) {
-          applyCapturedTarget(capturingRuleId, { type: "gamepad_axis", axis: "left_stick_x" });
-          return;
-        }
-        if (Math.abs(pad.axes[1] ?? 0) > 0.65) {
-          applyCapturedTarget(capturingRuleId, { type: "gamepad_axis", axis: "left_stick_y" });
-          return;
-        }
-        if (Math.abs(pad.axes[2] ?? 0) > 0.65) {
-          applyCapturedTarget(capturingRuleId, { type: "gamepad_axis", axis: "right_stick_x" });
-          return;
-        }
-        if (Math.abs(pad.axes[3] ?? 0) > 0.65) {
-          applyCapturedTarget(capturingRuleId, { type: "gamepad_axis", axis: "right_stick_y" });
-          return;
-        }
+        for (const target of pressedTargets(pad, allowAxis)) active.set(`${pad.index} ${targetKey(target)}`, target);
+      }
+      held = new Set([...(held ?? active.keys())].filter(key => active.has(key)));
+      for (const [key, target] of active) {
+        if (held.has(key)) continue;
+        applyCapturedTarget(capturingRuleId, target);
+        return;
       }
       rafId = window.requestAnimationFrame(pollGamepad);
     };
@@ -338,9 +333,15 @@ export function BindingsPage({
       ? { type: "gamepad_button", button: "a" }
       : rule.target;
     const allowed = allowedModesFor(kind, target.type);
-    const nextMode = allowed.some((m) => m.value === rule.mode)
+    let nextMode = allowed.some((m) => m.value === rule.mode)
       ? rule.mode
       : allowed[0]?.value ?? "threshold_high";
+    if (target.type === "gamepad_axis") {
+      nextMode = modeForAxis(target.axis, profile.signals[nextSignal]);
+    } else if (nextMode === "threshold_low" && (profile.signals[nextSignal]?.range?.min ?? 0) >= 0) {
+      // A released pedal is always below the threshold.
+      nextMode = "threshold_high";
+    }
     updateRule(rule.id, {
       signal: nextSignal, target, mode: nextMode, position: nextPosition(nextSignal),
       invert: kind === "selector" ? false : rule.invert,
@@ -696,7 +697,7 @@ export function BindingsPage({
                         value={activeRule.target.axis}
                         onChange={(e) => {
                           const axis = e.target.value as GamepadAxis;
-                          updateRule(activeRule.id, { target: { type: "gamepad_axis", axis }, mode: modeForAxis(axis) });
+                          updateRule(activeRule.id, { target: { type: "gamepad_axis", axis }, mode: modeForAxis(axis, profile.signals[activeRule.signal]) });
                         }}
                       >
                         {AXES.map((a) => (
@@ -751,9 +752,12 @@ export function BindingsPage({
                     <label>Behavior</label>
                     <select
                       value={activeRule.mode}
-                      onChange={(e) =>
-                        updateRule(activeRule.id, { mode: e.target.value as BindingMode })
-                      }
+                      onChange={(e) => {
+                        const mode = e.target.value as BindingMode;
+                        updateRule(activeRule.id, {
+                          mode, threshold: thresholdFor(activeRule, mode, profile.signals[activeRule.signal]),
+                        });
+                      }}
                     >
                       {activeAllowedModes.map((m) => (
                         <option key={m.value} value={m.value}>

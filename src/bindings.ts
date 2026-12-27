@@ -12,8 +12,10 @@ export function defaultThreshold(signal: SignalDefinition | undefined, mode: Bin
   return Math.round((rest + (end - rest) / 4) * 10) / 10;
 }
 
-export function modeForAxis(axis: GamepadAxis): BindingMode {
-  return axis === "left_trigger" || axis === "right_trigger" ? "unipolar_axis" : "bipolar_axis";
+export function modeForAxis(axis: GamepadAxis, signal: SignalDefinition | undefined): BindingMode {
+  // A trigger must stay released while an input such as steering is at its center.
+  const centered = (signal?.range?.min ?? 0) < 0;
+  return !centered && (axis === "left_trigger" || axis === "right_trigger") ? "unipolar_axis" : "bipolar_axis";
 }
 
 export function effectiveDeadzone(rule: BindingRule, signal: SignalDefinition) {
