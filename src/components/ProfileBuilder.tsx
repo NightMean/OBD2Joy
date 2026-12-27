@@ -31,6 +31,20 @@ function slug(value: string) {
     .replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 }
 
+/** One filter covers the whole profile, so widen it when it would hide an added message. */
+function passiveFilter(signals: ProfileDraft["signals"], filter: string, mask: string) {
+  const ids = Object.values(signals).flatMap(s => s.source.type === "passive_can" ? [s.source.can_id] : []);
+  const entered = { passive_can_filter: filter.trim(), passive_can_mask: mask.trim() };
+  const hex = (value: string) => parseInt(value, 16);
+  if (!ids.length || !entered.passive_can_filter || !entered.passive_can_mask ||
+      ids.every(id => ((hex(id) ^ hex(filter)) & hex(mask)) === 0)) return entered;
+  const different = ids.reduce((bits, id) => bits | (hex(id) ^ hex(ids[0])), 0);
+  const width = ids[0].length;
+  const common = (width === 8 ? 0x1fffffff : 0x7ff) & ~different;
+  const text = (value: number) => value.toString(16).toUpperCase().padStart(width, "0");
+  return { passive_can_filter: text(hex(ids[0]) & common), passive_can_mask: text(common) };
+}
+
 export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftChange, passive, tx, rx, filter, mask, readings, disabled }: Props) {
   const [label, setLabel] = useState("");
   const [source, setSource] = useState("");
@@ -87,7 +101,7 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
       transport: { protocol: address.trim().length === 8 ? "iso15765_29bit_500k" : "iso15765_11bit_500k",
         mode: passive ? "passive_can" : "uds_poll",
         adaptive_timing: "ATAT2", st_timeout_hex: "19", low_priority_every_n: 5,
-        passive_can_filter: passive ? filter : "", passive_can_mask: passive ? mask : "" },
+        ...(passive ? passiveFilter(signals, filter, mask) : { passive_can_filter: "", passive_can_mask: "" }) },
       signals,
     };
     setSaving(true);

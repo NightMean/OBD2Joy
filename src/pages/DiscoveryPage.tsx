@@ -32,6 +32,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
 
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<DiscoveredDid[]>([]);
+  const [noReplies, setNoReplies] = useState(false);
   const generation = useRef(0);
   const [watching, setWatching] = useState(false);
   const [diffs, setDiffs] = useState<SnifferDiffEvent[]>([]);
@@ -57,6 +58,8 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
   const handleScan = async () => {
     setScanning(true);
     setError(null);
+    setScanResults([]);
+    setNoReplies(false);
     try {
       const res = await api.scanUdsDids({
         port_name: selectedPort || null,
@@ -67,6 +70,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
         did_spec: didSpec,
       });
       setScanResults(res);
+      setNoReplies(res.length === 0);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -76,6 +80,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
 
   const handleToggleWatch = async () => {
     setError(null);
+    setNoReplies(false);
     if (watching) {
       try { await api.stopSniffer(); generation.current++; setWatching(false); }
       catch (e) { setError(String(e)); }
@@ -110,6 +115,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
   return (
     <>
       {error && <div className="alert err">{error}</div>}
+      {noReplies && <div role="status" className="alert warn">{discovery.noReplies}</div>}
 
       <div className="card">
         <div className="card-header">
