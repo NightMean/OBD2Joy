@@ -381,6 +381,9 @@ fn update(
                 .insert(id.clone(), text.replace("\r\n", "\n"));
         }
     }
+    // An entry that this app no longer accepts can be repaired by the update. The result is
+    // validated before it is saved.
+    let before = from_snapshot(&snapshot, data).unwrap_or_default();
     let mut report = ProfileSyncReport {
         synced_ids: Vec::new(),
         requires_app_update: Vec::new(),
@@ -434,6 +437,17 @@ fn update(
         .cloned()
         .collect();
     report.retained = snapshot.retained.len();
+    // The catalog no longer checks a removed vehicle against its parent. Store it complete, so a
+    // later change to the parent cannot alter the vehicle or make every update fail.
+    for id in &snapshot.retained {
+        if let Ok(mut profile) = before.resolve(id).map(|lp| lp.profile) {
+            if profile.extends.take().is_none() {
+                continue;
+            }
+            let text = serde_json::to_string(&profile).map_err(|e| e.to_string())?;
+            snapshot.files.insert(id.clone(), text);
+        }
+    }
     let mut proposed = from_snapshot(&snapshot, data)?;
     proposed.resolve_all().map_err(|e| e.to_string())?;
     let current = installed(bundled, data, &mut warnings)?;
@@ -519,6 +533,21 @@ mod tests {
                 .unwrap()
         };
         assert_eq!(load().layer, ProfileLayer::Retained);
+        assert!(load().profile.extends.is_none());
+        assert!(load().profile.signals.contains_key("steering_angle"));
+
+        // The parent can lose an input that a tip of the removed vehicle explains.
+        let base = manifest.profiles.iter_mut().find(|e| e.id == "vag/mqb_base").unwrap();
+        let original_sha = base.sha256.clone();
+        let base_body = fs::read_to_string(bundled.join(&base.path)).unwrap().replace("\r\n", "\n");
+        let changed = base_body.replace("\"brake\": {", "\"brake_pressure\": {");
+        assert_ne!(changed, base_body);
+        base.sha256 = digest(&changed);
+        update(&bundled, &data, manifest.clone(), |_| Ok(changed.clone())).unwrap();
+        assert!(load().profile.signals.contains_key("brake"));
+        let base = manifest.profiles.iter_mut().find(|e| e.id == "vag/mqb_base").unwrap();
+        base.sha256 = original_sha;
+        update(&bundled, &data, manifest.clone(), |_| Ok(base_body.clone())).unwrap();
         let before = fs::read(data.join(SNAPSHOT)).unwrap();
         let body = fs::read_to_string(bundled.join(&child.path))
             .unwrap()
