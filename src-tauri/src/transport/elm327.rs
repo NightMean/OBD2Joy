@@ -30,9 +30,23 @@ pub struct Elm327Transport {
     last_request: Option<Instant>,
     /// Commands in a row that got no byte back, not even a prompt.
     unanswered: u8,
+    /// A module replied since setup, so the protocol is known.
+    protocol_found: bool,
 }
 
 const MAX_UNANSWERED: u8 = 3;
+
+/// An automatic protocol search can test every protocol. A new command would cancel it.
+const SEARCH_LIMIT: Duration = Duration::from_secs(8);
+
+/// The adapter prints one of these after a loss of power. Its settings are then lost.
+fn restarted(line: &str) -> bool {
+    line.contains("ELM327") || line.contains("LV RESET")
+}
+
+fn restart_error() -> TransportError {
+    TransportError::Other("The adapter restarted. Check its power supply.".into())
+}
 
 #[derive(Default)]
 struct HeaderState {
@@ -170,6 +184,14 @@ fn read_monitor(
     let raw: Vec<u8> = buf.drain(..=pos).collect();
     let line = String::from_utf8_lossy(&raw);
     let upper = line.to_ascii_uppercase();
+    if restarted(&upper) {
+        return Err(restart_error());
+    }
+    if upper.contains("CAN ERROR") || upper.contains("UNABLE TO CONNECT") {
+        return Err(TransportError::Other(
+            "The adapter cannot read this CAN bus. Check the protocol and speed.".into(),
+        ));
+    }
     let prompt = raw[pos] == b'>';
     if prompt || upper.contains("BUFFER FULL") || upper.contains("STOPPED") {
         debug!("ATMA interrupted; waiting for adapter prompt");
@@ -198,6 +220,7 @@ impl Elm327Transport {
             line_buf: Vec::with_capacity(256),
             last_request: None,
             unanswered: 0,
+            protocol_found: false,
         }
     }
 
@@ -235,14 +258,19 @@ impl Elm327Transport {
 
         let mut buf = Vec::with_capacity(256);
         let mut byte = [0u8; 64];
-        let deadline = Instant::now() + self.timeout.max(extra_wait + Duration::from_millis(150));
+        let start = Instant::now();
+        let mut limit = self.timeout.max(extra_wait + Duration::from_millis(150));
 
-        while Instant::now() < deadline {
+        while start.elapsed() < limit {
             match port.read(&mut byte) {
                 Ok(n) if n > 0 => {
                     buf.extend_from_slice(&byte[..n]);
                     if byte[..n].contains(&b'>') {
                         break;
+                    }
+                    // Later searches use the normal limit, because game output waits for the reply.
+                    if !self.protocol_found && buf.windows(9).any(|w| w == b"SEARCHING") {
+                        limit = SEARCH_LIMIT;
                     }
                 }
                 Ok(_) => {}
@@ -304,6 +332,7 @@ impl ObdTransport for Elm327Transport {
         self.monitoring = false;
         self.line_buf.clear();
         self.unanswered = 0;
+        self.protocol_found = false;
 
         let protocol_cmd = cfg.protocol.elm327_atsp();
         let st_cmd = format!("ATST{}", cfg.st_timeout_hex.trim().to_ascii_uppercase());
@@ -394,9 +423,13 @@ impl ObdTransport for Elm327Transport {
         let svc_byte = u8::from_str_radix(&svc, 16)
             .map_err(|_| TransportError::InvalidRequest(format!("Bad service hex: {svc}")))?;
         let pos_sid = svc_byte.wrapping_add(0x40);
-        Ok(parse_isotp_uds_response(
-            &lines, rx_header, &id_clean, pos_sid,
-        ))
+        let data = parse_isotp_uds_response(&lines, rx_header, &id_clean, pos_sid);
+        // Echo is off after setup. It is on again after a restart, and replies have no address.
+        if data.is_none() && lines.iter().any(|l| restarted(&l.to_ascii_uppercase()) || l.eq_ignore_ascii_case(&cmd)) {
+            return Err(restart_error());
+        }
+        self.protocol_found |= data.is_some();
+        Ok(data)
     }
 
     fn read_vin(&mut self) -> Result<Option<String>, TransportError> {
