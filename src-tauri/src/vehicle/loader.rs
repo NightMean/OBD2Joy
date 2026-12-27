@@ -156,6 +156,20 @@ impl ProfileRepository {
         Ok(out)
     }
 
+    /// The profile and its loaded ancestors, nearest first. Stops at a missing parent or a cycle.
+    pub fn lineage(&self, id: &str) -> Vec<String> {
+        let mut ids: Vec<String> = Vec::new();
+        let mut next = self.raw.get(id);
+        while let Some(loaded) = next {
+            if ids.contains(&loaded.profile.id) {
+                break;
+            }
+            ids.push(loaded.profile.id.clone());
+            next = loaded.profile.extends.as_ref().and_then(|parent| self.raw.get(parent));
+        }
+        ids
+    }
+
     /// Resolve a profile by ID, merging inherited transport & signals from any `extends` chain.
     pub fn resolve(&self, id: &str) -> Result<LoadedProfile, ProfileError> {
         let mut visited = HashSet::new();

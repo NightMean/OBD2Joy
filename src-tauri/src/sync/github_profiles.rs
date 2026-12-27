@@ -117,7 +117,6 @@ fn overlay(repo: &mut ProfileRepository, layer: ProfileRepository, warnings: &mu
             Err(e) => warnings.push(format!("{id}: {e}")),
         }
     }
-    let mut restored = BTreeSet::new();
     loop {
         let invalid: Vec<_> = repo
             .raw
@@ -127,17 +126,30 @@ fn overlay(repo: &mut ProfileRepository, layer: ProfileRepository, warnings: &mu
         if invalid.is_empty() {
             break;
         }
-        for (id, e) in invalid {
-            warnings.push(e.to_string());
-            if let Some(old) = previous.raw.get(&id) {
-                if !restored.insert(id.clone()) {
-                    *repo = previous;
-                    return;
-                }
-                repo.raw.insert(id, old.clone());
-            } else {
-                repo.raw.remove(&id);
+        // Revert overrides first: a lower-layer vehicle can fail only because of a replaced
+        // parent, and a new vehicle can work again after its broken parent is reverted.
+        let overridden = |id: &String| {
+            let old = previous.raw.get(id)?;
+            (repo.raw.get(id)?.layer != old.layer).then(|| (id.clone(), old.clone()))
+        };
+        let reverts: BTreeMap<_, _> = invalid
+            .iter()
+            .filter(|(id, _)| previous.raw.contains_key(id))
+            .filter_map(|(id, _)| repo.lineage(id).iter().find_map(overridden))
+            .collect();
+        for (id, e) in &invalid {
+            if reverts.contains_key(id) || reverts.is_empty() {
+                warnings.push(e.to_string());
             }
+            if reverts.is_empty() {
+                repo.raw.remove(id);
+            }
+        }
+        for (id, old) in reverts {
+            if !invalid.iter().any(|(other, _)| *other == id) {
+                warnings.push(format!("{id}: this replacement breaks another vehicle."));
+            }
+            repo.raw.insert(id, old);
         }
     }
 }
@@ -542,6 +554,46 @@ mod tests {
             crate::vehicle::schema::ProfileStatus::Community
         );
         fs::remove_dir_all(data).unwrap();
+    }
+
+    #[test]
+    fn incompatible_local_base_does_not_hide_other_local_vehicles() {
+        let load = |text: &str| {
+            let mut repo = ProfileRepository::new();
+            repo.insert(text, ProfileLayer::Bundled, "test.json".into()).unwrap();
+            repo.raw.pop_first().unwrap().1
+        };
+        let base = load(include_str!("../../../profiles/vag/mqb_base.json"));
+        let child = load(include_str!("../../../profiles/vag/skoda_octavia_mk3.json"));
+        let user = |mut value: crate::vehicle::loader::LoadedProfile, id: &str| {
+            value.layer = ProfileLayer::User;
+            value.profile.id = id.into();
+            (id.to_string(), value)
+        };
+
+        let mut repo = ProfileRepository::new();
+        repo.raw.insert(base.profile.id.clone(), base.clone());
+        repo.raw.insert(child.profile.id.clone(), child.clone());
+
+        // An older local copy of the base lacks an input that the catalog vehicle explains.
+        let mut old_base = base.clone();
+        old_base.profile.signals.remove("brake");
+        let mut layer = ProfileRepository::new();
+        layer.raw.extend([user(old_base, "vag/mqb_base"), user(base.clone(), "custom/other")]);
+        // This local copy is broken. Its local child works with the catalog version.
+        let mut broken = child.clone();
+        broken.profile.extends = Some("custom/missing".into());
+        let mut dependent = child.clone();
+        dependent.profile.extends = Some("vag/skoda_octavia_mk3".into());
+        layer.raw.extend([user(broken, "vag/skoda_octavia_mk3"), user(dependent, "custom/dependent")]);
+
+        overlay(&mut repo, layer, &mut Vec::new());
+        repo.resolve_all().unwrap();
+        let layer_of = |id: &str| repo.raw.get(id).map(|lp| lp.layer);
+        assert_eq!(layer_of("custom/other"), Some(ProfileLayer::User));
+        assert_eq!(layer_of("custom/dependent"), Some(ProfileLayer::User));
+        assert_eq!(layer_of("vag/mqb_base"), Some(ProfileLayer::Bundled));
+        assert_eq!(layer_of("vag/skoda_octavia_mk3"), Some(ProfileLayer::Bundled));
     }
 
     #[test]
