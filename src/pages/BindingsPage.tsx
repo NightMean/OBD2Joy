@@ -78,7 +78,7 @@ function isThreshold(mode: BindingMode) {
 
 /** A threshold for one direction can press the output at rest in the other direction. */
 function thresholdFor(rule: BindingRule, mode: BindingMode, signal: SignalDefinition | undefined) {
-  if (!isThreshold(mode) || (mode === rule.mode && rule.threshold !== undefined)) return rule.threshold;
+  if (!isThreshold(mode) || (mode === rule.mode && rule.threshold != null)) return rule.threshold;
   return defaultThreshold(signal, mode);
 }
 
@@ -187,9 +187,11 @@ export function BindingsPage({
           nextMode = allowed[0]?.value ?? "threshold_high";
         }
         if (target.type === "gamepad_axis" && targetKey(target) !== targetKey(b.target)) {
-          nextMode = modeForAxis(target.axis, profile.signals[b.signal]);
+          nextMode = modeForAxis(target.axis, profile.signals[b.signal], b.min_override);
         }
-        return { ...b, target, mode: nextMode, threshold: thresholdFor(b, nextMode, profile.signals[b.signal]) };
+        // Inverted, an output that rests at zero would be fully pressed after a mode change.
+        const invert = nextMode === b.mode && b.invert;
+        return { ...b, target, mode: nextMode, invert, threshold: thresholdFor(b, nextMode, profile.signals[b.signal]) };
       }),
     };
     onChangePreset(next);
@@ -226,6 +228,14 @@ export function BindingsPage({
         setCapturingRuleId(null);
         return;
       }
+      // While it is held, Enter would press the focused button again and reopen the capture.
+      const ignoreRepeat = (next: KeyboardEvent) => {
+        if (!next.repeat) return;
+        next.preventDefault();
+        next.stopPropagation();
+      };
+      window.addEventListener("keydown", ignoreRepeat, true);
+      window.addEventListener("keyup", () => window.removeEventListener("keydown", ignoreRepeat, true), { capture: true, once: true });
       applyCapturedTarget(capturingRuleId, { type: "keyboard_key", key: e.code });
     };
 
@@ -344,8 +354,8 @@ export function BindingsPage({
     }
     updateRule(rule.id, {
       signal: nextSignal, target, mode: nextMode, position: nextPosition(nextSignal),
-      invert: kind === "selector" ? false : rule.invert,
-      // These use the units of the previous car input.
+      // These belong to the previous car input.
+      invert: false,
       min_override: undefined, max_override: undefined, deadzone: undefined, hysteresis: undefined,
       threshold: isThreshold(nextMode) ? defaultThreshold(profile.signals[nextSignal], nextMode) : undefined,
     });
@@ -697,7 +707,10 @@ export function BindingsPage({
                         value={activeRule.target.axis}
                         onChange={(e) => {
                           const axis = e.target.value as GamepadAxis;
-                          updateRule(activeRule.id, { target: { type: "gamepad_axis", axis }, mode: modeForAxis(axis, profile.signals[activeRule.signal]) });
+                          const mode = modeForAxis(axis, profile.signals[activeRule.signal], activeRule.min_override);
+                          updateRule(activeRule.id, {
+                            target: { type: "gamepad_axis", axis }, mode, invert: mode === activeRule.mode && activeRule.invert,
+                          });
                         }}
                       >
                         {AXES.map((a) => (

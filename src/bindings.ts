@@ -7,14 +7,15 @@ export function effectiveThreshold(rule: BindingRule) {
 
 /** A light press: a quarter of the travel from rest, in the units of the car input. */
 export function defaultThreshold(signal: SignalDefinition | undefined, mode: BindingMode) {
-  const { min = 0, max = 100, rest = min < 0 ? 0 : min } = signal?.range ?? {};
+  // Without a range, an input that must go below a value has negative values.
+  const { min = mode === "threshold_low" ? -200 : 0, max = 100, rest = min < 0 ? 0 : min } = signal?.range ?? {};
   const end = mode === "threshold_low" && min < 0 ? min : max;
   return Math.round((rest + (end - rest) / 4) * 10) / 10;
 }
 
-export function modeForAxis(axis: GamepadAxis, signal: SignalDefinition | undefined): BindingMode {
+export function modeForAxis(axis: GamepadAxis, signal: SignalDefinition | undefined, minOverride?: number | null): BindingMode {
   // A trigger must stay released while an input such as steering is at its center.
-  const centered = (signal?.range?.min ?? 0) < 0;
+  const centered = (minOverride ?? signal?.range?.min ?? 0) < 0;
   return !centered && (axis === "left_trigger" || axis === "right_trigger") ? "unipolar_axis" : "bipolar_axis";
 }
 
