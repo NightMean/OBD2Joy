@@ -108,10 +108,9 @@ export default function App() {
 
   useEffect(() => {
     api.getBuildInfo().then(setBuildInfo).catch(() => {});
-    api.getLogs().then(setLogs).catch(() => {});
-    loadProfiles();
+    const profilesLoaded = loadProfiles();
     refreshPorts();
-    Promise.all([api.listPresets(), api.getPlatformCapabilities(), api.getPrerequisites()])
+    const setupLoaded = Promise.all([api.listPresets(), api.getPlatformCapabilities(), api.getPrerequisites()])
       .then(([list, caps, required]) => {
         setCapabilities(caps);
         setPrerequisites(required);
@@ -131,11 +130,19 @@ export default function App() {
     }).then((fn) => {
       if (disposed) fn(); else unlistenTelemetry = fn;
     });
-    api.onAppLog((entry) => {
+    const logsReady = api.onAppLog((entry) => {
       setLogs((prev) => [...prev.slice(-299), entry]);
     }).then((fn) => {
       if (disposed) fn(); else unlistenLog = fn;
     });
+    // Loading can record warnings before the listener exists. Read the stored entries afterwards.
+    Promise.all([profilesLoaded, setupLoaded, logsReady])
+      .then(() => api.getLogs())
+      .then((stored) => {
+        const last = stored[stored.length - 1]?.id ?? 0;
+        if (!disposed) setLogs((prev) => [...stored, ...prev.filter((l) => l.id > last)].slice(-300));
+      })
+      .catch(() => {});
     return () => {
       disposed = true;
       unlistenTelemetry?.();
