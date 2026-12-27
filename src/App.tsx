@@ -399,7 +399,7 @@ export default function App() {
         <main className="page-scroll">
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
           {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
-          {blocked && !telemetry.error && <div role="status" className="alert warn">{blocked}</div>}
+          {blocked && <div role="status" className="alert warn">{blocked}</div>}
           {tab === "drive" && (
             <DrivePage
               ports={ports}

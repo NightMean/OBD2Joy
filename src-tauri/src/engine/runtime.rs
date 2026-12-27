@@ -17,6 +17,9 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
+/// How long game output stays on while no mapped input responds.
+const INPUT_GRACE: Duration = Duration::from_secs(2);
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct SessionConfig {
     pub port_name: Option<String>,
@@ -171,6 +174,7 @@ impl ControllerRuntime {
                 let mut hz_start = Instant::now();
                 let mut last_hz = 0.0;
                 let mut last_emit = Instant::now();
+                let mut last_input = Instant::now();
                 let low_every = adapter_config.low_priority_every_n.max(1) as u64;
 
                 while !stop_clone.load(Ordering::Relaxed) {
@@ -306,11 +310,16 @@ impl ControllerRuntime {
                             has_input,
                         )
                     };
+                    if has_input {
+                        last_input = now;
+                    }
+                    // A healthy vehicle can miss a reply. The frame then releases the controls, so
+                    // output can stay on for a short time.
                     if dry_run_clone.load(Ordering::Relaxed) {
                         output.stop();
-                    } else if !has_input {
+                    } else if !has_input && last_input.elapsed() >= INPUT_GRACE {
                         output.stop();
-                        let message = "No mapped inputs are responding. Check the vehicle and controls.";
+                        let message = "Game output stopped because no mapped inputs responded. Check the vehicle and controls, then enable it again.";
                         record(&app, LogLevel::Warn, "output", message);
                         output.error = Some(message.into());
                         dry_run_clone.store(true, Ordering::Relaxed);
