@@ -133,7 +133,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
                 type="checkbox"
                 checked={passiveCan}
                 disabled={watching || scanning}
-                onChange={(e) => { setDiffs([]); setScanResults([]); onDraftChange({ passiveCan: e.target.checked }); }}
+                onChange={(e) => { setDiffs([]); setScanResults([]); setNoReplies(false); onDraftChange({ passiveCan: e.target.checked }); }}
               />
               Passive CAN (ATMA)
             </label>
@@ -157,15 +157,15 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
             <>
               <div className="field" style={{ width: 100 }}>
                 <label>TX Header</label>
-                <input type="text" value={txHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); onDraftChange({ txHeader: e.target.value }); }} />
+                <input type="text" value={txHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setNoReplies(false); onDraftChange({ txHeader: e.target.value }); }} />
               </div>
               <div className="field" style={{ width: 100 }}>
                 <label>RX Header</label>
-                <input type="text" value={rxHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); onDraftChange({ rxHeader: e.target.value }); }} />
+                <input type="text" value={rxHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setNoReplies(false); onDraftChange({ rxHeader: e.target.value }); }} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label>DIDs / Range</label>
-                <input type="text" value={didSpec} onChange={(e) => onDraftChange({ didSpec: e.target.value })} />
+                <input type="text" value={didSpec} onChange={(e) => { setNoReplies(false); onDraftChange({ didSpec: e.target.value }); }} />
               </div>
               <button className="btn" disabled={scanning || watching} onClick={handleScan}>
                 <Search size={14} />
@@ -180,7 +180,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
                   type="text"
                   placeholder="e.g. 080"
                   value={canFilter}
-                  disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); onDraftChange({ canFilter: e.target.value }); }}
+                  disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setNoReplies(false); onDraftChange({ canFilter: e.target.value }); }}
                 />
               </div>
               <div className="field" style={{ width: 140 }}>
@@ -189,7 +189,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
                   type="text"
                   placeholder="e.g. 7F0"
                   value={canMask}
-                  disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); onDraftChange({ canMask: e.target.value }); }}
+                  disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setNoReplies(false); onDraftChange({ canMask: e.target.value }); }}
                 />
               </div>
             </>
