@@ -28,7 +28,11 @@ pub struct Elm327Transport {
     monitoring: bool,
     line_buf: Vec<u8>,
     last_request: Option<Instant>,
+    /// Commands in a row that got no byte back, not even a prompt.
+    unanswered: u8,
 }
+
+const MAX_UNANSWERED: u8 = 3;
 
 #[derive(Default)]
 struct HeaderState {
@@ -193,6 +197,7 @@ impl Elm327Transport {
             monitoring: false,
             line_buf: Vec::with_capacity(256),
             last_request: None,
+            unanswered: 0,
         }
     }
 
@@ -246,6 +251,7 @@ impl Elm327Transport {
             }
         }
 
+        self.unanswered = if buf.is_empty() { self.unanswered.saturating_add(1) } else { 0 };
         Ok(response_lines(&buf))
     }
 
@@ -297,6 +303,7 @@ impl ObdTransport for Elm327Transport {
         self.flow = FlowControl::default();
         self.monitoring = false;
         self.line_buf.clear();
+        self.unanswered = 0;
 
         let protocol_cmd = cfg.protocol.elm327_atsp();
         let st_cmd = format!("ATST{}", cfg.st_timeout_hex.trim().to_ascii_uppercase());
@@ -367,6 +374,13 @@ impl ObdTransport for Elm327Transport {
         }
         self.last_request = Some(Instant::now());
         let lines = self.send_command(&cmd, Duration::ZERO)?;
+        // A module without data still gives a prompt or "NO DATA". An adapter that lost power sends
+        // nothing at all, while a USB port can stay open.
+        if self.unanswered >= MAX_UNANSWERED {
+            return Err(TransportError::Other(
+                "The adapter stopped responding. Check its connection to the car.".into(),
+            ));
+        }
         if lines.is_empty() {
             return Ok(None);
         }
