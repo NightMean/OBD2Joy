@@ -31,6 +31,8 @@
 - **Hardware:** ELM327 v2.3+ or STN-based OBD-II adapter (USB or Bluetooth SPP).
 - **Windows Xbox 360 mode:** Requires the archived [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (not required for Keyboard or Preview mode).
 - **Linux virtual input:** Requires read/write access to `/dev/uinput` (via `udev` rule or group membership).
+- **Linux serial port:** Add your user to the group that owns the port (`dialout` on Debian and Ubuntu, `uucp` on Arch), then sign out and in.
+- **macOS first start:** The app has no Apple Developer ID. Allow it under **System Settings → Privacy & Security** after the first start attempt.
 
 ## Supported OBD adapters
 
@@ -92,7 +94,7 @@ Disconnect first. If you have a profile, use **Vehicles → Import JSON**. To cr
 
 ### Why is my adapter missing or failing to connect?
 
-Check power and pairing, then select **Refresh** on Dashboard. On Windows, try the outgoing Bluetooth COM port. Close other diagnostic apps that may hold the port. If initialization fails, check **Adapter speed** against the adapter manual. OBD2Joy needs a serial port. A Bluetooth version number alone cannot confirm compatibility. Direct BLE-only and Wi-Fi connections are unsupported.
+Check power and pairing, then select **Refresh** on Dashboard. On Windows, try the outgoing Bluetooth COM port. Close other diagnostic apps that may hold the port. On Linux, a permission error means that your user is not in the serial port group. If initialization fails, check **Adapter speed** against the adapter manual. OBD2Joy needs a serial port. A Bluetooth version number alone cannot confirm compatibility. Direct BLE-only and Wi-Fi connections are unsupported.
 
 ### Why is the polling rate low? Would another adapter help?
 
