@@ -184,7 +184,10 @@ fn export_vehicle_profile(app: AppHandle, mut profile: VehicleProfile) -> Result
     vehicle::policy::profile(&profile)?;
     // The UI supplies the resolved profile. Keep the file usable without its parent.
     profile.extends = None;
-    profile.meta.status = vehicle::schema::ProfileStatus::Community;
+    // Only the catalog can call a vehicle verified. Other states affect detection, so keep them.
+    if profile.meta.status == vehicle::schema::ProfileStatus::Verified {
+        profile.meta.status = vehicle::schema::ProfileStatus::Community;
+    }
     let body = serde_json::to_string_pretty(&profile).map_err(|e| e.to_string())?;
     if body.len() > 2 * 1024 * 1024 {
         return Err("The exported profile exceeds 2 MiB. Reduce the size of its pictures.".into());
