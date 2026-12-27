@@ -216,8 +216,8 @@ impl SnifferHandle {
                                 if stop_clone.load(Ordering::Relaxed) {
                                     break;
                                 }
-                                // The first frame of a long reply holds only three data bytes. Ask
-                                // for one frame, which is faster, after a reply that fits in it.
+                                // Ask for one frame, which is faster, after a reply that fits in it.
+                                // Three bytes can also be a long reply that lost its other frames.
                                 let frames = u8::from(single_frame.contains(did));
                                 let reply = transport.read_uds(
                                     &req.tx_header,
@@ -226,7 +226,7 @@ impl SnifferHandle {
                                     did,
                                     frames,
                                 )?;
-                                if reply.as_ref().is_some_and(|data| data.len() <= 4) {
+                                if reply.as_ref().is_some_and(|data| matches!(data.len(), 0..=2 | 4)) {
                                     single_frame.insert(did);
                                 } else {
                                     single_frame.remove(did);
