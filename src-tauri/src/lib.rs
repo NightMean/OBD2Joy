@@ -349,7 +349,14 @@ async fn sync_github_profiles(app: AppHandle) -> Result<ProfileSyncReport, Strin
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let _guard = state.catalog.try_lock().map_err(|_| "A vehicle update is in progress.")?;
-        sync_profiles_from_github(&resolve_resource_dir(&app, "profiles"), &data)
+        let result = sync_profiles_from_github(&resolve_resource_dir(&app, "profiles"), &data);
+        // The user can leave the page before the result arrives.
+        match &result {
+            Ok(report) => record(&app, LogLevel::Info, "profiles",
+                format!("Vehicle catalog checked. {} updated.", report.synced_ids.len())),
+            Err(e) => record(&app, LogLevel::Error, "profiles", format!("Vehicle catalog update failed. {e}")),
+        }
+        result
     })
     .await
     .map_err(|e| e.to_string())?
