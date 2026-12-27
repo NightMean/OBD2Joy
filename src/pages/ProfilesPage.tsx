@@ -27,7 +27,7 @@ export function ProfilesPage({
   onRemoveUserProfile,
 }: Props) {
   const [query, setQuery] = useState("");
-  const [makeFilter, setMakeFilter] = useState("all");
+  const [make, setMakeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | ProfileStatus>("all");
   const [inspectedId, setInspectedId] = useState<string>(selectedProfileId);
   const [showTechDetails, setShowTechDetails] = useState(false);
@@ -45,6 +45,9 @@ export function ProfilesPage({
     const set = new Set(profiles.map((lp) => lp.profile.meta.make));
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [profiles]);
+
+  // The last vehicle of the selected make can be removed.
+  const makeFilter = makes.includes(make) ? make : "all";
 
   const filtered = useMemo(() => {
     const matches = searchTerms(query);
@@ -200,7 +203,7 @@ export function ProfilesPage({
             <Upload size={14} />
             Import JSON
           </button>
-          <button className="btn btn-primary" disabled={syncing || busy || !!pending || !!confirmRemoveId} onClick={handleSync}>
+          <button className="btn btn-primary" disabled={syncing || busy || !!pending || (!!inspected && confirmRemoveId === inspected.profile.id)} onClick={handleSync}>
             <CloudDownload size={14} />
             {syncing ? "Syncing..." : "Sync from GitHub"}
           </button>
