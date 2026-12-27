@@ -191,8 +191,9 @@ impl MappingEngine {
                         let thresh = rule.threshold.unwrap_or(50.0);
                         let hyst = rule.hysteresis.unwrap_or(0.0).abs();
                         let prev = *self.threshold_state.get(&rule.id).unwrap_or(&false);
+                        let rest = range.and_then(|r| r.rest.or(r.min));
                         let active = if prev {
-                            v >= (thresh - hyst)
+                            v >= release_point(thresh, thresh - hyst, rest)
                         } else {
                             v >= thresh
                         };
@@ -207,8 +208,9 @@ impl MappingEngine {
                         let thresh = rule.threshold.unwrap_or(-50.0);
                         let hyst = rule.hysteresis.unwrap_or(0.0).abs();
                         let prev = *self.threshold_state.get(&rule.id).unwrap_or(&false);
+                        let rest = range.and_then(|r| r.rest.or(r.max));
                         let active = if prev {
-                            v <= (thresh + hyst)
+                            v <= release_point(thresh, thresh + hyst, rest)
                         } else {
                             v <= thresh
                         };
@@ -258,6 +260,20 @@ impl MappingEngine {
         }
 
         frame
+    }
+}
+
+/// Where a pressed threshold key is released. Hysteresis that reaches the resting value of the
+/// input would hold the key forever, so it covers at most half of the distance to that value.
+fn release_point(threshold: f64, wanted: f64, rest: Option<f64>) -> f64 {
+    let Some(rest) = rest else { return wanted };
+    let halfway = (threshold + rest) / 2.0;
+    if rest < threshold && wanted < threshold {
+        wanted.max(halfway)
+    } else if rest > threshold && wanted > threshold {
+        wanted.min(halfway)
+    } else {
+        wanted
     }
 }
 
@@ -410,6 +426,16 @@ mod tests {
         engine.evaluate(&BTreeMap::new(), &profile, now);
         vals.insert("steering_angle".into(), DecodedValue::Analog(38.0));
         assert!(!engine.evaluate(&vals, &profile, now).keyboard_keys.contains("KeyD"));
+
+        // A light threshold near the resting pedal (14.1 %) must still release the key.
+        let mut preset = load_preset("keyboard_wasd");
+        preset.bindings.iter_mut().find(|r| r.id == "gas_w").unwrap().threshold = Some(16.0);
+        engine.set_preset(preset);
+        for (pedal, pressed) in [(14.1176, false), (20.0, true), (15.5, true), (14.1176, false)] {
+            let vals = BTreeMap::from([("accelerator".into(), DecodedValue::Analog(pedal))]);
+            let frame = engine.evaluate(&vals, &profile, now);
+            assert_eq!(frame.keyboard_keys.contains("KeyW"), pressed, "{pedal}");
+        }
     }
 
     #[test]
