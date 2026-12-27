@@ -150,6 +150,13 @@ export default function App() {
     };
   }, [loadProfiles, refreshPorts, refreshPrereqs]);
 
+  // A driver can be installed while the app is open, also during a preview.
+  useEffect(() => {
+    const onFocus = () => { refreshPrereqs().catch(e => console.error("Could not check drivers", e)); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refreshPrereqs]);
+
   useEffect(() => {
     if (connecting || detection || telemetry.running) return;
     const onFocus = () => { void refreshPorts(); };
