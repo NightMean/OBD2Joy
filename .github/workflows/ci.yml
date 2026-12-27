@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ inputs.rust_tests == 'all' && fromJson('["ubuntu-22.04", "windows-latest", "macos-latest"]') || fromJson('["ubuntu-22.04"]') }}
+        os: ${{ inputs.rust_tests == 'all' && fromJson('["ubuntu-24.04", "windows-latest", "macos-latest"]') || fromJson('["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

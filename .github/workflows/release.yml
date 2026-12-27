@@ -17,7 +17,7 @@ jobs:
         include:
           - platform: windows-latest
             args: ""
-          - platform: ubuntu-22.04
+          - platform: ubuntu-24.04
             args: ""
           - platform: macos-latest
             args: "--target universal-apple-darwin"
@@ -30,13 +30,13 @@ jobs:
           cache: npm
       - name: Check release tag and catalog
         run: |
-          node -e "if ('v'+require('./src-tauri/tauri.conf.json').version !== process.env.GITHUB_REF_NAME) throw Error('Tag must match the app version')"
+          node scripts/check-version.mjs
           npm run catalog -- --check
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - name: Install Linux dependencies
-        if: matrix.platform == 'ubuntu-22.04'
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libudev-dev
