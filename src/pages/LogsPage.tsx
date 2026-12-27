@@ -57,7 +57,7 @@ export function LogsPage({ logs, onClear }: Props) {
       <div className="log-console">
         {visible.length === 0 ? (
           <div className="muted" style={{ padding: 14 }}>
-            No log entries recorded yet.
+            {logs.length ? "No entries at this level." : "No log entries recorded yet."}
           </div>
         ) : (
           visible.map((entry) => (
