@@ -32,6 +32,8 @@ pub struct Elm327Transport {
     unanswered: u8,
     /// A module replied since setup, so the protocol is known.
     protocol_found: bool,
+    /// Echo stayed on after setup, as on some copies of the adapter.
+    echoes: bool,
 }
 
 const MAX_UNANSWERED: u8 = 3;
@@ -41,7 +43,7 @@ const SEARCH_LIMIT: Duration = Duration::from_secs(8);
 
 /// The adapter prints one of these after a loss of power. Its settings are then lost.
 fn restarted(line: &str) -> bool {
-    line.contains("ELM327") || line.contains("LV RESET")
+    ["ELM327", "LV RESET", "ERR94"].iter().any(|text| line.contains(text))
 }
 
 fn restart_error() -> TransportError {
@@ -221,6 +223,7 @@ impl Elm327Transport {
             last_request: None,
             unanswered: 0,
             protocol_found: false,
+            echoes: false,
         }
     }
 
@@ -351,6 +354,7 @@ impl ObdTransport for Elm327Transport {
         for (cmd, wait_ms) in init_cmds {
             let resp = self.send_command(cmd, Duration::from_millis(wait_ms))?;
             debug!("{cmd} -> {resp:?}");
+            self.echoes = resp.iter().any(|r| r.eq_ignore_ascii_case(cmd));
             if cmd != "ATZ" && !resp.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
                 return Err(TransportError::Other(format!("Expected an ELM327 acknowledgement for {cmd}. Check the adapter and baud rate.")));
             }
@@ -413,6 +417,12 @@ impl ObdTransport for Elm327Transport {
         if lines.is_empty() {
             return Ok(None);
         }
+        // After a restart, echo is on again and the replies have no address.
+        if lines.iter().any(|l| {
+            restarted(&l.to_ascii_uppercase()) || (!self.echoes && l.eq_ignore_ascii_case(&cmd))
+        }) {
+            return Err(restart_error());
+        }
         if lines.iter().any(|l| {
             let u = l.to_ascii_uppercase();
             ERROR_TOKENS.iter().any(|tok| u.contains(tok))
@@ -424,10 +434,6 @@ impl ObdTransport for Elm327Transport {
             .map_err(|_| TransportError::InvalidRequest(format!("Bad service hex: {svc}")))?;
         let pos_sid = svc_byte.wrapping_add(0x40);
         let data = parse_isotp_uds_response(&lines, rx_header, &id_clean, pos_sid);
-        // Echo is off after setup. It is on again after a restart, and replies have no address.
-        if data.is_none() && lines.iter().any(|l| restarted(&l.to_ascii_uppercase()) || l.eq_ignore_ascii_case(&cmd)) {
-            return Err(restart_error());
-        }
         self.protocol_found |= data.is_some();
         Ok(data)
     }
