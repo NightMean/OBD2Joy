@@ -154,7 +154,9 @@ fn overlay(repo: &mut ProfileRepository, layer: ProfileRepository, warnings: &mu
     }
 }
 
-fn from_snapshot(snapshot: &Snapshot, data: &Path) -> Result<ProfileRepository, String> {
+/// Skip an entry that this app version no longer accepts, so the other vehicles stay available.
+/// The entry stays in the snapshot for an update that can repair or read it.
+fn from_snapshot(snapshot: &Snapshot, data: &Path, warnings: &mut Vec<String>) -> ProfileRepository {
     let mut repo = ProfileRepository::new();
     for (id, text) in &snapshot.files {
         let layer = if snapshot.retained.contains(id) {
@@ -162,13 +164,14 @@ fn from_snapshot(snapshot: &Snapshot, data: &Path) -> Result<ProfileRepository, 
         } else {
             ProfileLayer::Synced
         };
-        repo.insert(text, layer, data.join(SNAPSHOT))
-            .map_err(|e| e.to_string())?;
-        if !repo.raw.contains_key(id) {
-            return Err("Unexpected vehicle ID in saved catalog.".into());
+        let mut entry = ProfileRepository::new();
+        match entry.insert(text, layer, data.join(SNAPSHOT)) {
+            Ok(()) if entry.raw.contains_key(id) => repo.raw.extend(entry.raw),
+            Ok(()) => warnings.push(format!("{id}: unexpected vehicle ID in the saved catalog.")),
+            Err(e) => warnings.push(format!("{id}: {e}")),
         }
     }
-    Ok(repo)
+    repo
 }
 
 pub fn installed(
@@ -182,17 +185,12 @@ pub fn installed(
         directory(bundled, ProfileLayer::Bundled, warnings)?,
         warnings,
     );
-    let synced = match saved(data)
-        .and_then(|snapshot| snapshot.map(|s| from_snapshot(&s, data)).transpose())
-    {
-        Ok(value) => value,
-        Err(e) => {
-            warnings.push(e);
-            None
-        }
-    };
+    let synced = saved(data).unwrap_or_else(|e| {
+        warnings.push(e);
+        None
+    });
     let layer = match synced {
-        Some(repo) => repo,
+        Some(snapshot) => from_snapshot(&snapshot, data, warnings),
         None => directory(
             &data.join("synced_profiles"),
             ProfileLayer::Synced,
@@ -293,14 +291,8 @@ pub fn remove_local(bundled: &Path, data: &Path, id: &str) -> Result<bool, Strin
         directory(bundled, ProfileLayer::Bundled, &mut warnings)?,
         &mut warnings,
     );
-    let synced = match saved(data)
-        .and_then(|snapshot| snapshot.map(|s| from_snapshot(&s, data)).transpose())
-    {
-        Ok(value) => value,
-        Err(_) => None,
-    };
-    let synced_layer = match synced {
-        Some(repo) => repo,
+    let synced_layer = match saved(data).unwrap_or(None) {
+        Some(snapshot) => from_snapshot(&snapshot, data, &mut warnings),
         None => directory(&data.join("synced_profiles"), ProfileLayer::Synced, &mut warnings)?,
     };
     overlay(&mut catalog, synced_layer, &mut warnings);
@@ -383,7 +375,7 @@ fn update(
     }
     // An entry that this app no longer accepts can be repaired by the update. The result is
     // validated before it is saved.
-    let before = from_snapshot(&snapshot, data).unwrap_or_default();
+    let before = from_snapshot(&snapshot, data, &mut Vec::new());
     let mut report = ProfileSyncReport {
         synced_ids: Vec::new(),
         requires_app_update: Vec::new(),
@@ -448,7 +440,17 @@ fn update(
             snapshot.files.insert(id.clone(), text);
         }
     }
-    let mut proposed = from_snapshot(&snapshot, data)?;
+    let mut proposed = from_snapshot(&snapshot, data, &mut Vec::new());
+    // A removed vehicle that no longer works cannot be repaired by the catalog. It must not block
+    // the update of the others.
+    let unusable: Vec<_> = snapshot
+        .retained
+        .iter()
+        .filter(|id| proposed.resolve(id).is_err())
+        .collect();
+    for id in unusable {
+        proposed.raw.remove(id);
+    }
     proposed.resolve_all().map_err(|e| e.to_string())?;
     let current = installed(bundled, data, &mut warnings)?;
     proposed.raw.extend(
@@ -535,6 +537,16 @@ mod tests {
         assert_eq!(load().layer, ProfileLayer::Retained);
         assert!(load().profile.extends.is_none());
         assert!(load().profile.signals.contains_key("steering_angle"));
+
+        // A stored vehicle that this version rejects must not hide or block the others.
+        let mut stored = saved(&data).unwrap().unwrap();
+        let rejected = stored.files[id].replacen('{', "{\"unknown\":1,", 1).replace(id, "old/rejected");
+        stored.files.insert("old/rejected".into(), rejected);
+        stored.retained.insert("old/rejected".into());
+        fs::write(data.join(SNAPSHOT), serde_json::to_vec(&stored).unwrap()).unwrap();
+        assert_eq!(load().layer, ProfileLayer::Retained);
+        update(&bundled, &data, manifest.clone(), no_download).unwrap();
+        assert!(saved(&data).unwrap().unwrap().files.contains_key("old/rejected"));
 
         // The parent can lose an input that a tip of the removed vehicle explains.
         let base = manifest.profiles.iter_mut().find(|e| e.id == "vag/mqb_base").unwrap();
