@@ -3,7 +3,9 @@ use crate::mapping::schema::GamepadButton;
 use crate::output::{OutputBackend, OutputError};
 use log::{info, warn};
 use std::collections::BTreeSet;
-use vigem_rust::{Client, Ready, TargetHandle, X360Button, X360Report, Xbox360};
+use std::thread;
+use std::time::{Duration, Instant};
+use vigem_rust::{BusError, Client, ClientError, Ready, TargetHandle, X360Button, X360Report, Xbox360};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
     VIRTUAL_KEY,
@@ -74,6 +76,20 @@ impl WindowsOutput {
     }
 }
 
+/// ViGEmBus drops a report when the system has no read waiting. Send it again for a short time,
+/// because a lost release would keep a button pressed.
+fn deliver(mut send: impl FnMut() -> Result<(), ClientError>) -> Result<(), ClientError> {
+    let deadline = Instant::now() + Duration::from_millis(100);
+    loop {
+        match send() {
+            Err(ClientError::Bus(BusError::TargetNotReady { .. })) if Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(1));
+            }
+            result => return result,
+        }
+    }
+}
+
 impl OutputBackend for WindowsOutput {
     fn apply(&mut self, frame: &OutputFrame) -> Result<(), OutputError> {
         if let Some(pad) = self.gamepad.as_ref() {
@@ -88,7 +104,7 @@ impl OutputBackend for WindowsOutput {
             for btn in &frame.gamepad_buttons {
                 report.buttons.insert(map_x360_button(*btn));
             }
-            pad.update(&report).map_err(|e| OutputError::InjectionFailed(e.to_string()))?;
+            deliver(|| pad.update(&report)).map_err(|e| OutputError::InjectionFailed(e.to_string()))?;
         }
 
         if self.enable_keyboard {
@@ -108,7 +124,7 @@ impl OutputBackend for WindowsOutput {
 
     fn reset(&mut self) {
         if let Some(pad) = self.gamepad.as_ref() {
-            let _ = pad.update(&X360Report::default());
+            let _ = deliver(|| pad.update(&X360Report::default()));
         }
         for key in self.held_keys.clone() {
             if let Err(e) = Self::send_vk_scan(&key, false) { warn!("{e}"); }
