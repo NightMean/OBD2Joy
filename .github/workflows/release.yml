@@ -29,6 +29,8 @@ jobs:
           node-version: 22
           cache: npm
       - name: Check release tag and catalog
+        # PowerShell, the default on Windows, continues after a failed command.
+        shell: bash
         run: |
           node scripts/check-version.mjs
           npm run catalog -- --check
