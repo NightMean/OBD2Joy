@@ -259,6 +259,9 @@ export default function App() {
     void runCommand(() => api.updateActivePreset(activePreset));
   }, [telemetry.running, activePreset]);
 
+  // A message such as "wait for the connection" is obsolete when an attempt starts or ends.
+  useEffect(() => setCommandError(""), [connecting]);
+
   const handleDisconnect = () => runCommand(async () => {
     await api.stopSession();
     setDetection(null);
