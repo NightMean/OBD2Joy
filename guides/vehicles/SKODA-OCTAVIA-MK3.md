@@ -1,0 +1,34 @@
+# Škoda Octavia Mk3 (5E), 2013–2020
+
+Tested on a 5E with the EA288 TDI engine, a DSG gearbox and a Vgate iCar Pro Bluetooth 5.0 adapter. Other engines and the manual gearbox are not tested. [Profile file](../../profiles/vag/skoda_octavia_mk3.json)
+
+> [!CAUTION]
+> Move the gear selector out of Park only with the engine off, the ignition on and the parking brake firmly applied on level ground. Return it to Park when you finish.
+
+## Inputs
+
+| Input | Reading | Checked |
+| --- | --- | --- |
+| Steering wheel | Angle, −180° to 180° by default | Every cycle |
+| Accelerator | Pedal travel | Every cycle |
+| Brake | Brake pressure, 35 bar at full travel | Every cycle |
+| Gear selector | `P`, `R`, `N`, `D`, `S`, `M`, `+`, `−` | Every cycle |
+| Light switch | Off, Auto, Parking lights, Dipped headlights | Every fifth cycle |
+| Fog lights | Off, Front fog, Front + rear fog | Every fifth cycle |
+| Central lock | On when the car is locked | Every fifth cycle |
+| Auto Stop | On when the amber light on the button is lit | Every fifth cycle |
+
+The profile also contains engine speed and vehicle speed, which are off by default. It has no clutch, steering wheel buttons, turn signals or climate controls.
+
+See [Map and test controls](../CONTROLS.md) to assign a key or button to an input.
+
+## Good to know
+
+- **The controls still work in the car.** The light dial switches the real lights, the central lock button locks the doors, and the Auto Stop button changes the Start-Stop system.
+- **Central lock and Auto Stop stay on.** They act as on/off switches, so the assigned key or button is held until you press the car button again.
+- **Lights and fog lights:** Each position holds its assigned key or button. Leave Off unmapped to release it. The reading shows the position of the dial. It does not show high beam or whether a lamp is lit. Pull the dial out one or two steps for the fog lights.
+- **Quick changes can be missed** on inputs that are checked every fifth cycle.
+- **Sequential shifting:** Map **Shift up (+)** and **Shift down (−)** on **Gear selector**.
+- **Brake and adapter:** The brake reading has more than one part. The adapter must support ISO-TP flow control with a custom address.
+- **Engine off:** The steering wheel is heavier. The brake pedal becomes stiff after a few presses and reaches about 15–20 bar, so the gauge stays below 100%. If the brake is too weak in the game, increase the brake sensitivity in the game settings.
+- **Battery:** A long session with the ignition on and the engine off drains the 12 V battery. Turn off the lights and the climate control.
