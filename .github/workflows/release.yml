@@ -37,7 +37,11 @@ jobs:
           pattern: installers-*
           merge-multiple: true
       - name: Check the files and create latest.json
-        run: node scripts/release.mjs release "$TAG" --write
+        run: |
+          node scripts/release.mjs release "$TAG" --write
+          # latest.json contains the signatures.
+          rm release/*.sig
+          node scripts/release.mjs release "$TAG"
       - name: Create the draft release
         run: |
           # The first line of the notes is the title. The version in it shows that the notes are current.

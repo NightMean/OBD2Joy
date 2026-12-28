@@ -12,7 +12,7 @@ const { values, positionals } = parseArgs({ allowPositionals: true, options: {
 } });
 if (values.version) { console.log("OBD2Joy release check " + config.version); process.exit(0); }
 if (values.help || positionals.length !== 2) {
-  console.log("node scripts/release.mjs <folder> <tag> [--write]\nCheck the release files in the folder. Use --write to create latest.json first.");
+  console.log("node scripts/release.mjs <folder> <tag> [--write]\nCheck the release files in the folder. Use --write to create latest.json from the .sig files first.\nThe .sig files are then no longer needed, because latest.json contains the signatures.");
   process.exit(values.help ? 0 : 2);
 }
 const [folder, tag] = positionals;
@@ -28,7 +28,8 @@ const updates = {
   [`OBD2Joy-${version}-1.x86_64.rpm`]: ["linux-x86_64-rpm"],
   "OBD2Joy_universal.app.tar.gz": ["darwin-aarch64", "darwin-x86_64", "darwin-aarch64-app", "darwin-x86_64-app"],
 };
-const expected = [...Object.keys(updates).flatMap(name => [name, name + ".sig"]), `OBD2Joy_${version}_universal.dmg`];
+const signatures = values.write ? Object.keys(updates).map(name => name + ".sig") : [];
+const expected = [...Object.keys(updates), ...signatures, `OBD2Joy_${version}_universal.dmg`];
 const missing = expected.filter(name => !existsSync(join(folder, name)));
 if (missing.length) throw Error(`Missing release files: ${missing.join(", ")}`);
 const unknown = readdirSync(folder).filter(name => !expected.includes(name) && name !== "latest.json");
@@ -59,24 +60,23 @@ function checkSignature(name, signature) {
 }
 
 const repository = config.plugins.updater.endpoints[0].split("/releases/")[0];
-const platforms = {};
-for (const [name, systems] of Object.entries(updates)) {
-  const signature = readFileSync(join(folder, name + ".sig"), "utf8");
-  checkSignature(name, signature);
-  for (const system of systems) {
-    platforms[system] = { signature, url: `${repository}/releases/download/${tag}/${name}` };
-  }
-}
-
+const url = name => `${repository}/releases/download/${tag}/${name}`;
 const file = join(folder, "latest.json");
 if (values.write) {
+  const platforms = Object.fromEntries(Object.entries(updates).flatMap(([name, systems]) => {
+    const signature = readFileSync(join(folder, name + ".sig"), "utf8");
+    return systems.map(system => [system, { signature, url: url(name) }]);
+  }));
   const notes = `See ${repository}/releases/tag/${tag}`;
   writeFileSync(file, JSON.stringify({ version, notes, pub_date: new Date().toISOString(), platforms }, null, 2) + "\n");
 }
 const latest = JSON.parse(readFileSync(file, "utf8"));
 if (latest.version !== version) throw Error(`latest.json has version ${latest.version}, expected ${version}`);
-for (const [system, { url, signature }] of Object.entries(platforms)) {
-  const found = latest.platforms[system];
-  if (found?.url !== url || found.signature !== signature) throw Error(`latest.json has a wrong entry for ${system}`);
+for (const [name, systems] of Object.entries(updates)) {
+  for (const system of systems) {
+    const entry = latest.platforms[system];
+    if (entry?.url !== url(name)) throw Error(`latest.json has a wrong address for ${system}: ${entry?.url}`);
+    checkSignature(name, entry.signature);
+  }
 }
-console.log(`${expected.length} files and ${Object.keys(platforms).length} update entries match ${tag}.`);
+console.log(`${expected.length} files and ${Object.values(updates).flat().length} update entries match ${tag}.`);

@@ -14,7 +14,7 @@ First beta of OBD2Joy. It turns the steering wheel, pedals and cabin buttons of 
 | Other Linux systems | `.AppImage` |
 | macOS (Apple silicon and Intel) | `.dmg` |
 
-The `.sig` files, the `.app.tar.gz` file and `latest.json` are for the update function in the app. You do not need to download them.
+The `.app.tar.gz` file and `latest.json` are for the update function in the app. You do not need to download them.
 
 ## What works
 
