@@ -11,133 +11,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: windows
-            platform: windows-latest
-            args: ""
-          - name: linux
-            platform: ubuntu-24.04
-            args: ""
-          - name: macos
-            platform: macos-latest
-            args: "--target universal-apple-darwin"
-    name: build (${{ matrix.name }})
-    runs-on: ${{ matrix.platform }}
-    timeout-minutes: 60
-    defaults:
-      run:
-        # PowerShell, the default on Windows, continues after a failed command.
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - name: Check the release tag
-        if: github.ref_type == 'tag'
-        run: node scripts/check-version.mjs
-      - name: Check the vehicle catalog
-        run: npm run catalog -- --check
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.name == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libudev-dev
-      - run: npm ci
-      - name: Build and sign
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npm run tauri build -- ${{ matrix.args }}
-      - name: Collect the installers
-        run: |
-          mkdir release
-          find src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.deb' \
-            -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.sig' \) \
-            -exec cp {} release/ \;
-          # The build gives the macOS update file a name without the processor.
-          for file in release/OBD2Joy.app.tar.gz*; do
-            if [ -e "$file" ]; then mv "$file" "${file/OBD2Joy.app/OBD2Joy_universal.app}"; fi
-          done
-          ls -l release
-      - uses: actions/upload-artifact@v7
-        with:
-          name: installers-${{ matrix.name }}
-          path: release/
-          if-no-files-found: error
-          retention-days: 7
-
-  # A new machine without the source code or build tools shows files and libraries that a package lacks.
-  start-test:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: windows, platform: windows-latest }
-          - { name: linux, platform: ubuntu-24.04 }
-          - { name: macos, platform: macos-latest }
-          - { name: macos, platform: macos-15-intel }
-    name: start test (${{ matrix.platform }})
-    runs-on: ${{ matrix.platform }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: installers-${{ matrix.name }}
-      - name: Windows setup program and MSI
-        if: runner.os == 'Windows'
-        run: |
-          $ErrorActionPreference = 'Stop'
-          function Test-App($exe) {
-            $report = Join-Path $env:RUNNER_TEMP 'report.json'
-            Remove-Item $report -ErrorAction SilentlyContinue
-            $app = Start-Process $exe -ArgumentList '--self-test', $report -Wait -PassThru
-            if (Test-Path $report) { Get-Content $report }
-            if ($app.ExitCode -ne 0) { throw "$exe failed with exit code $($app.ExitCode)" }
-          }
-          $setup = Start-Process (Get-Item *-setup.exe) -ArgumentList '/S' -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw "The setup program failed with exit code $($setup.ExitCode)" }
-          Test-App "$env:LOCALAPPDATA\OBD2Joy\obd2joy.exe"
-          $msi = Start-Process msiexec -ArgumentList '/i', (Get-Item *.msi).FullName, '/qn' -Wait -PassThru
-          if ($msi.ExitCode -ne 0) { throw "The MSI failed with exit code $($msi.ExitCode)" }
-          Test-App "$env:ProgramFiles\OBD2Joy\obd2joy.exe"
-      - name: Ubuntu package and AppImage
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb ./*.deb
-          xvfb-run -a obd2joy --self-test deb.json || { cat deb.json; exit 1; }
-          cat deb.json; echo
-          chmod +x ./*.AppImage
-          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a ./*.AppImage --self-test "$PWD/appimage.json" || { cat appimage.json; exit 1; }
-          cat appimage.json
-      - name: Fedora package
-        if: runner.os == 'Linux'
-        run: |
-          docker run --rm -v "$PWD:/files" -w /files fedora:latest bash -c '
-            dnf -y -q install xorg-x11-server-Xvfb xauth ./*.rpm &&
-            { xvfb-run -a obd2joy --self-test rpm.json; code=$?; cat rpm.json; exit $code; }'
-      - name: macOS disk image
-        if: runner.os == 'macOS'
-        run: |
-          hdiutil attach ./*.dmg -mountpoint /tmp/obd2joy -nobrowse -quiet
-          cp -R /tmp/obd2joy/OBD2Joy.app /Applications/
-          hdiutil detach /tmp/obd2joy -quiet
-          codesign --verify --deep --strict /Applications/OBD2Joy.app
-          /Applications/OBD2Joy.app/Contents/MacOS/obd2joy --self-test "$PWD/dmg.json" || { cat dmg.json; exit 1; }
-          cat dmg.json
+  installers:
+    uses: ./.github/workflows/installers.yml
+    with:
+      system: all
+      signed: true
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
   draft:
-    needs: [build, start-test]
+    needs: installers
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -150,6 +34,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: release
+          pattern: installers-*
           merge-multiple: true
       - name: Check the files and create latest.json
         run: node scripts/release.mjs release "$TAG" --write

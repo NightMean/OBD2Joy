@@ -1,0 +1,66 @@
+name: Test build
+
+# Builds the selected branch for one system, so a tester can try a change before a release.
+run-name: Test build for ${{ inputs.system }} from ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: "System"
+        type: choice
+        options: [windows, linux, macos, all]
+        default: windows
+
+permissions:
+  contents: read
+
+jobs:
+  installers:
+    uses: ./.github/workflows/installers.yml
+    with:
+      system: ${{ inputs.system }}
+      signed: false
+
+  downloads:
+    needs: installers
+    # Show the files after a failed start test too, with a warning.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RESULT: ${{ needs.installers.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Show the download links
+        run: |
+          links=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '
+            .artifacts | sort_by(.name)[] | select(.name | contains("_test-")) |
+            (if .name | endswith(".exe") then "Windows 10/11"
+             elif .name | endswith(".deb") then "Ubuntu 24.04 and newer"
+             elif .name | endswith(".rpm") then "Fedora and openSUSE"
+             elif .name | endswith(".AppImage") then "Other Linux systems"
+             else "macOS (Apple silicon and Intel)" end) as $system |
+            "| \($system) | [\(.name)](\(env.RUN_URL)/artifacts/\(.id)) | \(.size_in_bytes / 1048576 | . * 10 | round / 10) MB |"')
+          if [ -z "$links" ]; then echo "::error::The build created no installer."; exit 1; fi
+          {
+            echo "# OBD2Joy test build"
+            echo
+            if [ "$RESULT" != success ]; then
+              echo "> [!WARNING]"
+              echo "> A build or start test failed. Check the jobs before you share these files."
+              echo
+            fi
+            echo "| System | Download | Size |"
+            echo "| --- | --- | --- |"
+            echo "$links"
+            echo
+            echo "- **Sign in to GitHub to download.** The files are deleted after 30 days."
+            echo "- **Windows:** if Windows shows **Windows protected your PC**, select **More info → Run anyway**."
+            echo "- **macOS:** after the first start attempt, allow the app under **System Settings → Privacy & Security**."
+            echo "- The test build replaces the installed app and keeps your presets and vehicles. **Settings → Check for Updates** installs the next release."
+            echo
+            echo "Built from \`$GITHUB_REF_NAME\` at commit \`${GITHUB_SHA::7}\`. **Settings → Copy Build Info** shows the same commit."
+          } >> "$GITHUB_STEP_SUMMARY"
