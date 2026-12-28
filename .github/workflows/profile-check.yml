@@ -1,0 +1,49 @@
+name: Vehicle profile check
+
+# Checks the vehicle files of a pull request with the code from main, so code from the pull request never runs.
+on:
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: "Pull request number"
+        type: number
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check pull request ${{ inputs.pull_request }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PULL_REQUEST: ${{ inputs.pull_request }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Take the vehicle files from the pull request
+        run: |
+          [[ "$PULL_REQUEST" =~ ^[0-9]+$ ]] || { echo "::error::Expected a pull request number, received $PULL_REQUEST"; exit 1; }
+          if ! git fetch --depth=2 origin "refs/pull/$PULL_REQUEST/merge"; then
+            echo "::error::Pull request $PULL_REQUEST does not exist, is closed or has conflicts with main."; exit 1
+          fi
+          # The first parent of the merge commit is main.
+          { echo "### Changed files"; echo '```'; git diff --name-status FETCH_HEAD^1 FETCH_HEAD; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          other=$(git diff --name-only FETCH_HEAD^1 FETCH_HEAD -- . ':!profiles' ':!profile-check/samples' ':!guides')
+          schema=$(git diff --name-only FETCH_HEAD^1 FETCH_HEAD -- profiles/schema)
+          if [ -n "$other$schema" ]; then
+            echo "::warning::This pull request also changes files that this job does not check. Review them: $(echo $other $schema)"
+          fi
+          rm -rf profiles profile-check/samples
+          git checkout FETCH_HEAD -- profiles profile-check/samples
+          git checkout HEAD -- profiles/schema
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the catalog
+        run: npm run catalog -- --check
+      - name: Check the format, read-only requests, inheritance and samples
+        run: cargo test --locked --manifest-path profile-check/Cargo.toml
