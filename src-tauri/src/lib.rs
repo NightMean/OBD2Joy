@@ -2,6 +2,7 @@ pub mod discovery;
 pub mod engine;
 pub mod mapping;
 pub mod output;
+mod self_test;
 mod storage;
 pub mod sync;
 pub mod transport;
@@ -36,6 +37,8 @@ pub struct AppState {
     pub sniffer: Mutex<Option<SnifferHandle>>,
     pub logs: AppLogStore,
     catalog: Mutex<()>,
+    /// The report file when the app was started with `--self-test`.
+    self_test: Option<PathBuf>,
 }
 
 /// Add an entry to the Logs page.
@@ -441,6 +444,16 @@ fn trigger_tap_a(state: State<'_, AppState>) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     env_logger::init();
+    let self_test = match self_test::requested(std::env::args()) {
+        Ok(path) => path,
+        Err(message) => {
+            eprintln!("{message}");
+            std::process::exit(2);
+        }
+    };
+    if let Some(path) = self_test.clone() {
+        self_test::start_time_limit(path);
+    }
     let logs = AppLogStore::new();
     logs.push(
         None,
@@ -461,7 +474,9 @@ pub fn run() {
             sniffer: Mutex::new(None),
             logs,
             catalog: Mutex::new(()),
+            self_test,
         })
+        .on_page_load(|webview, payload| self_test::on_page_load(webview, payload.event()))
         // Tauri denies new windows. The plugin sends target="_blank" links to the default browser.
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
@@ -489,7 +504,8 @@ pub fn run() {
             stop_session,
             set_session_dry_run,
             update_active_preset,
-            trigger_tap_a
+            trigger_tap_a,
+            self_test::finish_self_test
         ])
         .build(tauri::generate_context!())
         .expect("error while running OBD2Joy")
