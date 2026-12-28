@@ -1,0 +1,74 @@
+name: Problem in the app
+description: Something does not work as expected
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: OBD2Joy version
+      description: In the app, open **Settings** and select **Copy Build Info**.
+      placeholder: "0.1.0 (0bcbdc1)"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS (Apple silicon)
+        - macOS (Intel)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Connection to the adapter
+        - Vehicle detection
+        - Preview or readings
+        - Game output (controller or keyboard)
+        - Controls and presets
+        - Developer Tools
+        - Installation or update
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat the problem
+      description: Start from the moment you open the app.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and what happened?
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Car and adapter
+      description: Leave this empty if the problem also happens without a car.
+      placeholder: "Škoda Octavia Mk3 2016 DSG, Vgate iCar Pro Bluetooth 5.0"
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Open **Logs**, select **Copy Logs** and paste only the lines around the problem.
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Personal information
+      options:
+        - label: I removed VINs, serial numbers, device addresses, registration plates and personal details.
+          required: true

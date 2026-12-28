@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and common problems
+    url: https://github.com/NightMean/OBD2Joy#faq
+    about: Check the FAQ before you report a problem.
+  - name: Supported vehicles
+    url: https://github.com/NightMean/OBD2Joy/blob/main/guides/VEHICLES.md
+    about: See the inputs and limits of each car.

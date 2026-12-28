@@ -1,0 +1,70 @@
+name: Adapter report
+description: Share how your adapter connects and its update rate
+title: "[Adapter] "
+body:
+  - type: input
+    id: adapter
+    attributes:
+      label: Adapter
+      description: Brand, exact model and connection type.
+      placeholder: "Vgate iCar Pro Bluetooth 5.0, Bluetooth (SPP)"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OBD2Joy version
+      description: In the app, open **Settings** and select **Copy Build Info**.
+      placeholder: "0.1.0 (0bcbdc1)"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS (Apple silicon)
+        - macOS (Intel)
+    validations:
+      required: true
+  - type: input
+    id: vehicle
+    attributes:
+      label: Selected vehicle profile and enabled inputs
+      placeholder: "Škoda Octavia Mk3, steering, accelerator and brake"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Connection and preview work
+        - It connects, but readings are missing
+        - It does not connect
+    validations:
+      required: true
+  - type: input
+    id: rate
+    attributes:
+      label: Usual Hz range
+      description: Watch Hz in preview for 30 seconds. Leave this empty if you did not measure it.
+      placeholder: "3.4–4.0"
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: Other details
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Personal information
+      options:
+        - label: I removed VINs, serial numbers, device addresses, registration plates and personal details.
+          required: true
