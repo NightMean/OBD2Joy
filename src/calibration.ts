@@ -1,7 +1,7 @@
 import type { BindingPreset, BindingRule, SignalDefinition } from "./types";
 
 export interface Range { min: number; max: number }
-/** Ranges by input. They belong to the car, so every control preset uses them. */
+/** Ranges by input. They belong to the car, so every layout uses them. */
 export type Calibration = Record<string, Range>;
 
 const key = "obd2joy.calibration";
@@ -22,7 +22,7 @@ export function saveCalibrations(all: Record<string, Calibration>) {
 
 const isAxis = (rule: BindingRule) => rule.mode === "bipolar_axis" || rule.mode === "unipolar_axis";
 
-/** Applies the ranges to the preset that the engine receives. The saved preset stays the same. */
+/** Applies the ranges to the layout that the engine receives. The saved layout stays the same. */
 export function calibrated(preset: BindingPreset, calibration: Calibration | undefined): BindingPreset {
   if (!calibration) return preset;
   return { ...preset, bindings: preset.bindings.map(rule => {
@@ -47,4 +47,14 @@ export function pedalRange(signal: SignalDefinition, seen: Range | undefined, no
   const released = now !== undefined && now <= seen.min + travel / 10 && seen.min < min + (max - min) / 4;
   // A driver rarely presses exactly as hard again, so full output starts slightly earlier.
   return released ? { min: seen.min, max: seen.min + travel * 0.95 } : "held";
+}
+
+/** The angles that make sense for full steering, in degrees to each side. */
+export const STEERING_LIMITS = { min: 20, max: 1080 };
+
+/** The travel from rest to full, from -1 for full left to 1 for full right. A pedal is never negative. */
+export function travel(signal: SignalDefinition, value: number, saved: Range | undefined, limit?: number) {
+  if (limit !== undefined) return Math.max(-1, Math.min(1, value / limit));
+  const min = saved?.min ?? signal.range?.min ?? 0, max = saved?.max ?? signal.range?.max ?? 100;
+  return max > min ? Math.max(0, Math.min(1, (value - min) / (max - min))) : 0;
 }

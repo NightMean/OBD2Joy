@@ -124,6 +124,9 @@ code {
 }
 .topbar-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .topbar .btn { height: 44px; }
+.press-a > span { display: grid; text-align: left; line-height: 1.25; }
+.press-a b { font-weight: 600; }
+.press-a span span { color: var(--muted); font-size: 12px; font-weight: 400; }
 .car-state { min-width: 0; }
 .car-state b { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .car-state span { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -220,6 +223,8 @@ code {
   flex-direction: column;
   gap: 18px;
 }
+
+.page-scroll.wide { padding: 16px 20px; gap: 14px; }
 
 /* Flat intentional panels (less card-soup) */
 .card {
@@ -434,54 +439,6 @@ select:disabled {
 
 
 /* Clickable [?] Help Popover */
-.help-anchor {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.help-trigger {
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 2px 4px;
-  border-radius: 4px;
-  cursor: pointer;
-  line-height: 1;
-}
-
-.help-trigger:hover,
-.help-trigger.open {
-  color: var(--accent-hover);
-  background: var(--accent-soft);
-}
-
-.help-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  z-index: 60;
-  width: 280px;
-  padding: 12px 14px;
-  border-radius: 9px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-  text-align: left;
-}
-
-.help-popover.align-right {
-  right: 0;
-}
-
-.help-popover.align-left {
-  left: 0;
-}
-
-.help-popover .btn { margin-top: 10px; }
-
 .help-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -537,19 +494,6 @@ select:disabled {
 .help-page summary:hover, .help-page details[open] summary { color: var(--accent-hover); }
 .help-page details[open] svg { transform: rotate(180deg); }
 .help-page details p { font-size: 14px; line-height: 1.6; max-width: 76ch; margin: 0 24px 16px 0; }
-
-.help-popover-title {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--text);
-  margin-bottom: 5px;
-}
-
-.help-popover-body {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--muted);
-}
 
 .badge {
   display: inline-flex;
@@ -625,39 +569,6 @@ select:disabled {
 
 .table tbody tr:last-child td {
   border-bottom: none;
-}
-
-.pedal-wrap {
-  display: flex;
-  justify-content: center;
-  gap: 16px;
-  padding: 8px 0;
-}
-
-.pedal-col {
-  width: 136px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.pedal-track {
-  width: 48px;
-  height: clamp(110px, 20vh, 185px);
-  border-radius: 8px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  position: relative;
-  overflow: hidden;
-}
-
-.pedal-fill {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  transition: height 40ms linear;
 }
 
 .chip-grid {
@@ -1086,38 +997,11 @@ select:disabled {
 .setup .field select { font-size: 15px; }
 .setup .alert { overflow-wrap: anywhere; }
 
-.cockpit { display: grid; gap: 16px; margin: auto 0; }
-.cockpit h1 { font-size: 20px; letter-spacing: -.025em; }
-.cockpit h2 { font-size: 15px; }
-.calibration { display: grid; gap: 14px; font-size: 14px; }
-.calibration > .row, .calibration > div > .row { align-items: flex-end; flex-wrap: wrap; }
-.calibration p { line-height: 1.45; }
-.calibration .row + p { margin-top: 8px; }
-.calibration .field + .btn { margin-bottom: 3px; }
-.calibration dl { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 8px; }
-.calibration dl > div { display: flex; gap: 8px; }
-.calibration dt { font-weight: 600; }
-.calibration dd { margin: 0; }
-.calibration .responded { color: var(--green); }
-.cockpit .select-sm { width: auto; max-width: 205px; }
-.cockpit .instruments { border-block: 1px solid var(--border); background: var(--surface); padding: 20px 0; }
-.instruments section { display: grid; grid-template-rows: auto 1fr auto; place-items: center; gap: 12px; }
-.instruments section + section { border-left: 1px solid var(--border-strong); }
-.instruments .mono { font-size: 18px; }
-.instruments .pedal-wrap { width: 100%; gap: 6px; }
-.pedal-col { min-width: 0; overflow-wrap: anywhere; font-size: 14px; width: clamp(110px, 12vw, 155px); text-align: center; }
-.pedal-track { background: var(--surface-hover); width: 40px; }
 .output-notice { margin: auto; width: min(420px, 90vw); color: var(--text); background: var(--surface-elevated); border: 1px solid var(--border-strong); border-radius: 12px; padding: 24px; }
 .output-notice::backdrop { background: rgb(0 0 0 / 65%); }
 .output-notice h2 { font-size: 20px; }
 .output-notice p, .output-notice label { font-size: 14px; line-height: 1.55; margin: 16px 0; }
 .output-notice .row:last-child { justify-content: flex-end; }
-@media (max-height: 680px) {
-  .cockpit { gap: 12px; }
-  .cockpit .instruments { padding: 12px 0; }
-  .cockpit .instruments svg { width: 190px; }
-  .instruments section { gap: 6px; }
-}
 @media (min-width: 1041px) and (min-height: 681px) {
   .narrow-only { display: none; }
 }
@@ -1132,4 +1016,5 @@ select:disabled {
   .topbar { height: 66px; padding: 0 14px; }
   .topbar .btn { padding: 0 11px; }
   .topbar .layout-picker > .btn { max-width: 138px; }
+  .page-scroll.wide { padding: 12px 14px; }
 }

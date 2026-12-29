@@ -1,0 +1,157 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Ruler, Trash2 } from "lucide-react";
+import { targetKey, useCapture } from "../capture";
+import { assign, isAxisRule, isSent, partsOf, rulesFor, sharedWith, steerWithKeys, steerWithStick, type Control, type Part } from "../controls";
+import { BUTTON_LABELS, keyLabel, targetLabel } from "../keyLabels";
+import { calibration as calibrationText } from "../locales/en/calibration";
+import { controls as t } from "../locales/en/controls";
+import type { BindingPreset, BindingTarget, GamepadAxis, GamepadButton, PlatformCapabilities, TelemetrySnapshot, VehicleProfile } from "../types";
+import { KeyCap } from "./KeyCap";
+
+const STICKS: GamepadAxis[] = ["left_stick_x", "right_stick_x", "left_stick_y", "right_stick_y"];
+const TRIGGERS: GamepadAxis[] = ["left_trigger", "right_trigger"];
+
+export interface KeyRequest {
+  control: Control;
+  /** Without a part, the pop-up lists all parts of the control. */
+  part?: string;
+  /** 0 for the first key of the part, 1 for the second. */
+  index: number;
+  anchor: HTMLElement;
+}
+
+interface Props {
+  request: KeyRequest;
+  profile: VehicleProfile;
+  controls: Control[];
+  layout: BindingPreset;
+  telemetry: TelemetrySnapshot;
+  capabilities: PlatformCapabilities | null;
+  onChange: (layout: BindingPreset) => void;
+  onCalibrate?: (control: Control) => void;
+  onCapture: (active: boolean) => void;
+  onClose: () => void;
+}
+
+/** A small window beside a key. It waits for a new key as soon as the target is clear. */
+export function KeyPopup({ request, profile, controls, layout, telemetry, capabilities, onChange, onCalibrate, onCapture, onClose }: Props) {
+  const { control, anchor } = request;
+  const parts = partsOf(profile, control, layout);
+  const list = !request.part && parts.length > 1;
+  const [chosen, setChosen] = useState<{ part: string; index: number } | undefined>(
+    list ? undefined : { part: request.part ?? parts[0].key, index: request.index });
+  const [issue, setIssue] = useState("");
+  const box = useRef<HTMLElement>(null);
+
+  // The parts of the steering change when it switches between a stick and keys.
+  const part: Part | undefined = chosen && (parts.find(p => p.key === chosen.part) ?? parts[0]);
+  const rule = part && rulesFor(layout, part)[chosen!.index];
+  const steering = control.kind === "steering";
+  const analog = steering || control.kind === "pedal";
+  const gamepad = !!capabilities?.supports_gamepad;
+  // The virtual controller and the sent keys would answer for the user.
+  const listening = !!part && !telemetry.live && !(steering && part.modes.includes("bipolar_axis"));
+  const waitsForStick = !!part && !telemetry.live && !listening;
+
+  const finish = (next: BindingPreset) => {
+    onChange(next);
+    const changed = part && rulesFor(next, part)[chosen!.index];
+    const shared = changed ? sharedWith(profile, controls, next, changed) : [];
+    if (shared.length) setIssue(t.alsoUsedBy(shared));
+    else if (list) { setIssue(""); setChosen(undefined); }
+    else onClose();
+  };
+  const choose = (target: BindingTarget | null) => {
+    if (!part) return;
+    if (steering && target?.type === "gamepad_axis") finish(steerWithStick(layout, profile, part.signal, target));
+    else finish(assign(layout, profile, part, chosen!.index, target));
+  };
+
+  useCapture({
+    active: listening || waitsForStick, allowAxis: analog, capabilities,
+    onTarget: target => {
+      // One key cannot steer to both sides. The user chooses keys for left and right first.
+      if (waitsForStick && target.type !== "gamepad_axis") return;
+      choose(target);
+    },
+    onCancel: () => list ? setChosen(undefined) : onClose(),
+    onUnsupported: code => setIssue(t.unsupportedKey(keyLabel(code))),
+  });
+  const capturing = listening || waitsForStick;
+  useEffect(() => {
+    onCapture(capturing);
+    return () => onCapture(false);
+  }, [capturing, onCapture]);
+
+  useEffect(() => {
+    const onPointer = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node) && !anchor.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("pointerdown", onPointer, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [anchor, onClose]);
+
+  // Below the key, or above it, or beside a tall control. Always inside the window.
+  useLayoutEffect(() => {
+    const element = box.current!, a = anchor.getBoundingClientRect(), { offsetWidth: w, offsetHeight: h } = element;
+    const inside = (value: number, max: number) => Math.max(10, Math.min(max - 10, value));
+    const tall = a.height > 150;
+    const left = !tall ? a.left + a.width / 2 - w / 2 : a.left > window.innerWidth / 2 ? a.left - w - 8 : a.right + 8;
+    const below = a.bottom + 8;
+    const top = tall ? a.top : below + h > window.innerHeight - 10 ? a.top - h - 8 : below;
+    element.style.left = `${inside(left, window.innerWidth - w)}px`;
+    element.style.top = `${inside(top, window.innerHeight - h)}px`;
+  });
+
+  const cap = (target: BindingTarget, label: string) => {
+    const current = !!rule && targetKey(rule.target) === targetKey(target);
+    return <button key={targetKey(target)} type="button" className={`cap${current ? " chosen" : ""}`} aria-pressed={current} onClick={() => choose(target)}>{label}</button>;
+  };
+  const axes = steering ? STICKS : [...TRIGGERS, ...STICKS];
+  const usesKeys = steering && !part?.modes.includes("bipolar_axis");
+  const prompt = <div className="key-prompt" role="status">{telemetry.live ? t.stopToPress
+    : !steering ? t.pressKey : part?.modes[0] === "threshold_low" ? t.pressKeyLeft : t.pressKeyRight}</div>;
+  const buttons = gamepad && <div className="cap-grid">
+    {(Object.keys(BUTTON_LABELS) as GamepadButton[]).map(button => cap({ type: "gamepad_button", button }, BUTTON_LABELS[button].replace("D-pad ", "")))}
+  </div>;
+
+  const title = part && parts.length > 1 && !list && !steering ? `${control.name}, ${part.label}` : control.name;
+  return (
+    <section ref={box} className="key-popup" role="dialog" aria-label={title}>
+      <h2>{title}</h2>
+      {list && <ul className="key-list">
+        {parts.map(p => {
+          const first = rulesFor(layout, p)[0];
+          return <li key={p.key}>
+            <span>{p.label}</span>
+            <KeyCap rule={first} name={`${control.name} ${p.label}`} open={part?.key === p.key} sent={!!first && isSent(profile, telemetry, first)}
+              onClick={() => { setIssue(""); setChosen({ part: p.key, index: 0 }); }}/>
+          </li>;
+        })}
+      </ul>}
+      {part && analog && gamepad && <div className="key-group">
+        <span>{steering ? t.followsWheel : t.followsPedal}</span>
+        <div className="cap-pairs">{axes.map(axis => cap({ type: "gamepad_axis", axis }, targetLabel({ type: "gamepad_axis", axis })))}</div>
+      </div>}
+      {part && (steering && !usesKeys
+        ? <div className="key-group"><span>{t.keysOnOff}</span>
+          <button type="button" className="cap" onClick={() => {
+            onChange(steerWithKeys(layout, profile, part.signal, "KeyA", "KeyD"));
+            setChosen({ part: `${part.signal}:left`, index: 0 });
+          }}>{t.twoKeys("A", "D")}</button></div>
+        : <div className="key-group">{analog && <span>{t.keysOnOff}</span>}{prompt}{buttons}</div>)}
+      {issue && <p role="alert" className="key-issue">{issue}</p>}
+      <div className="key-actions">
+        {part && rule && <button type="button" className="btn btn-sm" onClick={() => choose(null)}><Trash2 size={15}/>{t.remove}</button>}
+        {onCalibrate && rule && isAxisRule(rule) && !telemetry.live &&
+          <button type="button" className="btn btn-sm" onClick={() => onCalibrate(control)}><Ruler size={15}/>{calibrationText.open}</button>}
+        <button type="button" className="btn btn-sm close" onClick={onClose}>{t.close}</button>
+      </div>
+    </section>
+  );
+}

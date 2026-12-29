@@ -1,0 +1,169 @@
+import { bindingAvailable, defaultThreshold, modeForAxis, positions } from "./bindings";
+import { targetKey } from "./capture";
+import { friendlySignalName } from "./controlLabels";
+import { controls as t } from "./locales/en/controls";
+import type { BindingMode, BindingPreset, BindingRule, BindingTarget, OutputFrame, SelectorPosition, TelemetrySnapshot, VehicleProfile } from "./types";
+
+/** One state of a control that can have its own key, such as a gear or the left turn signal. */
+export interface Part {
+  key: string;
+  signal: string;
+  label: string;
+  /** The binding modes that belong to this part. */
+  modes: BindingMode[];
+  position?: string;
+}
+
+/** What the driver sees as one control. The turn signals are two inputs but one control. */
+export interface Control {
+  id: string;
+  name: string;
+  kind: "steering" | "pedal" | "gear" | "other";
+  signals: string[];
+}
+
+const PEDALS = ["clutch", "brake", "accelerator"];
+const BLINKERS = ["blinker_left", "blinker_right"];
+const NAMES: Record<string, string> = {
+  steering_angle: t.steering, clutch: t.clutch, brake: t.brake, accelerator: t.accelerator,
+};
+
+export function controlsOf(profile: VehicleProfile): Control[] {
+  const list: Control[] = [];
+  const add = (kind: Control["kind"], id: string, name = NAMES[id] ?? friendlySignalName(profile, id), signals = [id]) =>
+    list.push({ id, name, kind, signals });
+  const enabled = Object.keys(profile.signals).filter(id => profile.signals[id].enabled);
+  const analog = (id: string) => profile.signals[id]?.enabled && profile.signals[id].kind === "analog";
+  if (analog("steering_angle")) add("steering", "steering_angle");
+  for (const id of PEDALS) if (analog(id)) add("pedal", id);
+  if (profile.signals.gear_selector?.enabled && positions(profile.signals.gear_selector).length) add("gear", "gear_selector");
+  const both = BLINKERS.every(id => enabled.includes(id) && profile.signals[id].kind === "digital");
+  for (const id of enabled) {
+    if (list.some(c => c.signals.includes(id))) continue;
+    if (both && BLINKERS.includes(id)) add("other", "blinkers", t.turnSignals, BLINKERS);
+    else add("other", id);
+  }
+  return list;
+}
+
+const AXIS: BindingMode[] = ["bipolar_axis", "unipolar_axis"];
+export const isAxisRule = (rule: BindingRule) => AXIS.includes(rule.mode);
+const belongs = (rule: BindingRule, part: Part) =>
+  rule.signal === part.signal && part.modes.includes(rule.mode) && (!part.position || rule.position === part.position);
+
+export function rulesFor(layout: BindingPreset, part: Part) {
+  return layout.bindings.filter(rule => belongs(rule, part));
+}
+
+/** The usual sign of a gear position: 1 to 7, R, N, + or −. Other labels stay the same. */
+export function gearSymbol({ id, label }: SelectorPosition) {
+  const text = label.trim();
+  if (id === "shift_up" || /^\+$|\(\+\)$/.test(text)) return "+";
+  if (id === "shift_down" || /^[-−–]$|\([-−–]\)$/.test(text)) return "−";
+  if (/^(r|reverse)$/i.test(text)) return "R";
+  if (/^(n|neutral)$/i.test(text)) return "N";
+  return /^([1-7])(st|nd|rd|th)?$/i.exec(text)?.[1] ?? text;
+}
+
+export function positionLabel(control: Control, position: SelectorPosition) {
+  if (control.kind !== "gear") return position.label;
+  const symbol = gearSymbol(position);
+  return symbol === "+" || symbol === "−" ? t.manual(symbol) : symbol;
+}
+
+/** Steering has one part for the controller, and one for each direction with keys. */
+export function partsOf(profile: VehicleProfile, control: Control, layout: BindingPreset): Part[] {
+  return control.signals.flatMap((signal): Part[] => {
+    const definition = profile.signals[signal];
+    const part = (key: string, label: string, modes: BindingMode[], position?: string): Part =>
+      ({ key: `${signal}:${key}`, signal, label, modes, position });
+    switch (definition.kind) {
+      case "selector":
+        return positions(definition).map(p => part(p.id, positionLabel(control, p), ["selector_hold"], p.id));
+      case "rotary":
+        return [part("down", t.turnDown, ["rotary_dec"]), part("up", t.turnUp, ["rotary_inc"])];
+      case "digital":
+        return [part("on", control.signals.length < 2 ? control.name : signal.endsWith("left") ? t.left : t.right, ["digital_hold"])];
+    }
+    if ((definition.range?.min ?? 0) >= 0) return [part("press", control.name, [...AXIS, "threshold_high", "threshold_low"])];
+    const rules = layout.bindings.filter(r => r.signal === signal);
+    const axis = part("axis", control.name, AXIS);
+    const sides = [part("left", t.steerLeft, ["threshold_low"]), part("right", t.steerRight, ["threshold_high"])];
+    if (!rules.some(r => !isAxisRule(r))) return [axis];
+    return rules.some(isAxisRule) ? [axis, ...sides] : sides;
+  });
+}
+
+let created = 0;
+const newId = () => `rule_${Date.now()}_${created++}`;
+
+function modeFor(profile: VehicleProfile, part: Part, target: BindingTarget): BindingMode {
+  if (target.type === "gamepad_axis") return modeForAxis(target.axis, profile.signals[part.signal]);
+  return part.modes.find(mode => !AXIS.includes(mode)) ?? "threshold_high";
+}
+
+function newRule(profile: VehicleProfile, part: Part, target: BindingTarget): BindingRule {
+  const mode = modeFor(profile, part, target);
+  const threshold = mode === "threshold_high" || mode === "threshold_low";
+  return {
+    id: newId(), signal: part.signal, enabled: true, target, mode, position: part.position, invert: false, curve: 1,
+    threshold: threshold ? defaultThreshold(profile.signals[part.signal], mode) : undefined,
+    hysteresis: threshold ? 2 : undefined,
+  };
+}
+
+/** Sets or removes the key number `index` of a part. */
+export function assign(layout: BindingPreset, profile: VehicleProfile, part: Part, index: number, target: BindingTarget | null): BindingPreset {
+  const current = rulesFor(layout, part)[index];
+  if (!target) return { ...layout, bindings: layout.bindings.filter(r => r !== current) };
+  if (!current) return { ...layout, bindings: [...layout.bindings, newRule(profile, part, target)] };
+  const wasAxis = isAxisRule(current), axis = target.type === "gamepad_axis";
+  // An axis and a key use different settings, so a change of the type starts with the defaults.
+  const next = wasAxis !== axis ? { ...newRule(profile, part, target), id: current.id }
+    : { ...current, target, enabled: true, mode: axis ? modeForAxis(target.axis, profile.signals[part.signal], current.min_override) : current.mode };
+  return { ...layout, bindings: layout.bindings.map(r => r === current ? next : r) };
+}
+
+/** Steering is either one stick or one key for each side. */
+export function steerWithStick(layout: BindingPreset, profile: VehicleProfile, signal: string, target: BindingTarget): BindingPreset {
+  const axis: Part = { key: "axis", signal, label: "", modes: AXIS };
+  const others = { ...layout, bindings: layout.bindings.filter(r => r.signal !== signal || isAxisRule(r)) };
+  return assign(others, profile, axis, 0, target);
+}
+
+export function steerWithKeys(layout: BindingPreset, profile: VehicleProfile, signal: string, left: string, right: string): BindingPreset {
+  const rule = (mode: BindingMode, key: string) =>
+    newRule(profile, { key: mode, signal, label: "", modes: [mode] }, { type: "keyboard_key", key });
+  return { ...layout, bindings: [...layout.bindings.filter(r => r.signal !== signal), rule("threshold_low", left), rule("threshold_high", right)] };
+}
+
+function sends(output: OutputFrame, target: BindingTarget) {
+  switch (target.type) {
+    case "keyboard_key": return output.keyboard_keys.includes(target.key);
+    case "gamepad_button": return output.gamepad_buttons.includes(target.button);
+    case "gamepad_axis": return output[target.axis] !== 0;
+  }
+}
+
+/** The position of a selector now, if the car reports a known one. */
+export function currentPosition(profile: VehicleProfile, telemetry: TelemetrySnapshot, signal: string) {
+  const value = telemetry.signals[signal];
+  return positions(profile.signals[signal]).find(p => p.value === value);
+}
+
+/** Whether this binding is sent now. Two controls can share a key, so the control itself must be active too. */
+export function isSent(profile: VehicleProfile, telemetry: TelemetrySnapshot, rule: BindingRule) {
+  if (!rule.enabled || !bindingAvailable(profile, rule) || !sends(telemetry.output, rule.target)) return false;
+  if (rule.mode === "selector_hold") return currentPosition(profile, telemetry, rule.signal)?.id === rule.position;
+  if (rule.mode === "digital_hold") return telemetry.digital_signals[rule.signal] !== rule.invert;
+  return true;
+}
+
+/** The names of other controls that send the same key, button or axis. */
+export function sharedWith(profile: VehicleProfile, controls: Control[], layout: BindingPreset, rule: BindingRule) {
+  if (!rule.enabled) return [];
+  const own = controls.find(c => c.signals.includes(rule.signal));
+  const key = targetKey(rule.target);
+  const others = layout.bindings.filter(r => r.enabled && bindingAvailable(profile, r) && targetKey(r.target) === key);
+  return controls.filter(c => c !== own && others.some(r => c.signals.includes(r.signal))).map(c => c.name);
+}

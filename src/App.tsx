@@ -4,6 +4,7 @@ import { useAppUpdate } from "./appUpdate";
 import { useLayouts } from "./layouts";
 import { LayoutMenu } from "./components/LayoutControls";
 import { layouts as layoutText } from "./locales/en/layouts";
+import { bindingAvailable } from "./bindings";
 import { lastSetup, previewIssue, rememberSetup } from "./setup";
 import { calibrated, loadCalibrations, saveCalibrations, type Calibration } from "./calibration";
 import { frame } from "./locales/en/frame";
@@ -11,7 +12,10 @@ import { connection } from "./locales/en/connection";
 import { HelpPage, type HelpSection } from "./pages/HelpPage";
 import { Rail, type Page } from "./components/Rail";
 import { TopBar } from "./components/TopBar";
-import { DrivePage } from "./pages/DrivePage";
+import { calibrationTargets, DashboardPage, type CalibrationTarget } from "./pages/DashboardPage";
+import { VehicleSetup } from "./components/VehicleSetup";
+import { CalibrateMenu, PressAButton } from "./components/DashboardActions";
+import { usePressA } from "./pressA";
 import { BindingsPage } from "./pages/BindingsPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
 import { discovery } from "./locales/en/discovery";
@@ -65,6 +69,7 @@ export default function App() {
   const appUpdate = useAppUpdate();
   const [capturing, setCapturing] = useState(false);
   const [commandError, setCommandError] = useState("");
+  const [calibrating, setCalibrating] = useState<CalibrationTarget>();
 
   const [profiles, setProfiles] = useState<LoadedProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState("");
@@ -259,6 +264,11 @@ export default function App() {
     void runCommand(() => api.updateActivePreset(calibrated(activePreset, calibration)));
   }, [telemetry.running, activePreset, calibration]);
 
+  const usesController = !!activeProfile && !!activePreset?.bindings.some(b =>
+    b.enabled && b.target.type !== "keyboard_key" && bindingAvailable(activeProfile, b));
+  const pressA = usePressA(telemetry.live && usesController, 3, () => void runCommand(api.triggerTapA));
+  const canCalibrate = activeProfile && activePreset && !telemetry.live ? calibrationTargets(activeProfile, activePreset) : undefined;
+
   // A message such as "wait for the connection" is obsolete when an attempt starts or ends.
   useEffect(() => setCommandError(""), [connecting]);
 
@@ -322,50 +332,52 @@ export default function App() {
 
       <div className="main-area">
         <TopBar car={activeProfile ? `${activeProfile.meta.make} ${activeProfile.meta.model}` : frame.noCar}
-          telemetry={telemetry} canEnable={!blocked && !capturing}
+          telemetry={telemetry} notice={pressA.notice} canEnable={!blocked && !capturing}
           onEnable={() => runCommand(() => api.setSessionDryRun(false))}
           onStop={() => runCommand(() => api.setSessionDryRun(true))}
           onDisconnect={handleDisconnect}>
           {tab === "dashboard" && (telemetry.running || (detection && activeProfile)) && <LayoutMenu layouts={layouts}/>}
+          {tab === "dashboard" && telemetry.running && canCalibrate &&
+            <CalibrateMenu wheel={canCalibrate.wheel} pedals={canCalibrate.pedals.length > 0} onSelect={setCalibrating}/>}
+          {telemetry.live && usesController && <PressAButton disabled={pressA.waiting} onClick={pressA.start}/>}
         </TopBar>
 
-        <main className="page-scroll">
+        <main className={`page-scroll${tab === "dashboard" && telemetry.running ? " wide" : ""}`}>
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
           {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
           {layouts.saveFailed && <div role="alert" className="alert err">{layoutText.saveFailed}
             <button type="button" className="btn btn-sm" onClick={layouts.retrySave}>{layoutText.retry}</button>
           </div>}
           {blocked && <div role="status" className="alert warn">{blocked}</div>}
-          {tab === "dashboard" && (
-            <DrivePage
-              ports={ports}
-              selectedPort={selectedPort}
-              setSelectedPort={setSelectedPort}
-              baudRate={baudRate}
-              setBaudRate={setBaudRate}
-              profiles={profiles}
-              selectedProfileId={selectedProfileId}
-              preset={activePreset}
-              telemetry={telemetry}
-              detection={detection}
-              connecting={connecting}
-              capabilities={capabilities}
-              prerequisites={prerequisites}
-              onRefreshPorts={refreshPorts}
-              onRefreshPrereqs={() => refreshPrereqs().catch(e => setTelemetry(prev => ({ ...prev, error: String(e) })))}
-              onOpenVehicles={() => setTab("vehicles")}
-              onDiscovery={developer ? () => setTab("developer") : undefined}
-              onScanVehicle={handleScanVehicle}
-              onConfirmAndStart={() => handleConfirmAndStart(selectedProfileId)}
-              onCancelDetection={() => {
-                setDetection(null);
-                setTelemetry(EMPTY_TELEMETRY);
-              }}
-              calibration={calibration}
-              onCalibrate={handleCalibrate}
-              onTapA={() => runCommand(api.triggerTapA)}
-              onOpenControls={() => setTab("controls")}
-            />
+          {tab === "dashboard" && (telemetry.running && activeProfile && activePreset
+            ? <DashboardPage profile={activeProfile} layout={activePreset} telemetry={telemetry} capabilities={capabilities}
+                calibration={calibration} calibrating={calibrating} onCalibrating={setCalibrating} onCalibrate={handleCalibrate}
+                onChangeLayout={layouts.change} onCapture={setCapturing}/>
+            : <VehicleSetup
+                ports={ports}
+                selectedPort={selectedPort}
+                setSelectedPort={setSelectedPort}
+                baudRate={baudRate}
+                setBaudRate={setBaudRate}
+                profile={activeProfile}
+                preset={activePreset}
+                detection={detection}
+                connecting={connecting}
+                error={telemetry.error}
+                capabilities={capabilities}
+                prerequisites={prerequisites}
+                onRefreshPorts={refreshPorts}
+                onRefreshPrereqs={() => refreshPrereqs().catch(e => setTelemetry(prev => ({ ...prev, error: String(e) })))}
+                onOpenVehicles={() => setTab("vehicles")}
+                onOpenControls={() => setTab("controls")}
+                onDiscovery={developer ? () => setTab("developer") : undefined}
+                onScanVehicle={handleScanVehicle}
+                onConfirmAndStart={() => handleConfirmAndStart(selectedProfileId)}
+                onCancelDetection={() => {
+                  setDetection(null);
+                  setTelemetry(EMPTY_TELEMETRY);
+                }}
+              />
           )}
 
           {tab === "controls" && (
