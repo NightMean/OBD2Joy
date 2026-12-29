@@ -32,7 +32,7 @@
 .control-groups span { display: flex; align-items: center; gap: 9px; min-height: 28px; font-weight: 500; line-height: 1.15; }
 .car-details footer { position: sticky; bottom: -18px; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: auto -22px -18px; padding: 12px 14px 12px 22px; border-top: 1px solid var(--border); background: var(--surface); color: var(--muted); }
 
-@media (max-width: 1040px), (max-height: 680px) {
+@media (max-width: 1000px), (max-height: 660px) {
   .control-chips { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 6px; }
   .control-chips > * { min-height: 36px; padding: 4px 9px; }
   .control-groups section { grid-template-columns: 76px minmax(0, 1fr); }

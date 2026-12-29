@@ -22,7 +22,7 @@
 .settings-support b { flex: 1; font-size: 15px; font-weight: 600; }
 .support-links { display: flex; gap: 8px; }
 
-@media (max-width: 1040px), (max-height: 680px) {
+@media (max-width: 1000px), (max-height: 660px) {
   .settings-rows { padding: 0 14px 8px; }
   .settings-section { padding-top: 8px; }
   .settings footer { padding: 8px 14px; }

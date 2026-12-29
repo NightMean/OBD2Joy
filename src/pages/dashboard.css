@@ -1,36 +1,38 @@
 .dashboard.card { padding: 0; }
 .dashboard { position: relative; flex: 1 0 auto; min-height: 420px; height: 0; display: flex; flex-direction: column; }
 
-/* Small controls, one tile each */
-.tiles { flex: none; display: grid; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+/* Small controls, one tile each. The Dashboard shows the most, so its texts and keys are smaller than on other pages. */
+.tiles { flex: none; display: grid; gap: 7px; padding: 11px; border-bottom: 1px solid var(--border); }
 .tile {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  gap: 6px;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 5px;
   align-items: center;
-  min-height: 58px;
-  padding: 4px 10px 4px 8px;
+  min-height: 52px;
+  padding: 4px 9px 4px 7px;
   border: 1px solid var(--border-strong);
   border-radius: 9px;
   background: var(--surface-elevated);
   color: var(--text);
   font: inherit;
+  font-size: 12.6px;
   text-align: left;
   cursor: pointer;
 }
 .tile:hover, .tile.open { border-color: var(--accent); background: var(--surface-hover); }
 .tile b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; line-height: 1.15; hyphens: auto; }
-.tile-text > span { display: block; color: var(--muted); font-size: 13px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-text > span { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-keys { display: flex; gap: 4px; }
 .tiles.compact { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; max-height: 46%; overflow-y: auto; scrollbar-width: thin; }
-.tiles.compact .tile { grid-template-columns: 26px minmax(0, 1fr) auto; min-height: 48px; padding: 3px 6px; gap: 5px; font-size: 13px; }
-.tiles.compact .tile b { font-size: 12.5px; letter-spacing: -.01em; }
-.tiles.compact .tile-text > span { font-size: 12px; }
-.tiles.compact .control-icon svg { max-width: 26px; height: 20px; }
+.tiles.compact .tile { grid-template-columns: 22px minmax(0, 1fr) auto; min-height: 44px; padding: 3px 4px; gap: 4px; }
+.tiles.compact .tile b { font-size: 11.5px; letter-spacing: -.01em; }
+.tiles.compact .tile-text > span { font-size: 11.5px; }
+.tiles.compact .control-icon svg { max-width: 22px; height: 19px; }
 .tiles.compact .cap { min-width: 24px; height: 24px; padding: 0 5px; font-size: 12px; }
 
 .control-icon { display: grid; place-items: center; }
 .control-icon svg { height: 26px; max-width: 44px; overflow: visible; }
+.tile .control-icon svg { height: 23px; max-width: 40px; }
 .control-icon svg, .wheel-view, .gate svg { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .telltale { opacity: .3; transition: opacity .2s; }
 .telltale.lit { opacity: 1; }
@@ -68,26 +70,28 @@ button.cap:hover, .cap.open { border-color: var(--accent); }
 button.cap.none:hover { color: var(--accent); }
 .cap.shared { border-color: var(--amber); }
 .cap.unused { opacity: .5; }
+:is(.tile, .reading) .cap { min-width: 31px; height: 25px; padding: 0 7px; font-size: 12px; }
+:is(.tile, .reading) .cap.none { font-size: 15px; }
 .cap.sent, .cap.chosen { background: var(--green); border-color: #15803d; color: #06210f; }
 
 /* Wheel, pedals and gears */
-.instruments { flex: 1; min-height: 0; display: grid; gap: 10px; padding: 14px 16px 12px; }
+.instruments { flex: 1; min-height: 0; display: grid; gap: 9px; padding: 13px 14px 11px; }
 .instrument { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; }
 .drawing, .pedal-drawing { flex: 1; min-height: 0; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .pedal-drawing { display: flex; flex-direction: column; align-items: center; }
 .drawing svg { display: block; width: 100%; height: 100%; }
 .wheel-view.missing { opacity: .45; }
-.reading { flex: none; display: grid; grid-template-rows: 32px 19px 19px 34px; place-items: center; padding-top: 8px; text-align: center; white-space: nowrap; }
-.reading strong { font-size: 24px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.reading { flex: none; display: grid; grid-template-rows: 29px 17px 18px 29px; place-items: center; padding-top: 7px; font-size: 12.6px; text-align: center; white-space: nowrap; }
+.reading strong { font-size: 21.6px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .reading > span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .reading > div { grid-row: 4; display: flex; gap: 6px; }
-.pedals { min-height: 0; display: flex; justify-content: center; gap: 14px; }
-.pedals .instrument { width: 98px; }
-.pedal-bar { position: relative; flex: 1; min-height: 0; width: 52px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-hover); }
+.pedals { min-height: 0; display: flex; justify-content: center; gap: 13px; }
+.pedals .instrument { width: 90px; }
+.pedal-bar { position: relative; flex: 1; min-height: 0; width: 47px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-hover); }
 .pedal-bar i { position: absolute; inset: auto 0 0; }
-.pedal { flex: none; width: 100%; aspect-ratio: 100 / 151; max-height: min(38% + 36px, 170px); stroke-linejoin: round; }
-.dashboard.basic .pedal-bar { width: 76px; }
-.dashboard.basic .pedals .instrument { width: 124px; }
+.pedal { flex: none; width: 100%; aspect-ratio: 100 / 151; max-height: min(38% + 32px, 153px); stroke-linejoin: round; }
+.dashboard.basic .pedal-bar { width: 68px; }
+.dashboard.basic .pedals .instrument { width: 112px; }
 .three-pedals .pedals { gap: 4px; }
 .pedal-brake { background: var(--red); }
 .pedal-accelerator { background: var(--green); }
@@ -156,12 +160,12 @@ button.cap.none:hover { color: var(--accent); }
 .calibrate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .calibrate-actions .btn-primary { margin-left: auto; }
 
-@media (max-width: 1040px), (max-height: 680px) {
+@media (max-width: 1000px), (max-height: 660px) {
   .tiles { gap: 6px; padding: 9px; }
-  .tile { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 5px; min-height: 52px; padding: 3px 6px 3px 5px; }
-  .tile b { font-size: 13px; letter-spacing: -.01em; }
-  .control-icon svg { height: 21px; max-width: 32px; }
-  .tile .cap { min-width: 26px; height: 25px; padding: 0 5px; }
+  .tile { grid-template-columns: 32px minmax(0, 1fr) auto; min-height: 48px; padding: 3px 6px 3px 5px; }
+  .tile b { font-size: 12px; letter-spacing: -.01em; }
+  .tile .control-icon svg { height: 20px; max-width: 32px; }
+  .tile .cap { min-width: 26px; padding: 0 5px; }
   .tiles.compact { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .instruments { gap: 6px; padding: 10px 10px 8px; }
   .pedals { gap: 4px; }

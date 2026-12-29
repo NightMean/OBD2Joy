@@ -53,7 +53,7 @@
 .response span:first-of-type { left: 16px; top: 22px; }
 .response span:last-of-type { right: 8px; bottom: 0; }
 
-@media (max-width: 1040px), (max-height: 680px) {
+@media (max-width: 1000px), (max-height: 660px) {
   .split { grid-template-columns: 276px minmax(0, 1fr); gap: 10px; }
   .control-editor.card { padding: 14px 16px; }
   .list-row { min-height: 40px; padding: 4px 8px 4px 4px; }
