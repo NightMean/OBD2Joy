@@ -23,7 +23,7 @@ impl WindowsOutput {
         let (client, gamepad) = if enable_gamepad {
             let client = Client::connect().map_err(|e| {
                 OutputError::GamepadUnavailable(format!(
-                    "Could not connect to ViGEmBus ({e}). Install ViGEmBus or switch to Keyboard mode."
+                    "Could not connect to ViGEmBus ({e}). Install ViGEmBus or choose keys in Controls."
                 ))
             })?;
             let target = client
@@ -32,6 +32,13 @@ impl WindowsOutput {
                 .map_err(|e| OutputError::GamepadUnavailable(format!("ViGEm plug failed: {e}")))?
                 .wait_for_ready()
                 .map_err(|e| OutputError::GamepadUnavailable(format!("ViGEm ready failed: {e}")))?;
+            // ViGEmBus starts the sticks slightly off center. It ignores a report with only zeros,
+            // because this is what it has stored, so send a tiny movement first.
+            for thumb_lx in [1, 0] {
+                let report = X360Report { thumb_lx, ..Default::default() };
+                deliver(|| target.update(&report))
+                    .map_err(|e| OutputError::GamepadUnavailable(format!("ViGEm start position failed: {e}")))?;
+            }
             info!("Connected virtual Xbox 360 controller via ViGEmBus.");
             (Some(client), Some(target))
         } else {

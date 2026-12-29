@@ -34,8 +34,8 @@ The app saves the calibration for each car and uses it with every layout. **Use 
 
 ## Test before you play
 
-The preview shows the readings and the keys, and sends nothing to the game. When every control moves the correct indicator, select **Enable game output**. **Stop output** returns to the preview. **Disconnect** also closes the connection to the car. If the adapter reconnects after an error, check the controls and enable the output again.
+The preview shows the readings and the keys, and sends nothing to the game. If the layout uses a controller, the game can already see it, but it does not move. You can start the game before or after you enable the output. When every control moves the correct indicator, select **Enable game output**. **Stop output** returns to the preview and keeps the controller connected. **Disconnect** removes the controller and closes the connection to the car. If the adapter reconnects after an error, check the controls and enable the output again.
 
 ## If the game sees no controller
 
-Some games and remote-play software, such as Parsec, find a controller only after a button press. Enable the output, select **Press A in the game**, then switch to the game or the remote window before the countdown ends. **Settings → Wait before pressing A** gives you more time.
+Connect the car before you start the game, because some games look for a controller only at their start. Other games and remote-play software, such as Parsec, find a controller only after a button press. Enable the output, select **Press A in the game**, then switch to the game or the remote window before the countdown ends. **Settings → Wait before pressing A** gives you more time.

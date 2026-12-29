@@ -56,7 +56,7 @@ Get the installer from the [latest release](https://github.com/NightMean/OBD2Joy
 | **macOS** | `/dev/cu.*` | CoreGraphics `CGEvent` (Accessibility permission) | Unavailable natively (Apple DriverKit restriction; use keys) |
 
 - **Hardware:** ELM327 v2.3+ or STN-based OBD-II adapter (USB or Bluetooth SPP).
-- **Controller output on Windows:** Requires the archived [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (not required for keys or the preview).
+- **Controller output on Windows:** Requires the archived [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (not required for keys).
 - **Linux virtual input:** Requires read/write access to `/dev/uinput` (via `udev` rule or group membership).
 - **Linux serial port:** Add your user to the group that owns the port (`dialout` on Debian and Ubuntu, `uucp` on Arch), then sign out and in.
 

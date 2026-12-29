@@ -162,7 +162,7 @@ pub fn check_prerequisites() -> Vec<PrerequisiteItem> {
             detail: "Allow OBD2Joy in System Settings > Privacy & Security > Accessibility for keyboard output. Native virtual gamepads are not supported on macOS.".to_string(),
             action_label: None,
             action_url: None,
-            required_for: "Keyboard mode".to_string(),
+            required_for: "Keys".to_string(),
         });
     }
 

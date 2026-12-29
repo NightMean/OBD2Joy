@@ -135,7 +135,6 @@ impl ControllerRuntime {
                             output: OutputFrame::default(),
                         },
                     );
-                    output.stop();
                     return;
                 }
 
@@ -161,7 +160,6 @@ impl ControllerRuntime {
                             },
                         );
                         transport.close();
-                        output.stop();
                         return;
                     }
                 }
@@ -316,7 +314,9 @@ impl ControllerRuntime {
                     // A healthy vehicle can miss a reply. The frame then releases the controls, so
                     // output can stay on for a short time.
                     if dry_run_clone.load(Ordering::Relaxed) {
-                        output.stop();
+                        if let Err(e) = output.rest(targets.0) {
+                            record(&app, LogLevel::Warn, "output", format!("The game cannot see a controller yet. {e}"));
+                        }
                     } else if !has_input && last_input.elapsed() >= INPUT_GRACE {
                         output.stop();
                         let message = "Game output stopped because no mapped inputs responded. Check the vehicle and controls, then enable it again.";
@@ -381,7 +381,7 @@ impl ControllerRuntime {
                     }
                 }
 
-                output.stop();
+                output.close();
                 transport.close();
                 let _ = app.emit(
                     "telemetry",
