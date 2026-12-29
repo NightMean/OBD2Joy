@@ -1,5 +1,6 @@
 use crate::transport::isotp::{parse_isotp_uds_response, parse_raw_can_line, parse_vin_payload};
-use crate::transport::{ObdTransport, TransportError};
+use crate::transport::trace::Trace;
+use crate::transport::{list_serial_ports, ObdTransport, TransportError};
 use crate::vehicle::policy;
 use crate::vehicle::schema::{CanProtocol, TransportConfig};
 use log::{debug, info};
@@ -34,6 +35,9 @@ pub struct Elm327Transport {
     protocol_found: bool,
     /// Echo stayed on after setup, as on some copies of the adapter.
     echoes: bool,
+    /// The version text that the adapter prints after a reset.
+    version: String,
+    trace: Trace,
 }
 
 const MAX_UNANSWERED: u8 = 3;
@@ -224,6 +228,8 @@ impl Elm327Transport {
             unanswered: 0,
             protocol_found: false,
             echoes: false,
+            version: String::new(),
+            trace: Trace::default(),
         }
     }
 
@@ -249,6 +255,16 @@ impl Elm327Transport {
         cmd: &str,
         extra_wait: Duration,
     ) -> Result<Vec<String>, TransportError> {
+        let start = Instant::now();
+        let reply = self.exchange(cmd, extra_wait);
+        match &reply {
+            Ok(lines) => self.trace.command(cmd, self.headers.tx.as_deref(), lines, start.elapsed()),
+            Err(e) => debug!("{cmd} failed. {e}"),
+        }
+        reply
+    }
+
+    fn exchange(&mut self, cmd: &str, extra_wait: Duration) -> Result<Vec<String>, TransportError> {
         let port = self.port.as_mut().ok_or(TransportError::NotConnected)?;
         let _ = port.clear(serialport::ClearBuffer::Input);
         let wire = format!("{cmd}\r");
@@ -353,7 +369,9 @@ impl ObdTransport for Elm327Transport {
 
         for (cmd, wait_ms) in init_cmds {
             let resp = self.send_command(cmd, Duration::from_millis(wait_ms))?;
-            debug!("{cmd} -> {resp:?}");
+            if cmd == "ATZ" {
+                self.version = resp.iter().rfind(|r| !r.eq_ignore_ascii_case(cmd)).cloned().unwrap_or_default();
+            }
             self.echoes = resp.iter().any(|r| r.eq_ignore_ascii_case(cmd));
             if cmd != "ATZ" && !resp.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
                 return Err(TransportError::Other(format!("Expected an ELM327 acknowledgement for {cmd}. Check the adapter and baud rate.")));
@@ -362,6 +380,12 @@ impl ObdTransport for Elm327Transport {
 
         info!("ELM327 initialized ({protocol_cmd})");
         Ok(())
+    }
+
+    fn adapter(&self) -> String {
+        let name = list_serial_ports().into_iter().find(|p| p.name == self.port_name).map(|p| p.description);
+        let version = if self.version.is_empty() { "unknown version" } else { &self.version };
+        format!("{} on {} at {} baud, {version}", name.as_deref().unwrap_or("Unknown device"), self.port_name, self.baud_rate)
     }
 
     fn read_uds(
@@ -492,7 +516,11 @@ impl ObdTransport for Elm327Transport {
 
     fn read_passive_frame(&mut self) -> Result<Option<(String, Vec<u8>)>, TransportError> {
         let port = self.port.as_mut().ok_or(TransportError::NotConnected)?;
-        read_monitor(port, &mut self.line_buf)
+        let frame = read_monitor(port, &mut self.line_buf)?;
+        if let Some((can_id, _)) = &frame {
+            self.trace.frame(can_id);
+        }
+        Ok(frame)
     }
 
     fn stop_passive_monitor(&mut self) -> Result<(), TransportError> {

@@ -115,7 +115,7 @@ Check that at least one control has a key and moves on the Dashboard. Check **Se
 
 ### How do I report an adapter or a problem?
 
-Let the preview settle and watch Hz for 30 seconds. Record the usual range, adapter model, connection, OS, app version, vehicle profile and enabled inputs. Include the steps to reproduce any failure. **Logs → Copy** contains no VIN or other data that identifies the car.
+Let the preview settle and watch Hz for 30 seconds. Record the usual range, adapter model, connection, OS, app version, vehicle profile and enabled inputs. Include the steps to reproduce any failure. For a problem with the adapter or a control, turn on **Verbose logging** in **Logs** and repeat the problem, then attach the file from **Export**. The logs contain no VIN or other data that identifies the car.
 
 ## Building from Source
 

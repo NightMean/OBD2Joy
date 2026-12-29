@@ -199,7 +199,7 @@ export interface StartupSettings {
   interface_size: number;
 }
 
-export type LogLevel = "info" | "warn" | "error";
+export type LogLevel = "verbose" | "info" | "warn" | "error";
 
 export interface AppLogEntry {
   id: number;
@@ -207,6 +207,8 @@ export interface AppLogEntry {
   level: LogLevel;
   component: string;
   message: string;
+  /** The entry is from an earlier start of the app. */
+  earlier: boolean;
 }
 
 export interface AppBuildInfo {

@@ -112,7 +112,7 @@ export const questions: Question[] = [
   },
   {
     topic: "game", question: "How do I report a problem?",
-    steps: ["Copy the build information in Settings.", "Copy or export the logs. They contain nothing that identifies your car.", "Add the adapter model and your car, then open an issue on GitHub."],
+    steps: ["Copy the build information in Settings.", "In Logs, turn on Verbose logging and repeat the problem.", "Export the logs. They contain nothing that identifies your car.", "Add the adapter model and your car, then open an issue on GitHub."],
     link: "logs", words: "bug error support",
   },
   {

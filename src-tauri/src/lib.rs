@@ -3,6 +3,7 @@ pub mod engine;
 pub mod mapping;
 pub mod output;
 mod layouts;
+mod logging;
 mod self_test;
 mod startup;
 mod storage;
@@ -110,8 +111,13 @@ fn get_logs(state: State<'_, AppState>) -> Vec<AppLogEntry> {
 }
 
 #[tauri::command]
-fn clear_logs(state: State<'_, AppState>) {
-    state.logs.clear();
+fn clear_logs(state: State<'_, AppState>) -> Result<(), String> {
+    state.logs.clear()
+}
+
+#[tauri::command]
+fn set_verbose_logging(app: AppHandle, on: bool) {
+    logging::set_verbose(&app, on);
 }
 
 #[tauri::command]
@@ -258,15 +264,26 @@ async fn detect_connected_vehicle(
             ))
         };
         let res = detect_vehicle(transport.as_mut(), &profiles);
+        let adapter = res.is_ok().then(|| transport.adapter());
         transport.close();
-        res
+        res.map(|report| (report, adapter.unwrap_or_default()))
     })
     .await
     .map_err(|e| e.to_string())?;
-    if let Err(e) = &result {
-        record(&app, LogLevel::Error, "connection", format!("Vehicle check failed. {e}"));
+    match &result {
+        Ok((report, adapter)) => {
+            let parts: Vec<_> = report.ecu_part_numbers.iter()
+                .filter(|(unit, part)| !vehicle::policy::identifies_car(unit.rsplit(':').next().unwrap_or_default(), part.as_bytes()))
+                .map(|(unit, part)| format!("{unit} {}", part.trim())).collect();
+            record(&app, LogLevel::Info, "connection", format!(
+                "Vehicle check: {}. Control units: {}. Adapter: {adapter}.",
+                report.recommended_profile_id.as_deref().unwrap_or("no supported car found"),
+                if parts.is_empty() { "none answered".into() } else { parts.join(", ") },
+            ));
+        }
+        Err(e) => record(&app, LogLevel::Error, "connection", format!("Vehicle check failed. {e}")),
     }
-    result
+    result.map(|(report, _)| report)
 }
 
 #[tauri::command]
@@ -400,7 +417,7 @@ fn trigger_tap_a(state: State<'_, AppState>) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    env_logger::init();
+    logging::init();
     let self_test = match self_test::requested(std::env::args()) {
         Ok(path) => path,
         Err(message) => {
@@ -435,6 +452,11 @@ pub fn run() {
         })
         .on_window_event(window_fit::on_event)
         .setup(|app| {
+            let logs = &app.state::<AppState>().logs;
+            if let Err(e) = app.path().app_log_dir().map_err(|e| e.to_string()).and_then(|dir| logs.open(&dir).map_err(|e| e.to_string())) {
+                logs.push(None, LogLevel::Warn, "app", format!("Log entries are lost when the app closes. {e}"));
+            }
+            logging::attach(app.handle());
             startup::show_window(app.handle());
             Ok(())
         })
@@ -451,6 +473,7 @@ pub fn run() {
             get_prerequisites,
             get_logs,
             clear_logs,
+            set_verbose_logging,
             list_profiles,
             startup::get_startup,
             startup::set_start_at_sign_in,
@@ -489,6 +512,8 @@ pub fn run() {
                     runtime.request_stop();
                 }
                 wait_until_idle(&state.active_sessions, Duration::from_secs(3));
+                // Without this entry, the last session ended with a crash.
+                record(app, LogLevel::Info, "app", "OBD2Joy closed.");
             }
         });
 }

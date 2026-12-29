@@ -94,16 +94,6 @@ fn approved_dids(tx: &str, rx: &str, spec: &str) -> Result<Vec<String>, String> 
     Ok(out)
 }
 
-/// True for a VIN, a serial number or a workshop code. People share scans to add a car, and a
-/// control never uses these values.
-fn identifies_car(did: &str, payload: &[u8]) -> bool {
-    // Tester fingerprint, VW Group production ID, ECU serial number, VIN and workshop code.
-    const PRIVATE_DIDS: [&str; 6] = ["F15A", "F15B", "F17C", "F18C", "F190", "F198"];
-    let vin_character =
-        |b: &u8| (b.is_ascii_uppercase() || b.is_ascii_digit()) && !b"IOQ".contains(b);
-    PRIVATE_DIDS.contains(&did) || payload.windows(17).any(|w| w.iter().all(vin_character))
-}
-
 pub fn run_uds_scan(req: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
     let dids = approved_dids(&req.tx_header, &req.rx_header, &req.did_spec)?;
     let mut transport: Box<dyn ObdTransport> = if req.simulate {
@@ -134,7 +124,7 @@ pub fn run_uds_scan(req: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
             .read_uds(&req.tx_header, &req.rx_header, "22", &did, 0)
             .map_err(|e| format!("Scan stopped. Check the adapter connection and try again. {e}"))?
         {
-            if identifies_car(&did, &payload) {
+            if policy::identifies_car(&did, &payload) {
                 found.push(DiscoveredDid {
                     did,
                     length: payload.len(),
@@ -256,7 +246,7 @@ impl SnifferHandle {
                                 } else {
                                     single_frame.remove(did);
                                 }
-                                if let Some(data) = reply.filter(|data| !identifies_car(did, data)) {
+                                if let Some(data) = reply.filter(|data| !policy::identifies_car(did, data)) {
                                     emit_if_changed(
                                         &app,
                                         &mut prev,
@@ -327,14 +317,14 @@ fn emit_if_changed(
 
 #[cfg(test)]
 mod tests {
-    use super::identifies_car;
+    use super::policy;
 
     #[test]
     fn hides_values_that_identify_the_car_and_keeps_readings() {
-        assert!(identifies_car("F190", &[1, 2]));
-        assert!(identifies_car("0600", b"\x01TMBJG7NE0F0000001\x00"));
-        assert!(!identifies_car("F187", b"5Q0937084  "));
-        assert!(!identifies_car("1810", &[0x00, 0x00, 0x14]));
-        assert!(!identifies_car("1000", &[0; 40]));
+        assert!(policy::identifies_car("F190", &[1, 2]));
+        assert!(policy::identifies_car("0600", b"\x01TMBJG7NE0F0000001\x00"));
+        assert!(!policy::identifies_car("F187", b"5Q0937084  "));
+        assert!(!policy::identifies_car("1810", &[0x00, 0x00, 0x14]));
+        assert!(!policy::identifies_car("1000", &[0; 40]));
     }
 }

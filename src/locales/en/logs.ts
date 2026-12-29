@@ -3,7 +3,8 @@ import type { LogLevel } from "../../types";
 export const logs = {
   level: "Level",
   all: "All",
-  levels: { info: "Info", warn: "Warning", error: "Error" } satisfies Record<LogLevel, string>,
+  levels: { verbose: "Verbose", info: "Info", warn: "Warning", error: "Error" } satisfies Record<LogLevel, string>,
+  verboseLogging: "Verbose logging",
   copy: "Copy",
   copied: "Copied",
   export: "Export",

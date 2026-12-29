@@ -353,6 +353,16 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
     Ok(())
 }
 
+/// True for a VIN, a serial number or a workshop code. People share scans and logs, and a
+/// control never uses these values.
+pub(crate) fn identifies_car(did: &str, payload: &[u8]) -> bool {
+    // Tester fingerprint, VW Group production ID, ECU serial number, VIN and workshop code.
+    const PRIVATE_DIDS: [&str; 6] = ["F15A", "F15B", "F17C", "F18C", "F190", "F198"];
+    let vin_character =
+        |b: &u8| (b.is_ascii_uppercase() || b.is_ascii_digit()) && !b"IOQ".contains(b);
+    PRIVATE_DIDS.contains(&did) || payload.windows(17).any(|w| w.iter().all(vin_character))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

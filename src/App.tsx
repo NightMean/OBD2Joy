@@ -58,6 +58,13 @@ const EMPTY_TELEMETRY: TelemetrySnapshot = {
   },
 };
 
+/** The page shows the newest entries. An export contains all. Many verbose entries must not push out the others. */
+function newest(logs: AppLogEntry[]) {
+  const from = (verbose: boolean) => logs.filter(l => (l.level === "verbose") === verbose).at(-300)?.id ?? 0;
+  const verbose = from(true), others = from(false);
+  return logs.filter(l => l.id >= (l.level === "verbose" ? verbose : others));
+}
+
 export default function App() {
   const [developer, setDeveloper] = useState(() => localStorage.getItem("obd2joy.developer") === "on");
   const [preferences, changePreferences] = usePreferences();
@@ -126,6 +133,10 @@ export default function App() {
     if (buildInfo) document.documentElement.dataset.version = buildInfo.version;
   }, [buildInfo]);
 
+  const { verboseLogging } = preferences;
+  useEffect(() => { void api.setVerboseLogging(verboseLogging).catch(() => {}); }, [verboseLogging]);
+  const changeVerboseLogging = useCallback((on: boolean) => changePreferences({ verboseLogging: on }), [changePreferences]);
+
   useEffect(() => {
     api.getBuildInfo().then(setBuildInfo).catch(() => {});
     const profilesLoaded = loadProfiles();
@@ -148,7 +159,7 @@ export default function App() {
       if (disposed) fn(); else unlistenTelemetry = fn;
     });
     const logsReady = api.onAppLog((entry) => {
-      setLogs((prev) => [...prev.slice(-299), entry]);
+      setLogs((prev) => newest([...prev, entry]));
     }).then((fn) => {
       if (disposed) fn(); else unlistenLog = fn;
     });
@@ -157,7 +168,7 @@ export default function App() {
       .then(() => api.getLogs())
       .then((stored) => {
         const last = stored[stored.length - 1]?.id ?? 0;
-        if (!disposed) setLogs((prev) => [...stored, ...prev.filter((l) => l.id > last)].slice(-300));
+        if (!disposed) setLogs((prev) => newest([...stored, ...prev.filter((l) => l.id > last)]));
       })
       .catch(() => {});
     return () => {
@@ -193,7 +204,7 @@ export default function App() {
   const blocked = telemetry.running && !telemetry.live
     ? previewIssue(activePreset, activeProfile, telemetry, capabilities, prerequisites)
     : null;
-  const errorLogCount = logs.filter((l) => l.level === "error").length;
+  const errorLogCount = logs.filter((l) => l.level === "error" && !l.earlier).length;
 
   const startPreview = async (profileId: string) => {
     const prof = profiles.find(p => p.profile.id === profileId)?.profile;
@@ -347,10 +358,10 @@ export default function App() {
     return restored;
   };
 
-  const handleClearLogs = async () => {
-    await api.clearLogs().catch(() => {});
+  const handleClearLogs = useCallback(async () => {
+    await api.clearLogs();
     setLogs([]);
-  };
+  }, []);
 
   return (
     <div className="app-shell">
@@ -419,7 +430,7 @@ export default function App() {
 
           {tab === "help" && <HelpPage onOpen={setTab}/>}
 
-          {tab === "logs" && <LogsPage logs={logs} onClear={handleClearLogs} />}
+          {tab === "logs" && <LogsPage logs={logs} verbose={verboseLogging} onVerbose={changeVerboseLogging} onClear={handleClearLogs} />}
 
           {developer && tab === "developer" && (telemetry.running || connecting ? <div className="alert warn">{discovery.busy}</div> : (
             <DiscoveryPage

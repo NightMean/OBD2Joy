@@ -63,5 +63,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Open **Logs**, select **Copy** and paste only the lines around the problem.
+      description: Open **Logs**, turn on **Verbose logging** and repeat the problem. Then select **Copy** and paste the lines around the problem, or attach the file from **Export**.
       render: text

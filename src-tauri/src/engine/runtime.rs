@@ -1,3 +1,4 @@
+use super::answers::{Answers, Reading};
 use super::game_output::GameOutput;
 use super::logs::LogLevel;
 use crate::mapping::engine::{MappingEngine, OutputFrame};
@@ -8,7 +9,7 @@ use crate::transport::simulator::SimulatorTransport;
 use crate::transport::{ObdTransport, TransportError};
 use crate::vehicle::decoder::{decode_signal, DecodedValue};
 use crate::vehicle::schema::{SignalPriority, SignalSource, TransportMode, VehicleProfile};
-use log::{info, warn};
+use log::{debug, info, warn};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -138,6 +139,7 @@ impl ControllerRuntime {
                     return;
                 }
 
+                record(&app, LogLevel::Info, "connection", format!("Adapter connected: {}.", transport.adapter()));
                 let passive_mode = adapter_config.mode == TransportMode::PassiveCan;
                 if passive_mode {
                     if let Err(err) = transport.start_passive_monitor(
@@ -173,6 +175,10 @@ impl ControllerRuntime {
                 let mut last_hz = 0.0;
                 let mut last_emit = Instant::now();
                 let mut last_input = Instant::now();
+                let mut answers = Answers::default();
+                let controls = cfg.profile.signals.values().filter(|s| s.enabled).count();
+                let mut was_live = false;
+                let mut last_speed = Instant::now();
                 let low_every = adapter_config.low_priority_every_n.max(1) as u64;
 
                 while !stop_clone.load(Ordering::Relaxed) {
@@ -243,11 +249,15 @@ impl ControllerRuntime {
                                     }
                                 };
                                 decoded.remove(sig_name);
+                                let mut reading = Reading::Missing;
                                 if let Some(bytes) = payload {
+                                    reading = Reading::Unknown;
                                     if let Some(val) = decode_signal(&bytes, &sig_def.decode) {
                                         decoded.insert(sig_name.clone(), val);
+                                        reading = Reading::Value;
                                     }
                                 }
+                                answers.add(sig_def.label.as_deref().unwrap_or(sig_name), reading, Instant::now());
                             }
                         }
                     }
@@ -295,8 +305,20 @@ impl ControllerRuntime {
                             output.error = Some(message);
                             break;
                         }
+                        record(&app, LogLevel::Info, "connection", "Connected again.");
+                        answers = Answers::default();
                         dry_run_clone.store(true, Ordering::Relaxed);
                         continue;
+                    }
+
+                    if passive_mode {
+                        for (name, signal) in cfg.profile.signals.iter().filter(|(_, s)| s.enabled) {
+                            let reading = if decoded.contains_key(name) { Reading::Value } else { Reading::Missing };
+                            answers.add(signal.label.as_deref().unwrap_or(name), reading, now);
+                        }
+                    }
+                    for (level, text) in answers.report(controls) {
+                        record(&app, level, "connection", text);
                     }
 
                     let (frame, targets, has_input) = {
@@ -328,6 +350,11 @@ impl ControllerRuntime {
                         record(&app, LogLevel::Error, "output", format!("Game output stopped. {e}"));
                     }
 
+                    if output.live() != was_live {
+                        was_live = output.live();
+                        record(&app, LogLevel::Info, "output", if was_live { "Game output is on." } else { "Game output is off." });
+                    }
+
                     cycle += 1;
                     hz_cycles += 1;
                     let hz_elapsed = hz_start.elapsed().as_secs_f64();
@@ -335,6 +362,10 @@ impl ControllerRuntime {
                         last_hz = hz_cycles as f64 / hz_elapsed;
                         hz_cycles = 0;
                         hz_start = Instant::now();
+                    }
+                    if last_speed.elapsed() >= Duration::from_secs(10) {
+                        last_speed = Instant::now();
+                        debug!("{last_hz:.1} updates per second");
                     }
 
                     // Emit throttled UI snapshot at ~30 Hz

@@ -1,6 +1,7 @@
 pub mod elm327;
 pub mod isotp;
 pub mod simulator;
+mod trace;
 #[cfg(any(windows, test))]
 mod windows_open;
 
@@ -32,6 +33,9 @@ pub enum TransportError {
 /// Unified transport interface implemented by real ELM327/STN hardware and the simulator.
 pub trait ObdTransport: Send {
     fn initialize(&mut self, cfg: &TransportConfig) -> Result<(), TransportError>;
+
+    /// The adapter in words, for the log. Call it after `initialize`.
+    fn adapter(&self) -> String;
 
     /// Send UDS Service 0x22 or OBD-II Mode 01/09 and return decoded payload bytes
     /// (stripped of positive response SID + DID/PID bytes).
