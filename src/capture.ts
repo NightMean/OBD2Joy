@@ -44,12 +44,14 @@ export function useCapture(options: Options) {
 
   useEffect(() => {
     if (!active) return;
+    let rightAlt = 0;
     const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
       // Enter still repeats while the key that opened the capture is held.
       if (e.repeat) return;
       if (e.code === "Escape") return latest.current.onCancel();
+      window.clearTimeout(rightAlt);
       if (!capabilities?.keyboard_codes.includes(e.code)) return latest.current.onUnsupported(e.code);
       // While it is held, Enter would press the focused button again and reopen the capture.
       const ignoreRepeat = (next: KeyboardEvent) => {
@@ -59,6 +61,15 @@ export function useCapture(options: Options) {
       };
       window.addEventListener("keydown", ignoreRepeat, true);
       window.addEventListener("keyup", () => window.removeEventListener("keydown", ignoreRepeat, true), { capture: true, once: true });
+      const save = () => latest.current.onTarget({ type: "keyboard_key", key: e.code });
+      // Many European keyboards report the right Alt key as the left Ctrl key first.
+      if (e.code === "ControlLeft") rightAlt = window.setTimeout(save, 30);
+      else save();
+    };
+    // Windows reports only the release of this key.
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== "PrintScreen" || !capabilities?.keyboard_codes.includes(e.code)) return;
+      e.preventDefault();
       latest.current.onTarget({ type: "keyboard_key", key: e.code });
     };
 
@@ -80,9 +91,12 @@ export function useCapture(options: Options) {
     };
 
     window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
     frame = window.requestAnimationFrame(poll);
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+      window.clearTimeout(rightAlt);
       window.cancelAnimationFrame(frame);
     };
   }, [active, allowAxis, capabilities]);

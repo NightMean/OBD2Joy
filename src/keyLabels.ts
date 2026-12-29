@@ -19,7 +19,9 @@ const KEYS: Record<string, string> = {
   ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Escape: "Esc", Backquote: "`", Minus: "-", Equal: "=",
   BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/",
   ControlLeft: "Left Ctrl", ControlRight: "Right Ctrl", ShiftLeft: "Left Shift", ShiftRight: "Right Shift",
-  AltLeft: "Left Alt", AltRight: "Right Alt",
+  AltLeft: "Left Alt", AltRight: "Right Alt", IntlBackslash: "<",
+  CapsLock: "Caps Lock", NumLock: "Num Lock", ScrollLock: "Scroll Lock", PrintScreen: "Print Screen", PageUp: "Page Up", PageDown: "Page Down",
+  NumpadDecimal: "Num .", NumpadAdd: "Num +", NumpadSubtract: "Num -", NumpadMultiply: "Num *", NumpadDivide: "Num /",
 };
 
 export function keyLabel(code: string): string {
