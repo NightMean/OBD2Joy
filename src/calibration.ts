@@ -37,6 +37,12 @@ export function steeringLimit(preset: BindingPreset | undefined, signal: SignalD
   return Math.abs(saved?.max ?? rule?.max_override ?? signal.range?.max ?? 180);
 }
 
+/** The reading that gives 100% of a pedal, for example "19 bar". */
+export function fullPress(signal: SignalDefinition, saved: Range | undefined) {
+  const full = saved?.max ?? signal.range?.max ?? 100, unit = signal.range?.unit ?? "";
+  return `${full < 10 ? Math.round(full * 10) / 10 : Math.round(full)}${unit === "%" || !unit ? unit : ` ${unit}`}`;
+}
+
 /** The range of a pedal from its lowest and highest reading. A light touch gives undefined. */
 export function pedalRange(signal: SignalDefinition, seen: Range | undefined, now: number | undefined): Range | "held" | undefined {
   if (!seen) return undefined;

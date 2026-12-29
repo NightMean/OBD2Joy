@@ -77,10 +77,10 @@ button.cap.none:hover { color: var(--accent); }
 .pedal-drawing { display: flex; flex-direction: column; align-items: center; }
 .drawing svg { display: block; width: 100%; height: 100%; }
 .wheel-view.missing { opacity: .45; }
-.reading { flex: none; display: grid; grid-template-rows: 32px 20px 34px; place-items: center; padding-top: 8px; text-align: center; white-space: nowrap; }
+.reading { flex: none; display: grid; grid-template-rows: 32px 19px 19px 34px; place-items: center; padding-top: 8px; text-align: center; white-space: nowrap; }
 .reading strong { font-size: 24px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .reading > span { color: var(--muted); font-variant-numeric: tabular-nums; }
-.reading > div { display: flex; gap: 6px; }
+.reading > div { grid-row: 4; display: flex; gap: 6px; }
 .pedals { min-height: 0; display: flex; justify-content: center; gap: 14px; }
 .pedals .instrument { width: 98px; }
 .pedal-bar { position: relative; flex: 1; min-height: 0; width: 52px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-hover); }

@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { Ruler } from "lucide-react";
 import { effectiveDeadzone, effectiveThreshold, bindingAvailable } from "../bindings";
-import { calibrated, steeringLimit, type Calibration } from "../calibration";
+import { calibrated, fullPress, steeringLimit, type Calibration } from "../calibration";
 import { currentPosition, isAxisRule, isSent, partsOf, rulesFor, sharedWith, type Control, type Part } from "../controls";
 import { targetLabel } from "../keyLabels";
 import { calibration as calibrationText } from "../locales/en/calibration";
@@ -103,7 +103,7 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
     {axis && <>
       {steering
         ? <Row name={t.fullSteering}><strong>{Math.round(steeringLimit(layout, signal, saved))}°</strong>{calibrate}</Row>
-        : control.kind === "pedal" && (calibrate || saved) && <Row name={t.fullPress}>{saved && <span className="muted">{t.savedForCar}</span>}{calibrate}</Row>}
+        : control.kind === "pedal" && <Row name={t.fullPress}><strong>{fullPress(signal, saved)}</strong>{calibrate}</Row>}
       <Row name={t.deadzone} hint={t.deadzoneHint}>
         <Stepper label={t.deadzone} unit={unit} step={0.5} min={0} max={Math.round(length / 2)} value={effectiveDeadzone(axis, signal)}
           onChange={deadzone => patch([axis], () => ({ deadzone }))}/>

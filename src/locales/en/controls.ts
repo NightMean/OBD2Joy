@@ -49,8 +49,7 @@ export const controls = {
   unusedKeys: (count: number) => count === 1 ? "1 key of this layout is for a control that this car does not have."
     : `${count} keys of this layout are for controls that this car does not have.`,
   fullSteering: "Full steering at",
-  fullPress: "Full press",
-  savedForCar: "Saved for this car",
+  fullPress: "Full press at",
   deadzone: "Dead zone",
   deadzoneHint: "A movement this small does nothing",
   response: "Response",

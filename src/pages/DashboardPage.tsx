@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { positions } from "../bindings";
-import { steeringLimit, travel, type Calibration } from "../calibration";
+import { fullPress, steeringLimit, travel, type Calibration } from "../calibration";
 import { CalibrationWindow, type CalibrationTarget } from "../components/Calibrate";
 import { ControlIcon, type IconState } from "../components/ControlIcon";
 import { GearGate } from "../components/GearGate";
@@ -9,7 +9,7 @@ import { KeyPopup, type KeyRequest } from "../components/KeyPopup";
 import { Pedal } from "../components/Pedal";
 import { PedalBar } from "../components/PedalBar";
 import { WheelView } from "../components/WheelView";
-import { controlsOf, currentPosition, isAxisRule, isSent, partsOf, positionLabel, rulesFor, sharedWith, type Control } from "../controls";
+import { controlsOf, currentPosition, followsTravel, isSent, partsOf, positionLabel, rulesFor, sharedWith, type Control } from "../controls";
 import { controls as t } from "../locales/en/controls";
 import { dashboard } from "../locales/en/dashboard";
 import type { BindingPreset, PlatformCapabilities, TelemetrySnapshot, VehicleProfile } from "../types";
@@ -103,7 +103,6 @@ export function DashboardPage(props: Props) {
   const blinkers = others.find(c => /blinker|turn_signal|indicator/.test(c.id));
   const arrows = blinkers && read(blinkers, profile, telemetry).icon;
   const direction = arrows?.position ? `${arrows.position.id} ${arrows.position.label}`.toLowerCase() : "";
-  const followsStick = steering && layout.bindings.some(r => r.enabled && r.signal === "steering_angle" && isAxisRule(r));
 
   const columns = [
     steering && (gear ? "minmax(0,1.3fr)" : "minmax(0,1.5fr)"),
@@ -134,7 +133,8 @@ export function DashboardPage(props: Props) {
         </button>
         <div className="reading">
           <strong>{angle === undefined ? "–" : `${Math.round(Math.abs(turned) * 100)}%`}</strong>
-          <span>{angle === undefined ? t.noReading : dashboard.degrees(angle)}{angle !== undefined && followsStick && `, ${dashboard.fullAt(limit!)}`}</span>
+          <span>{angle === undefined ? t.noReading : dashboard.degrees(angle)}</span>
+          {followsTravel(profile, layout, steering) && <span>{dashboard.fullAt(`${Math.round(limit!)}°`)}</span>}
           <div>{partCaps(steering, false)}</div>
         </div>
       </div>}
@@ -151,6 +151,7 @@ export function DashboardPage(props: Props) {
             <div className="reading">
               <strong>{value === undefined ? "–" : `${Math.round(pressed * 100)}%`}</strong>
               <span title={value === undefined ? t.noReading : undefined}>{pedal.name}</span>
+              {followsTravel(profile, layout, pedal) && <span>{dashboard.fullAt(fullPress(profile.signals[pedal.id], calibration?.[pedal.id]))}</span>}
               <div>{partCaps(pedal, pedals.length > 2)}</div>
             </div>
           </div>;
