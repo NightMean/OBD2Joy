@@ -95,6 +95,7 @@ export function DashboardPage(props: Props) {
   const pedals = controls.filter(c => c.kind === "pedal"), others = controls.filter(c => c.kind === "other");
   const compact = others.length > 12;
 
+  const sides = steering ? partsOf(profile, steering, layout) : [];
   const angle = telemetry.signals.steering_angle;
   const limit = steering && steeringLimit(layout, profile.signals.steering_angle, calibration?.steering_angle);
   const turned = steering && angle !== undefined ? travel(profile.signals.steering_angle, angle, undefined, limit) : 0;
@@ -126,9 +127,11 @@ export function DashboardPage(props: Props) {
 
     <div className="instruments" style={{ gridTemplateColumns: columns }}>
       {steering && <div className="instrument">
-        <div className="drawing"><WheelView angle={angle} steering={turned} hz={telemetry.hz}
-          horn={horn && !!telemetry.digital_signals[horn.id]}
-          blinkers={arrows && { left: arrows.left ?? /left/.test(direction), right: arrows.right ?? /right/.test(direction) }}/></div>
+        <button type="button" className="drawing" aria-label={t.changeKeys(steering.name)} onClick={open(steering, sides.length > 1 ? undefined : sides[0]?.key)}>
+          <WheelView angle={angle} steering={turned} hz={telemetry.hz}
+            horn={horn && !!telemetry.digital_signals[horn.id]}
+            blinkers={arrows && { left: arrows.left ?? /left/.test(direction), right: arrows.right ?? /right/.test(direction) }}/>
+        </button>
         <div className="reading">
           <strong>{angle === undefined ? "–" : `${Math.round(Math.abs(turned) * 100)}%`}</strong>
           <span>{angle === undefined ? t.noReading : dashboard.degrees(angle)}{angle !== undefined && followsStick && `, ${dashboard.fullAt(limit!)}`}</span>
@@ -141,8 +144,10 @@ export function DashboardPage(props: Props) {
           const value = telemetry.signals[pedal.id];
           const pressed = value === undefined ? 0 : travel(profile.signals[pedal.id], value, calibration?.[pedal.id]);
           return <div key={pedal.id} className="instrument">
-            <PedalBar id={pedal.id} pressed={pressed} hz={telemetry.hz}/>
-            <Pedal id={pedal.id} pressed={pressed} hz={telemetry.hz}/>
+            <button type="button" className="pedal-drawing" aria-label={t.changeKeys(pedal.name)} onClick={open(pedal)}>
+              <PedalBar id={pedal.id} pressed={pressed} hz={telemetry.hz}/>
+              <Pedal id={pedal.id} pressed={pressed} hz={telemetry.hz}/>
+            </button>
             <div className="reading">
               <strong>{value === undefined ? "–" : `${Math.round(pressed * 100)}%`}</strong>
               <span title={value === undefined ? t.noReading : undefined}>{pedal.name}</span>

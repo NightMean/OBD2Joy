@@ -71,7 +71,7 @@ export function Pedal({ id, pressed, hz }: { id: string; pressed: number; hz: nu
   return <svg ref={drawing} className="pedal" viewBox="-50 144 100 151" preserveAspectRatio="xMidYMin" aria-hidden="true">
     <path fill="#2d3039" stroke="#666b7a" strokeWidth="1.2"/>
     <path fill="#4a4e5a" stroke="#4a4e5a"/>
-    <path fill="#a3a9b7" stroke="#c3c8d3"/>
+    <path className="pedal-plate" fill="#a3a9b7" stroke="#c3c8d3"/>
     <path fill="#1b1d23"/>
     <path fill="#a3a9b7" stroke="#a3a9b7" strokeWidth="1.6"/>
   </svg>;

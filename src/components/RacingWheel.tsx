@@ -33,9 +33,10 @@ export function RacingWheel({ hub }: { hub: number }) {
     <g fill="#8a90a0" stroke="#a9aebb" strokeWidth=".8" fillRule="evenodd">
       <path d={SPOKE} transform="rotate(-90)"/><path d={SPOKE} transform="rotate(90)"/><path d={LOWER_SPOKE}/>
     </g>
-    <path d={RIM} fillRule="evenodd" fill="#2d3039" stroke="#666b7a" strokeWidth="1.2"/>
+    <path d={RIM} fillRule="evenodd" fill="#2d3039"/>
     {GRIPS.map(d => <path key={d} d={d} fill="#1b1d23" stroke="#666b7a" strokeWidth="1.2"/>)}
     <path d={MARK} fill="var(--accent)"/>
+    <path className="wheel-rim" d={RIM} stroke="#666b7a" strokeWidth="1.2"/>
     <circle r={hub} fill="#3b3f4a" stroke="#666b7a" strokeWidth="1.2"/>
     {[30, 90, 150, 210, 270, 330].map(bolt => <circle key={bolt} r="1.9" cx={hub - 4.4} transform={`rotate(${bolt})`} fill="#8a90a0"/>)}
     <circle r={hub - 9} fill="#1b1d23" stroke="#666b7a" strokeWidth="1.2"/>

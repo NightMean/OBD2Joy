@@ -8,7 +8,7 @@ The app uses the selected layout for every car. Keys for a control that the curr
 
 ## Choose a key for a control
 
-1. Open **Controls** and select a control. On the **Dashboard**, you can also select the key below or beside it.
+1. Open **Controls** and select a control. On the **Dashboard**, you can also select the control itself or the key below or beside it.
 2. Press a key on the keyboard, or select a controller button.
 
 The app saves each change immediately. The mark **Another control uses the same key** shows a key that is used twice.

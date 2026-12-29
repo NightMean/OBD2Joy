@@ -5,5 +5,5 @@ import { useGlide } from "../glide";
 export function PedalBar({ id, pressed, hz }: { id: string; pressed: number; hz: number }) {
   const bar = useRef<HTMLElement>(null);
   useGlide(pressed, hz, shown => { bar.current!.style.height = `${shown * 100}%`; });
-  return <div className="pedal-bar"><i ref={bar} className={`pedal-${id}`}/></div>;
+  return <span className="pedal-bar"><i ref={bar} className={`pedal-${id}`}/></span>;
 }
