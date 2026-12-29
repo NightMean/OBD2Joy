@@ -81,13 +81,14 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
   const controls = useMemo(() => car ? controlsOf(car.profile) : [], [car]);
   const missing = REQUIRED.filter(([id]) => !controls.some(c => c.signals.includes(id))).map(([, name]) => name);
 
-  /** Only one action runs at a time. Its result replaces the previous message. */
-  const run = async (action: () => Promise<string>, kind: "update" | "other" = "other") => {
+  /** Only one action runs at a time. Its result replaces the previous message. A cancelled action has no result. */
+  const run = async (action: () => Promise<string | undefined>, kind: "update" | "other" = "other") => {
     setMessage(undefined);
     setQuestion(undefined);
     setBusy(kind);
     try {
-      setMessage({ text: await action() });
+      const text = await action();
+      if (text) setMessage({ text });
     } catch (e) {
       setMessage({ text: String(e), error: true });
     } finally {
@@ -155,7 +156,10 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
                 : <button type="button" className="btn btn-primary" onClick={() => onUse(car.profile.id)}>{t.use}</button>}
               <Menu label={t.more} align="end" button={<MoreVertical size={17}/>}>{close => <>
                 <button type="button" role="menuitem" disabled={!!busy} onClick={() => { close(); file.current?.click(); }}><Upload size={17}/>{t.addFile}</button>
-                <button type="button" role="menuitem" disabled={!!busy} onClick={() => { close(); void run(async () => t.saved(await api.exportVehicleProfile(car.profile))); }}><Download size={17}/>{t.saveFile}</button>
+                <button type="button" role="menuitem" disabled={!!busy} onClick={() => { close(); void run(async () => {
+                  const path = await api.exportVehicleProfile(car.profile);
+                  return path ? t.saved(path) : undefined;
+                }); }}><Download size={17}/>{t.saveFile}</button>
                 {car.layer === "user" && <button type="button" role="menuitem" className="separate" disabled={!!busy} onClick={() => { close(); setQuestion({ kind: "remove", car }); }}>
                   {car.overrides_catalog ? <><RotateCcw size={17}/>{t.reset}</> : <><Trash2 size={17}/>{t.remove}</>}</button>}
               </>}</Menu>

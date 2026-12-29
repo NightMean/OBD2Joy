@@ -17,15 +17,14 @@ use engine::runtime::{wait_until_idle, ControllerRuntime, SessionConfig};
 use mapping::schema::BindingPreset;
 use output::{check_prerequisites, platform_capabilities, PlatformCapabilities, PrerequisiteItem};
 use serde::Serialize;
-use std::fs;
-use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use sync::github_profiles::{
     sync_profiles_from_github, ProfileSyncReport, installed, remove_local, save_local,
 };
-use tauri::{AppHandle, Manager, RunEvent, State};
+use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 use transport::elm327::Elm327Transport;
 use transport::simulator::SimulatorTransport;
 use transport::{ObdTransport, SerialPortInfo};
@@ -134,8 +133,9 @@ fn save_user_profile(app: AppHandle, profile: VehicleProfile) -> Result<String, 
     save_local(&resolve_resource_dir(&app, "profiles"), &data, profile)
 }
 
+/// Asks where to save the profile. Returns no path when the user cancels.
 #[tauri::command]
-fn export_vehicle_profile(app: AppHandle, mut profile: VehicleProfile) -> Result<String, String> {
+async fn export_vehicle_profile(window: WebviewWindow, mut profile: VehicleProfile) -> Result<Option<String>, String> {
     vehicle::policy::profile(&profile)?;
     // The UI supplies the resolved profile. Keep the file usable without its parent.
     profile.extends = None;
@@ -147,25 +147,21 @@ fn export_vehicle_profile(app: AppHandle, mut profile: VehicleProfile) -> Result
     if body.len() > 2 * 1024 * 1024 {
         return Err("The exported profile exceeds 2 MiB. Reduce the size of its pictures.".into());
     }
-    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
-    let name = format!("obd2joy-{}", profile.id.replace('/', "-"));
-    for n in 0..1000 {
-        let suffix = if n == 0 { String::new() } else { format!("-{n}") };
-        let path = dir.join(format!("{name}{suffix}.json"));
-        match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(mut file) => {
-                if let Err(e) = file.write_all(body.as_bytes()).and_then(|_| file.sync_all()) {
-                    drop(file);
-                    fs::remove_file(&path).map_err(|cleanup| format!("Incomplete export. {e}. Cleanup failed. {cleanup}"))?;
-                    return Err(format!("Could not save the profile in Downloads. {e}"));
-                }
-                return Ok(path.display().to_string());
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(format!("Cannot write to Downloads. {e}")),
-        }
+    let mut dialog = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_file_name(format!("obd2joy-{}.json", profile.id.replace('/', "-")))
+        .add_filter("JSON", &["json"]);
+    if let Ok(dir) = window.path().download_dir() {
+        dialog = dialog.set_directory(dir);
     }
-    Err("Rename previous exports in Downloads and try again.".into())
+    let Some(chosen) = dialog.blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = chosen.into_path().map_err(|e| e.to_string())?;
+    storage::atomic_write(&path, body.as_bytes())?;
+    Ok(Some(path.display().to_string()))
 }
 
 #[tauri::command]
@@ -434,6 +430,7 @@ pub fn run() {
         .on_page_load(|webview, payload| self_test::on_page_load(webview, payload.event()))
         // Tauri denies new windows. The plugin sends target="_blank" links to the default browser.
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

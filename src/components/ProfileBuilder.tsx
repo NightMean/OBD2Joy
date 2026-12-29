@@ -112,7 +112,8 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
         await navigator.clipboard.writeText(prompt + "\nMy current profile draft:\n" + JSON.stringify(draft, null, 2));
         setMessage(t.copied);
       } else {
-        setMessage(t.exported(await api.exportVehicleProfile(draft)));
+        const path = await api.exportVehicleProfile(draft);
+        if (path) setMessage(t.exported(path));
       }
     } catch (e) { setError(copy ? t.clipboard : String(e)); }
     finally { setSaving(false); }

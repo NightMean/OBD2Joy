@@ -50,6 +50,6 @@ Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU 
 
 ### Step D — Export & Share Your Profile
 1. Stop Live Watch. Enter the make and model. Choose a reading and give the control a name. For a button, select the byte and bit that changed. For a single-byte analog sensor, enter the measured minimum and maximum. Indices start at zero. Select **Add input**. Repeat for other inputs in the same transport mode.
-2. Select **Export JSON** to save the profile in Downloads. The app does not install it or submit it to GitHub. If no inputs exist, **Export template** creates an empty starting file.
+2. Select **Export JSON** and choose where to save the profile. The app does not install it or submit it to GitHub. If no inputs exist, **Export template** creates an empty starting file.
 3. For complex signals, choose **Copy AI instructions**. Review the text and the draft before sending it to your assistant. No adapter port, raw scan, or VIN is added automatically. Ask for a downloadable profile that matches the [schema](../profiles/schema/vehicle-profile.schema.json).
 4. In **Vehicles**, open the menu with three dots and select **Add a profile from a file**. Select **Use this car** and check every control on the Dashboard. Save a previous copy to a file before you replace it. [Share the results](../CONTRIBUTING.md).

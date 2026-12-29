@@ -28,7 +28,7 @@ To test a profile that somebody proposed on GitHub:
 2. Add it and answer the question about an existing profile.
 3. Select **Use this car**, then test each control on the Dashboard.
 
-If the profile needs a base profile that you do not have, ask the contributor to select **Save this profile to a file** in the same menu. This saves a complete copy in Downloads. Check the notes and pictures for personal information before you share a file.
+If the profile needs a base profile that you do not have, ask the contributor to select **Save this profile to a file** in the same menu. This saves a complete copy. Check the notes and pictures for personal information before you share a file.
 
 ## Add your vehicle
 
