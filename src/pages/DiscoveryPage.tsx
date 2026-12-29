@@ -227,10 +227,12 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
                 <tr key={r.did}>
                   <td className="mono">0x{r.did}</td>
                   <td className="mono">{r.length}</td>
-                  <td className="mono">{r.hex}</td>
-                  <td className="mono">{r.u16_be ?? "—"}</td>
-                  <td className="mono">{r.i16_be ?? "—"}</td>
-                  <td className="mono muted">{r.ascii}</td>
+                  {r.hidden ? <td className="muted" colSpan={4}>{discovery.hidden}</td> : <>
+                    <td className="mono">{r.hex}</td>
+                    <td className="mono">{r.u16_be ?? "—"}</td>
+                    <td className="mono">{r.i16_be ?? "—"}</td>
+                    <td className="mono muted">{r.ascii}</td>
+                  </>}
                 </tr>
               ))}
             </tbody>

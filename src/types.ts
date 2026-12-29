@@ -250,7 +250,6 @@ export interface ProfileMatch {
 }
 
 export interface DetectionReport {
-  vin?: string;
   ecu_part_numbers: Record<string, string>;
   matches: ProfileMatch[];
   recommended_profile_id?: string;
@@ -263,6 +262,7 @@ export interface DiscoveredDid {
   u16_be?: number;
   i16_be?: number;
   ascii: string;
+  hidden: boolean;
 }
 
 export interface SnifferDiffEvent {

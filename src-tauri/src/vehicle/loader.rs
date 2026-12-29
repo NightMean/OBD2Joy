@@ -4,14 +4,20 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
+/// The name without its folder. The Logs page shows these errors, and the folder can contain the
+/// name of the user.
+fn file_name(path: &Path) -> std::borrow::Cow<'_, str> {
+    path.file_name().unwrap_or_default().to_string_lossy()
+}
+
 #[derive(Debug, Error)]
 pub enum ProfileError {
-    #[error("I/O error reading profile {path}: {source}")]
+    #[error("I/O error reading profile {}: {source}", file_name(path))]
     Io {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("Invalid JSON in profile {path}: {source}")]
+    #[error("Invalid JSON in profile {}: {source}", file_name(path))]
     Json {
         path: PathBuf,
         source: serde_json::Error,

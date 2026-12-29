@@ -5,7 +5,7 @@ Most users do not need this page — if your car is already in the **Vehicles** 
 To troubleshoot a profile or add a new vehicle, turn on **Settings → Show Developer Tools**. Open **Developer Tools** in the sidebar.
 
 > [!TIP]
-> Want an AI assistant (ChatGPT, Claude, Gemini) to walk you through this step-by-step? Paste [LLM-MAPPING-PROMPT.md](LLM-MAPPING-PROMPT.md) into your chat and share only the vehicle details and relevant control samples. Remove serial numbers, VINs and other identifiers first.
+> Want an AI assistant (ChatGPT, Claude, Gemini) to walk you through this step-by-step? Paste [LLM-MAPPING-PROMPT.md](LLM-MAPPING-PROMPT.md) into your chat and share only the vehicle details and relevant control samples. A scan hides the VIN and serial numbers.
 
 ---
 

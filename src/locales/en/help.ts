@@ -97,7 +97,7 @@ export const questions = [
   },
   {
     question: "How can I report an adapter or a problem?",
-    answer: "In preview, let the Hz reading settle and note the typical range over 30 seconds. Include the exact adapter model, connection, OS, app version, vehicle profile and enabled inputs. For errors, check Logs. Remove VINs, device identifiers and personal information before sharing.",
+    answer: "In preview, let the Hz reading settle and note the typical range over 30 seconds. Include the exact adapter model, connection, OS, app version, vehicle profile and enabled inputs. For errors, copy the Logs. They contain no VIN or other data that identifies the car.",
     keywords: "troubleshooting support benchmark",
   },
 ];

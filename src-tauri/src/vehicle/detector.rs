@@ -36,9 +36,9 @@ pub struct ProfileMatch {
     pub live_probes: Vec<SignalProbeResult>,
 }
 
+/// The VIN stays in the detection code. Nothing else needs it, and it identifies the owner.
 #[derive(Debug, Clone, Serialize)]
 pub struct DetectionReport {
-    pub vin: Option<String>,
     pub ecu_part_numbers: BTreeMap<String, String>,
     pub matches: Vec<ProfileMatch>,
     pub recommended_profile_id: Option<String>,
@@ -292,7 +292,6 @@ pub fn detect_vehicle(
     let recommended_profile_id = matches.first().map(|m| m.profile_id.clone());
 
     Ok(DetectionReport {
-        vin,
         ecu_part_numbers,
         matches,
         recommended_profile_id,
@@ -356,7 +355,7 @@ mod tests {
         let mut sim = SimulatorTransport::new();
         let report = detect_vehicle(&mut sim, &profiles).unwrap();
 
-        assert_eq!(report.vin.as_deref(), Some("TMBJG7NE0F0000001"));
+        assert!(!serde_json::to_string(&report).unwrap().contains("TMBJG7NE0F0000001"));
         assert_eq!(
             report.recommended_profile_id.as_deref(),
             Some("vag/skoda_octavia_mk3")

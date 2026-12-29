@@ -65,10 +65,3 @@ body:
       label: Logs
       description: Open **Logs**, select **Copy Logs** and paste only the lines around the problem.
       render: text
-  - type: checkboxes
-    id: privacy
-    attributes:
-      label: Personal information
-      options:
-        - label: I removed VINs, serial numbers, device addresses, registration plates and personal details.
-          required: true

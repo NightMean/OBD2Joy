@@ -68,10 +68,3 @@ body:
       description: Add a link to a profile, or a few readings. Do not add a full scan.
     validations:
       required: false
-  - type: checkboxes
-    id: privacy
-    attributes:
-      label: Personal information
-      options:
-        - label: I removed VINs, serial numbers, device addresses, registration plates and personal details.
-          required: true
