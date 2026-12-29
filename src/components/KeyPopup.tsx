@@ -133,7 +133,7 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
     show(!first ? source : first.target.type === "keyboard_key" ? "keyboard" : "controller");
     setChosen({ part: p.key, index: 0 });
   };
-  const canCalibrate = !!onCalibrate && gamepad && analog && control.kind !== "other";
+  const canCalibrate = !!onCalibrate && gamepad && source === "controller" && analog && control.kind !== "other";
   const whyNot = !canCalibrate ? undefined : telemetry.live ? calibrationText.stopFirst : rule && isAxisRule(rule) ? undefined : calibrationText.onlyAxis;
 
   const title = part && parts.length > 1 && !list && !steering ? `${control.name}, ${part.label}` : control.name;
