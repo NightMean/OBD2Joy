@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Gauge, Sliders, Car, Wrench, Settings, ScrollText, CircleHelp } from "lucide-react";
-import appIcon from "../assets/icon.svg";
 import { api } from "./api";
 import { useAppUpdate } from "./appUpdate";
 import { lastSetup, outputIssue, previewIssue, rememberSetup } from "./setup";
 import { calibrated, loadCalibrations, saveCalibrations, type Calibration } from "./calibration";
-import { help } from "./locales/en/help";
+import { frame } from "./locales/en/frame";
 import { connection } from "./locales/en/connection";
 import { HelpPage, type HelpSection } from "./pages/HelpPage";
-import { HelpPopover } from "./components/HelpPopover";
-import { EnableOutput } from "./components/EnableOutput";
+import { Rail, type Page } from "./components/Rail";
+import { TopBar } from "./components/TopBar";
 import { DrivePage } from "./pages/DrivePage";
 import { BindingsPage } from "./pages/BindingsPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
@@ -29,13 +27,11 @@ import type {
   TelemetrySnapshot,
 } from "./types";
 
-type Tab = "drive" | "bindings" | "profiles" | "logs" | "settings" | "discovery" | HelpSection;
-
 const EMPTY_TELEMETRY: TelemetrySnapshot = {
   running: false,
   live: false,
   connected: false,
-  status: "Not Connected",
+  status: frame.notConnected,
   hz: 0,
   signals: {},
   digital_signals: {},
@@ -53,7 +49,8 @@ const EMPTY_TELEMETRY: TelemetrySnapshot = {
 
 export default function App() {
   const [developer, setDeveloper] = useState(() => localStorage.getItem("obd2joy.developer") === "on");
-  const [tab, setTab] = useState<Tab>("drive");
+  const [tab, setTab] = useState<Page>("dashboard");
+  const [helpSection, setHelpSection] = useState<HelpSection>("faq");
   const [buildInfo, setBuildInfo] = useState<AppBuildInfo | null>(null);
   const [capabilities, setCapabilities] = useState<PlatformCapabilities | null>(null);
   const [prerequisites, setPrerequisites] = useState<PrerequisiteItem[]>([]);
@@ -110,6 +107,11 @@ export default function App() {
     const list = await api.getPrerequisites();
     setPrerequisites(list);
   }, []);
+
+  // The self-test reads this mark. It proves that the page is drawn and can call the backend.
+  useEffect(() => {
+    if (buildInfo) document.documentElement.dataset.version = buildInfo.version;
+  }, [buildInfo]);
 
   useEffect(() => {
     api.getBuildInfo().then(setBuildInfo).catch(() => {});
@@ -182,7 +184,6 @@ export default function App() {
   const blocked = telemetry.running && !telemetry.live
     ? previewIssue(activePreset, activeProfile, telemetry, capabilities, prerequisites)
     : null;
-  const inHelp = tab === "faq" || tab === "adapters";
   const errorLogCount = logs.filter((l) => l.level === "error").length;
 
   const startPreview = async (profileId: string) => {
@@ -228,7 +229,7 @@ export default function App() {
         ...prev,
         error: String(e),
         running: false,
-        status: "Not Connected",
+        status: frame.notConnected,
       }));
     } finally {
       if (!starting) setConnecting(false);
@@ -330,88 +331,20 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <img src={appIcon} alt="OBD2Joy" className="brand-icon" />
-          <div className="brand-title">OBD2Joy</div>
-        </div>
-
-        <button className={`nav-btn ${tab === "drive" ? "active" : ""}`} onClick={() => setTab("drive")}>
-          <Gauge size={16} /> Dashboard
-        </button>
-        <button
-          className={`nav-btn ${tab === "bindings" ? "active" : ""}`}
-          onClick={() => setTab("bindings")}
-        >
-          <Sliders size={16} /> Controls
-        </button>
-        <button className={`nav-btn ${tab === "profiles" ? "active" : ""}`} onClick={() => setTab("profiles")}>
-          <Car size={16} /> Vehicles
-        </button>
-        <div className="nav-divider">Advanced</div>
-        <button className={`nav-btn ${tab === "logs" ? "active" : ""}`} onClick={() => setTab("logs")}>
-          <ScrollText size={16} />
-          <span style={{ flex: 1 }}>Logs</span>
-          {errorLogCount > 0 && <span className="badge missing">{errorLogCount}</span>}
-        </button>
-        <button className={`nav-btn ${tab === "settings" ? "active" : ""}`} onClick={() => setTab("settings")}>
-          <Settings size={16} /> Settings
-        </button>
-
-        {developer && <button className={`nav-btn ${tab === "discovery" ? "active" : ""}`} onClick={() => setTab("discovery")}>
-          <Wrench size={16} /> {discovery.page}
-        </button>}
-
-        <button className={`nav-btn nav-help ${inHelp ? "active" : ""}`} onClick={() => setTab("faq")}>
-          <CircleHelp size={16} /> {help.title}
-        </button>
-        <div className="sidebar-footer">
-          <span className="mono">{buildInfo ? `v${buildInfo.version}` : "v0.1.0"}</span>
-          <span>{capabilities ? capabilities.os : ""}</span>
-        </div>
-      </aside>
+      <Rail page={tab} developer={developer} errors={errorLogCount} onOpen={setTab}/>
 
       <div className="main-area">
-        <header className="topbar">
-          <div className={telemetry.live ? "status-pill live" : "status-pill"}>
-            <span
-              className={`dot ${
-                telemetry.error ? "err" : telemetry.live ? "ok" : ""
-              }`}
-            />
-            <span>{telemetry.status}</span>
-          </div>
-          <div className="row" style={{ gap: 10 }}>
-            {telemetry.running && (
-              <>
-                <span className="mono muted" title={help.hzTitle}>
-                  {telemetry.hz.toFixed(1)} Hz
-                </span>
-                <HelpPopover
-                  title={help.hzTitle}
-                  body={telemetry.hz > 0
-                    ? `${help.hzExplanation} ${help.interval(Math.round(1000 / telemetry.hz))}`
-                    : help.hzExplanation}
-                  action={tab === "adapters" ? undefined : { label: help.open, onClick: () => setTab("adapters") }}
-                />
-                {telemetry.live ? (
-                  <button className="btn btn-danger btn-sm" onClick={() => runCommand(() => api.setSessionDryRun(true))}>
-                    Stop output
-                  </button>
-                ) : (
-                  <EnableOutput disabled={!!blocked || capturing} onEnable={() => runCommand(() => api.setSessionDryRun(false))}/>
-                )}
-                <button className="btn btn-sm" onClick={handleDisconnect}>Disconnect</button>
-              </>
-            )}
-          </div>
-        </header>
+        <TopBar car={activeProfile ? `${activeProfile.meta.make} ${activeProfile.meta.model}` : frame.noCar}
+          telemetry={telemetry} canEnable={!blocked && !capturing}
+          onEnable={() => runCommand(() => api.setSessionDryRun(false))}
+          onStop={() => runCommand(() => api.setSessionDryRun(true))}
+          onDisconnect={handleDisconnect}/>
 
         <main className="page-scroll">
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
           {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
           {blocked && <div role="status" className="alert warn">{blocked}</div>}
-          {tab === "drive" && (
+          {tab === "dashboard" && (
             <DrivePage
               ports={ports}
               selectedPort={selectedPort}
@@ -430,8 +363,8 @@ export default function App() {
               prerequisites={prerequisites}
               onRefreshPorts={refreshPorts}
               onRefreshPrereqs={() => refreshPrereqs().catch(e => setTelemetry(prev => ({ ...prev, error: String(e) })))}
-              onOpenVehicles={() => setTab("profiles")}
-              onDiscovery={developer ? () => setTab("discovery") : undefined}
+              onOpenVehicles={() => setTab("vehicles")}
+              onDiscovery={developer ? () => setTab("developer") : undefined}
               onScanVehicle={handleScanVehicle}
               onConfirmAndStart={() => handleConfirmAndStart(selectedProfileId)}
               onCancelDetection={() => {
@@ -441,11 +374,11 @@ export default function App() {
               calibration={calibration}
               onCalibrate={handleCalibrate}
               onTapA={() => runCommand(api.triggerTapA)}
-              onOpenControls={() => setTab("bindings")}
+              onOpenControls={() => setTab("controls")}
             />
           )}
 
-          {tab === "bindings" && (
+          {tab === "controls" && (
             <BindingsPage
               capabilities={capabilities}
               connected={telemetry.running}
@@ -457,22 +390,22 @@ export default function App() {
               onChangePreset={handleChangePreset}
               onSavePreset={handleSavePreset}
               onCaptureChange={setCapturing}
-              onGoToDrive={() => setTab("drive")}
-              onOpenVehicles={() => setTab("profiles")}
+              onGoToDrive={() => setTab("dashboard")}
+              onOpenVehicles={() => setTab("vehicles")}
             />
           )}
 
-          {tab === "profiles" && (
+          {tab === "vehicles" && (
             <ProfilesPage
               profiles={profiles}
               selectedProfileId={selectedProfileId}
               onSelectProfile={(id) => {
                 handleChangeProfile(id);
-                setTab("drive");
+                setTab("dashboard");
               }}
               onConfigureControls={(id) => {
                 handleChangeProfile(id);
-                setTab("bindings");
+                setTab("controls");
               }}
               onSyncProfiles={handleSyncProfiles}
               onImportProfileJson={handleImportProfileJson}
@@ -480,11 +413,11 @@ export default function App() {
             />
           )}
 
-          {inHelp && <HelpPage section={tab} onSelect={setTab} />}
+          {tab === "help" && <HelpPage section={helpSection} onSelect={setHelpSection} />}
 
           {tab === "logs" && <LogsPage logs={logs} onClear={handleClearLogs} />}
 
-          {developer && tab === "discovery" && (telemetry.running || connecting ? <div className="alert warn">{discovery.busy}</div> : (
+          {developer && tab === "developer" && (telemetry.running || connecting ? <div className="alert warn">{discovery.busy}</div> : (
             <DiscoveryPage
               draft={developerDraft}
               onDraftChange={patch => setDeveloperDraft(prev => ({ ...prev, ...patch }))}

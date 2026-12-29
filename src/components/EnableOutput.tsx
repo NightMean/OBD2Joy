@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Play } from "lucide-react";
+import { frame as t } from "../locales/en/frame";
 
 const hideNotice = "obd2joy.hideOutputNotice";
 
@@ -12,11 +13,12 @@ export function EnableOutput({ disabled, onEnable }: { disabled: boolean; onEnab
   }, [disabled]);
 
   return <>
-    <button className="btn btn-sm btn-primary" disabled={disabled} onClick={() => {
+    <button className="btn btn-primary" disabled={disabled} onClick={() => {
       if (localStorage.getItem(hideNotice) === "1") onEnable();
       else dialog.current?.showModal();
     }}>
-      <Play size={15}/> Enable game output
+      <Play size={17}/>
+      <span className="wide-only">{t.enable}</span><span className="narrow-only">{t.enableShort}</span>
     </button>
     <dialog ref={dialog} className="output-notice" aria-labelledby="output-title" onClose={() => setRemember(false)}>
       <h2 id="output-title">Enable game output?</h2>

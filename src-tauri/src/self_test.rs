@@ -10,13 +10,12 @@ use tauri::{AppHandle, Manager, Runtime, State, Webview};
 
 const TIME_LIMIT: Duration = Duration::from_secs(60);
 
-/// The version text comes from a backend command, so it proves that the page can call the backend.
+/// The page sets this mark after it is drawn, with the version from a backend command.
 const WAIT_FOR_INTERFACE: &str = r#"
 (() => {
   const version = "VERSION";
   const check = () => {
-    const text = document.body?.innerText ?? "";
-    if (!text.includes(version)) return setTimeout(check, 100);
+    if (document.documentElement.dataset.version !== version) return setTimeout(check, 100);
     window.__TAURI_INTERNALS__.invoke("finish_self_test");
   };
   check();
@@ -55,7 +54,7 @@ pub fn start_time_limit(path: PathBuf) {
 
 pub fn on_page_load<R: Runtime>(webview: &Webview<R>, event: PageLoadEvent) {
     if event == PageLoadEvent::Finished && webview.state::<AppState>().self_test.is_some() {
-        let version = concat!("v", env!("CARGO_PKG_VERSION"));
+        let version = env!("CARGO_PKG_VERSION");
         if let Err(e) = webview.eval(WAIT_FOR_INTERFACE.replace("VERSION", version)) {
             log::error!("Could not start the self-test: {e}");
         }
