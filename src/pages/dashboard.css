@@ -130,6 +130,21 @@ button.cap.none:hover { color: var(--accent); }
 .key-popup h2, .calibrate h2 { font-size: 16px; font-weight: 600; }
 .key-group { display: grid; gap: 7px; }
 .key-group > span { font-weight: 600; font-size: 13px; }
+.key-now { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: rgb(255 255 255 / 4%); }
+.key-now .cap { flex: none; }
+.key-now p { color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.35; }
+.key-now em { display: block; color: #fde68a; font-style: normal; }
+.key-now.twice { border-color: #b45309; background: rgb(251 191 36 / 10%); }
+.key-now + .btn { height: auto; min-height: 32px; padding: 5px 10px; white-space: normal; }
+.cap.used { border-color: #c2911a; color: var(--amber); }
+.cap.twice { background: var(--amber); border-color: #b45309; color: #2b1a02; }
+.key-tabs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
+.key-tabs button { height: 34px; border: 0; background: none; color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
+.key-tabs button:hover { color: var(--text); }
+.key-tabs button:focus-visible { outline-offset: -2px; }
+.key-tabs button[aria-pressed="true"] { background: rgb(255 255 255 / 12%); color: var(--text); }
+/* Fixed, so that the edge of the window does not cut it. */
+.key-tip { position: fixed; z-index: 1; width: max-content; max-width: 220px; padding: 6px 10px; border: 1px solid #b45309; border-radius: 7px; background: #16171c; color: #fde68a; font-size: 13px; font-weight: 600; line-height: 1.35; text-align: center; transform: translate(-50%, -100%); pointer-events: none; box-shadow: 0 6px 18px rgb(0 0 0 / 60%); }
 .key-record { height: 46px; border: 1px dashed #5a5f6e; border-radius: 8px; background: var(--bg); color: var(--muted); font: 600 14px var(--sans); cursor: pointer; }
 .key-record span { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .key-record:hover:enabled { border-color: var(--accent); color: var(--text); }

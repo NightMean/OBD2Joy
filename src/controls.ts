@@ -160,13 +160,30 @@ export function isSent(profile: VehicleProfile, telemetry: TelemetrySnapshot, ru
   return true;
 }
 
+/** The enabled keys of other controls that send the same key, button or axis. */
+function othersWith(profile: VehicleProfile, own: Control | undefined, layout: BindingPreset, target: BindingTarget) {
+  const key = targetKey(target);
+  return layout.bindings.filter(r => r.enabled && !own?.signals.includes(r.signal) && bindingAvailable(profile, r) && targetKey(r.target) === key);
+}
+const namesOf = (controls: Control[], rules: BindingRule[]) =>
+  controls.filter(c => rules.some(r => c.signals.includes(r.signal))).map(c => c.name);
+
 /** The names of other controls that send the same key, button or axis. */
 export function sharedWith(profile: VehicleProfile, controls: Control[], layout: BindingPreset, rule: BindingRule) {
   if (!rule.enabled) return [];
-  const own = controls.find(c => c.signals.includes(rule.signal));
-  const key = targetKey(rule.target);
-  const others = layout.bindings.filter(r => r.enabled && bindingAvailable(profile, r) && targetKey(r.target) === key);
-  return controls.filter(c => c !== own && others.some(r => c.signals.includes(r.signal))).map(c => c.name);
+  return namesOf(controls, othersWith(profile, controls.find(c => c.signals.includes(rule.signal)), layout, rule.target));
+}
+
+/** The names of the other controls, and of the other parts of this control, that already use a target. */
+export function mappedTo(profile: VehicleProfile, controls: Control[], layout: BindingPreset, own: Control, part: Part, target: BindingTarget) {
+  const parts = partsOf(profile, own, layout).filter(p => p.key !== part.key && rulesFor(layout, p).some(r => r.enabled && targetKey(r.target) === targetKey(target)));
+  return [...parts.map(p => p.label), ...namesOf(controls, othersWith(profile, own, layout, target))];
+}
+
+/** Takes a key, button or axis away from the other controls of this car. */
+export function onlyFor(profile: VehicleProfile, own: Control, layout: BindingPreset, target: BindingTarget): BindingPreset {
+  const others = othersWith(profile, own, layout, target);
+  return { ...layout, bindings: layout.bindings.filter(r => !others.includes(r)) };
 }
 
 /** Whether a stick or a trigger follows the full travel of the control. Keys use no calibration. */

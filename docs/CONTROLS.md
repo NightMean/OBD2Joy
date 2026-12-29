@@ -9,7 +9,9 @@ The app uses the selected layout for every car. Keys for a control that the curr
 ## Choose a key for a control
 
 1. Open **Controls** and select a control. On the **Dashboard**, you can also select the control itself or the key below or beside it.
-2. Select **Click to record a key** and press a key on the keyboard, or select a controller button. **Clear** removes the key.
+2. For a key, select **Keyboard**, then **Click to record a key**, and press the key. For a controller button, stick or trigger, select **Controller** and choose it. **Clear** removes the choice.
+
+A yellow border shows that a button already has a control. Move the mouse over it to see which one.
 
 The app cannot record Escape, the Windows key and media keys. On Windows, it also cannot record Enter on the number pad.
 
