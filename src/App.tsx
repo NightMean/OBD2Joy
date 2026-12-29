@@ -12,11 +12,13 @@ import { connection } from "./locales/en/connection";
 import { HelpPage, type HelpSection } from "./pages/HelpPage";
 import { Rail, type Page } from "./components/Rail";
 import { TopBar } from "./components/TopBar";
-import { calibrationTargets, DashboardPage, type CalibrationTarget } from "./pages/DashboardPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import type { CalibrationTarget } from "./components/Calibrate";
+import { calibrationTargets } from "./controls";
 import { VehicleSetup } from "./components/VehicleSetup";
 import { CalibrateMenu, PressAButton } from "./components/DashboardActions";
 import { usePressA } from "./pressA";
-import { BindingsPage } from "./pages/BindingsPage";
+import { ControlsPage } from "./pages/ControlsPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
 import { discovery } from "./locales/en/discovery";
 import { DiscoveryPage, NEW_DRAFT } from "./pages/DiscoveryPage";
@@ -269,6 +271,9 @@ export default function App() {
   const pressA = usePressA(telemetry.live && usesController, 3, () => void runCommand(api.triggerTapA));
   const canCalibrate = activeProfile && activePreset && !telemetry.live ? calibrationTargets(activeProfile, activePreset) : undefined;
 
+  // The window belongs to one page.
+  useEffect(() => setCalibrating(undefined), [tab]);
+
   // A message such as "wait for the connection" is obsolete when an attempt starts or ends.
   useEffect(() => setCommandError(""), [connecting]);
 
@@ -342,7 +347,7 @@ export default function App() {
           {telemetry.live && usesController && <PressAButton disabled={pressA.waiting} onClick={pressA.start}/>}
         </TopBar>
 
-        <main className={`page-scroll${tab === "dashboard" && telemetry.running ? " wide" : ""}`}>
+        <main className={`page-scroll${(tab === "dashboard" && telemetry.running) || tab === "controls" ? " wide" : ""}`}>
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
           {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
           {layouts.saveFailed && <div role="alert" className="alert err">{layoutText.saveFailed}
@@ -381,16 +386,9 @@ export default function App() {
           )}
 
           {tab === "controls" && (
-            <BindingsPage
-              capabilities={capabilities}
-              connected={telemetry.running}
-              telemetry={telemetry}
-              layouts={layouts}
-              profile={activeProfile}
-              onCaptureChange={setCapturing}
-              onGoToDrive={() => setTab("dashboard")}
-              onOpenVehicles={() => setTab("vehicles")}
-            />
+            <ControlsPage profile={activeProfile} layouts={layouts} telemetry={telemetry} capabilities={capabilities}
+              calibration={calibration} calibrating={calibrating} onCalibrating={setCalibrating} onCalibrate={handleCalibrate}
+              onCapture={setCapturing} onOpenDashboard={() => setTab("dashboard")} onOpenVehicles={() => setTab("vehicles")}/>
           )}
 
           {tab === "vehicles" && (

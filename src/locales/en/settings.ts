@@ -1,6 +1,4 @@
 export const settings = {
-  stopToCapture: "Stop output to capture a key or button.",
-  captureHint: "Click keycap to rebind",
   developer: "Show Developer Tools",
   developerInfo: "Add a sidebar shortcut to inspect live readings and create vehicle profiles.",
   unsupportedKey: (key: string) => `This system cannot send ${key || "that key"}. Choose a different key in Controls.`,

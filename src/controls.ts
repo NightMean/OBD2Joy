@@ -115,6 +115,7 @@ function newRule(profile: VehicleProfile, part: Part, target: BindingTarget): Bi
 /** Sets or removes the key number `index` of a part. */
 export function assign(layout: BindingPreset, profile: VehicleProfile, part: Part, index: number, target: BindingTarget | null): BindingPreset {
   const current = rulesFor(layout, part)[index];
+  if (target && rulesFor(layout, part).some((r, i) => i !== index && targetKey(r.target) === targetKey(target))) return layout;
   if (!target) return { ...layout, bindings: layout.bindings.filter(r => r !== current) };
   if (!current) return { ...layout, bindings: [...layout.bindings, newRule(profile, part, target)] };
   const wasAxis = isAxisRule(current), axis = target.type === "gamepad_axis";
@@ -166,4 +167,11 @@ export function sharedWith(profile: VehicleProfile, controls: Control[], layout:
   const key = targetKey(rule.target);
   const others = layout.bindings.filter(r => r.enabled && bindingAvailable(profile, r) && targetKey(r.target) === key);
   return controls.filter(c => c !== own && others.some(r => c.signals.includes(r.signal))).map(c => c.name);
+}
+
+/** What can be calibrated: only a stick or a trigger follows the full travel. */
+export function calibrationTargets(profile: VehicleProfile, layout: BindingPreset) {
+  const axis = (c: Control) => layout.bindings.some(r => r.enabled && r.signal === c.id && isAxisRule(r) && bindingAvailable(profile, r));
+  const controls = controlsOf(profile).filter(axis);
+  return { wheel: controls.some(c => c.kind === "steering"), pedals: controls.filter(c => c.kind === "pedal") };
 }

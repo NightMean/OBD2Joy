@@ -1,20 +1,17 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
-import { bindingAvailable } from "../bindings";
+import { positions } from "../bindings";
 import { steeringLimit, travel, type Calibration } from "../calibration";
-import { CalibratePedals, CalibrateWheel } from "../components/Calibrate";
+import { CalibrationWindow, type CalibrationTarget } from "../components/Calibrate";
 import { ControlIcon, type IconState } from "../components/ControlIcon";
 import { GearGate } from "../components/GearGate";
 import { KeyCap } from "../components/KeyCap";
 import { KeyPopup, type KeyRequest } from "../components/KeyPopup";
 import { WheelView } from "../components/WheelView";
 import { controlsOf, currentPosition, isAxisRule, isSent, partsOf, positionLabel, rulesFor, sharedWith, type Control } from "../controls";
-import { positions } from "../bindings";
 import { controls as t } from "../locales/en/controls";
 import { dashboard } from "../locales/en/dashboard";
 import type { BindingPreset, PlatformCapabilities, TelemetrySnapshot, VehicleProfile } from "../types";
 import "./dashboard.css";
-
-export type CalibrationTarget = "wheel" | "pedals";
 
 interface Props {
   profile: VehicleProfile;
@@ -27,13 +24,6 @@ interface Props {
   onCalibrate: (calibration: Calibration | undefined) => void;
   onChangeLayout: (layout: BindingPreset) => void;
   onCapture: (active: boolean) => void;
-}
-
-/** What can be calibrated: only a stick or a trigger follows the full travel. */
-export function calibrationTargets(profile: VehicleProfile, layout: BindingPreset) {
-  const axis = (c: Control) => layout.bindings.some(r => r.enabled && r.signal === c.id && isAxisRule(r) && bindingAvailable(profile, r));
-  const controls = controlsOf(profile).filter(axis);
-  return { wheel: controls.some(c => c.kind === "steering"), pedals: controls.filter(c => c.kind === "pedal") };
 }
 
 const digitalWords = (id: string): [string, string] =>
@@ -71,8 +61,6 @@ export function DashboardPage(props: Props) {
   const controls = useMemo(() => controlsOf(profile), [profile]);
   const close = useCallback(() => setRequest(undefined), []);
 
-  // Output can start while the calibration is open, and another layout can have no axis.
-  useEffect(() => { if (telemetry.live) onCalibrating(undefined); }, [telemetry.live, onCalibrating]);
   useEffect(close, [layout.id, profile, close]);
 
   const open = (control: Control, part?: string) => (e: MouseEvent<HTMLElement>) => {
@@ -179,9 +167,7 @@ export function DashboardPage(props: Props) {
     {request && <KeyPopup key={`${request.control.id} ${request.part}`} request={request} profile={profile} controls={controls} layout={layout}
       telemetry={telemetry} capabilities={capabilities} onChange={onChangeLayout} onCapture={onCapture} onClose={close}
       onCalibrate={control => { close(); onCalibrating(control.kind === "steering" ? "wheel" : "pedals"); }}/>}
-    {calibrating === "wheel" && steering && <CalibrateWheel profile={profile} signals={telemetry.signals} saved={calibration}
-      onSave={onCalibrate} onClose={() => onCalibrating(undefined)}/>}
-    {calibrating === "pedals" && <CalibratePedals profile={profile} signals={telemetry.signals} saved={calibration}
-      pedals={calibrationTargets(profile, layout).pedals} onSave={onCalibrate} onClose={() => onCalibrating(undefined)}/>}
+    <CalibrationWindow target={calibrating} profile={profile} layout={layout} telemetry={telemetry} saved={calibration}
+      onSave={onCalibrate} onClose={() => onCalibrating(undefined)}/>
   </div>;
 }

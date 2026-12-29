@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { pedalRange, STEERING_LIMITS, travel, type Calibration, type Range } from "../calibration";
-import type { Control } from "../controls";
+import { calibrationTargets, type Control } from "../controls";
 import { calibration as t } from "../locales/en/calibration";
 import { dashboard } from "../locales/en/dashboard";
-import type { VehicleProfile } from "../types";
+import type { BindingPreset, TelemetrySnapshot, VehicleProfile } from "../types";
+
+export type CalibrationTarget = "wheel" | "pedals";
 
 interface Props {
   profile: VehicleProfile;
@@ -20,7 +22,7 @@ function save(saved: Calibration | undefined, changes: Calibration, removed: str
   return Object.keys(next).length ? next : undefined;
 }
 
-export function CalibrateWheel({ signals, saved, onSave, onClose }: Props) {
+function CalibrateWheel({ signals, saved, onSave, onClose }: Props) {
   const angle = signals.steering_angle;
   const limit = angle === undefined ? 0 : Math.round(Math.abs(angle));
   const usable = limit >= STEERING_LIMITS.min && limit <= STEERING_LIMITS.max;
@@ -38,7 +40,7 @@ export function CalibrateWheel({ signals, saved, onSave, onClose }: Props) {
 }
 
 /** Records the lowest and highest reading of each pedal while it is open. */
-export function CalibratePedals({ profile, signals, saved, pedals, onSave, onClose }: Props & { pedals: Control[] }) {
+function CalibratePedals({ profile, signals, saved, pedals, onSave, onClose }: Props & { pedals: Control[] }) {
   const [seen, setSeen] = useState<Record<string, Range>>({});
   // A range counts from the first full press. It grows if the driver presses harder later.
   const [ranges, setRanges] = useState<Calibration>({});
@@ -83,4 +85,24 @@ export function CalibratePedals({ profile, signals, saved, pedals, onSave, onClo
         onClick={() => { onSave(save(saved, ranges)); onClose(); }}>{t.save}</button>
     </div>
   </section>;
+}
+
+interface WindowProps {
+  target: CalibrationTarget | undefined;
+  profile: VehicleProfile;
+  layout: BindingPreset;
+  telemetry: TelemetrySnapshot;
+  saved: Calibration | undefined;
+  onSave: (calibration: Calibration | undefined) => void;
+  onClose: () => void;
+}
+
+export function CalibrationWindow({ target, profile, layout, telemetry, saved, onSave, onClose }: WindowProps) {
+  const open = !!target && telemetry.connected && !telemetry.live;
+  // Output can start, or the car can disconnect, while the window is open.
+  useEffect(() => { if (target && !open) onClose(); }, [target, open, onClose]);
+  if (!open) return null;
+  const props = { profile, signals: telemetry.signals, saved, onSave, onClose };
+  return target === "wheel" ? <CalibrateWheel {...props}/>
+    : <CalibratePedals {...props} pedals={calibrationTargets(profile, layout).pedals}/>;
 }

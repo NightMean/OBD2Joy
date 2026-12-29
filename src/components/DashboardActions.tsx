@@ -1,7 +1,7 @@
 import { ChevronDown, Gamepad2, Ruler } from "lucide-react";
 import { calibration } from "../locales/en/calibration";
 import { dashboard as t } from "../locales/en/dashboard";
-import type { CalibrationTarget } from "../pages/DashboardPage";
+import type { CalibrationTarget } from "./Calibrate";
 import { Menu } from "./Menu";
 
 /** Only a stick or a trigger can be calibrated, so a layout with keys has no button. */

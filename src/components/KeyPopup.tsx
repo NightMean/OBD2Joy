@@ -47,7 +47,7 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
   const part: Part | undefined = chosen && (parts.find(p => p.key === chosen.part) ?? parts[0]);
   const rule = part && rulesFor(layout, part)[chosen!.index];
   const steering = control.kind === "steering";
-  const analog = steering || control.kind === "pedal";
+  const analog = profile.signals[control.signals[0]].kind === "analog";
   const gamepad = !!capabilities?.supports_gamepad;
   // The virtual controller and the sent keys would answer for the user.
   const listening = !!part && !telemetry.live && !(steering && part.modes.includes("bipolar_axis"));
