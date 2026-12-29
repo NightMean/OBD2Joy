@@ -154,6 +154,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the vehicle profile JSON schema and P
   <a href="https://ko-fi.com/nightmean"><img src="https://raw.githubusercontent.com/NightMean/NightMean/main/assets/sponsors/sponsor-ko-fi.png" width="184" height="37" alt="Support me on Ko-fi"></a>
 </sub></sub></p>
 
+## Disclaimer
+
+> [!IMPORTANT]
+> Use OBD2Joy at your own risk. The authors are not responsible for any damage to your car, adapter or computer, or for any injury.
+
 ## License
 
 OBD2Joy is licensed under the [Apache License 2.0](LICENSE). Third-party libraries and drivers retain their own licenses.
