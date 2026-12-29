@@ -2,13 +2,6 @@
   "manifest_version": 1,
   "profiles": [
     {
-      "id": "generic/obd2_generic",
-      "path": "generic/obd2_generic.json",
-      "schema_version": 1,
-      "min_app_version": "0.1.0",
-      "sha256": "6e465142eebe8965e0f05c76b6d521fed96f12e2eb2f4442fa153a8b111ed31c"
-    },
-    {
       "id": "vag/mqb_base",
       "path": "vag/mqb_base.json",
       "schema_version": 1,

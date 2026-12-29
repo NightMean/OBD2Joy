@@ -51,7 +51,7 @@ body:
     id: profile
     attributes:
       label: Selected car profile and the controls that responded on the Dashboard
-      placeholder: "Any other car, accelerator only"
+      placeholder: "Škoda Octavia Mk3 (5E), steering and both pedals"
     validations:
       required: true
   - type: textarea

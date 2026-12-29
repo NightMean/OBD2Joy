@@ -3,8 +3,8 @@
 | Vehicle | Inputs | State |
 | --- | --- | --- |
 | [Škoda Octavia Mk3 (5E), 2013–2020](vehicles/SKODA-OCTAVIA-MK3.md) | Steering, accelerator, brake, gear selector, light switch, fog lights, central lock, Auto Stop | Works with the DSG gearbox |
-| Other VW Group cars on the MQB platform, 2012–2022 | Steering, accelerator, brake | Not tested. Check every input, and steering first |
-| Any other car with OBD-II | Accelerator | Basic. Steering and brake need a profile made for the car |
+
+A car that is not in the list does not work yet. You can [add it](#add-your-vehicle).
 
 Each listed car has its own page with its inputs, special behavior and limits. The app shows the same kind of information in **Vehicles** and beside each control in **Controls**.
 

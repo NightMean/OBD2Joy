@@ -44,7 +44,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["verified", "community", "experimental", "base", "generic"]
+          "enum": ["verified", "community", "base"]
         },
         "contributors": {
           "type": "array",

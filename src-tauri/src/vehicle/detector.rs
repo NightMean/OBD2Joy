@@ -14,7 +14,6 @@ use std::collections::{BTreeMap, BTreeSet};
 pub enum MatchTier {
     Verified,
     CompatibleUnverified,
-    GenericFallback,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -45,7 +44,7 @@ pub struct DetectionReport {
 }
 
 /// Probe the connected vehicle (VIN + ECU part numbers + live high-priority signals)
-/// and rank the responders as verified, compatible or generic.
+/// and rank the responders as verified or compatible.
 pub fn detect_vehicle(
     transport: &mut dyn ObdTransport,
     profiles: &[LoadedProfile],
@@ -97,7 +96,7 @@ pub fn detect_vehicle(
                 .iter()
                 .any(|pattern| Regex::new(pattern).is_ok_and(|r| r.is_match(v)))
         });
-        if p.meta.status != ProfileStatus::Generic && !model && wmi.is_none() {
+        if !model && wmi.is_none() {
             if vin.is_some() && (!ident.vin_wmi.is_empty() || !ident.vin_regex.is_empty()) {
                 continue;
             }
@@ -180,29 +179,13 @@ pub fn detect_vehicle(
             }
         }
 
-        if p.meta.status == ProfileStatus::Generic {
-            reasons.push("Universal OBD-II Mode 01 fallback".to_string());
-        }
-
         scored.push((score, p, reasons));
     }
 
     scored.sort_by(|a, b| b.0.cmp(&a.0));
 
     let mut matches = Vec::new();
-    let mut remaining = 2;
-    let mut fallback_checked = false;
-    for (score, p, mut reasons) in scored {
-        if p.meta.status == ProfileStatus::Generic {
-            if fallback_checked {
-                continue;
-            }
-            fallback_checked = true;
-        } else if remaining > 0 {
-            remaining -= 1;
-        } else {
-            continue;
-        }
+    for (score, p, mut reasons) in scored.into_iter().take(2) {
         let mut live_probes = Vec::new();
         let mut truncated = false;
         {
@@ -247,12 +230,7 @@ pub fn detect_vehicle(
         let passed_count = live_probes.iter().filter(|r| r.responded).count();
         let all_core_passed = !truncated && probed_count > 0 && passed_count == probed_count;
 
-        let tier = if p.meta.status == ProfileStatus::Generic {
-            if passed_count == 0 {
-                continue;
-            }
-            MatchTier::GenericFallback
-        } else if p.meta.status == ProfileStatus::Verified && score >= 50 && all_core_passed {
+        let tier = if p.meta.status == ProfileStatus::Verified && score >= 50 && all_core_passed {
             reasons.push(format!(
                 "Live probe passed ({passed_count}/{probed_count} core signals)"
             ));
@@ -287,7 +265,7 @@ pub fn detect_vehicle(
     });
 
     if matches.is_empty() && vin.is_none() && ecu_part_numbers.is_empty() {
-        return Err("Adapter responded, but no vehicle data arrived. Check ignition and the OBD connection, then retry or select a vehicle manually.".into());
+        return Err("The car sent no data that identifies it. Turn on the ignition, check the OBD connection and try again. If your car is in Vehicles, you can also choose it there.".into());
     }
     let recommended_profile_id = matches.first().map(|m| m.profile_id.clone());
 
@@ -302,7 +280,6 @@ fn tier_rank(t: MatchTier) -> u8 {
     match t {
         MatchTier::Verified => 0,
         MatchTier::CompatibleUnverified => 1,
-        MatchTier::GenericFallback => 2,
     }
 }
 
@@ -314,7 +291,7 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn unrelated_models_and_silent_fallback_are_not_recommended() {
+    fn unrelated_models_are_not_recommended() {
         let mut repo = ProfileRepository::new();
         repo.load_dir(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles"),
@@ -324,15 +301,7 @@ mod tests {
         let mut unrelated = repo.resolve("vag/skoda_octavia_mk3").unwrap();
         unrelated.profile.identification.vin_wmi = vec!["XYZ".into()];
         unrelated.profile.identification.vin_regex.clear();
-        let mut fallback = repo.resolve("generic/obd2_generic").unwrap();
-        fallback
-            .profile
-            .signals
-            .get_mut("accelerator")
-            .unwrap()
-            .enabled = false;
-        let mut profiles = vec![unrelated; 150];
-        profiles.push(fallback);
+        let profiles = vec![unrelated; 150];
         let report = detect_vehicle(&mut SimulatorTransport::new(), &profiles).unwrap();
         assert!(report.ecu_part_numbers.is_empty());
         assert!(report.recommended_profile_id.is_none());

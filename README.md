@@ -86,8 +86,6 @@ These adapters were tested with steering, accelerator and brake enabled. Other E
 | Vehicle | State |
 | --- | --- |
 | [Škoda Octavia Mk3 (5E)](docs/vehicles/SKODA-OCTAVIA-MK3.md) | Tested |
-| Other VW Group cars on the MQB platform | Not tested |
-| Any other car with OBD-II | Accelerator only |
 
 [Supported vehicles](docs/VEHICLES.md) lists the inputs of each car and explains how to get, add or share a profile.
 
@@ -95,7 +93,7 @@ These adapters were tested with steering, accelerator and brake enabled. Other E
 
 ### Is my car supported?
 
-See [Supported vehicles](docs/VEHICLES.md). If your car is not in the list, the generic profile can read the accelerator only. You can [add your car](docs/VEHICLES.md#add-your-vehicle) with the built-in Developer Tools.
+See [Supported vehicles](docs/VEHICLES.md). A car that is not in the list does not work yet. You can [add it](docs/VEHICLES.md#add-your-vehicle) with the built-in Developer Tools.
 
 ### Can the app change something in my car?
 

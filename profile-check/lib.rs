@@ -60,8 +60,7 @@ fn every_car_has_steering_accelerator_and_brake() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles");
     let mut repo = ProfileRepository::new();
     repo.load_dir(&dir, ProfileLayer::Bundled).unwrap();
-    // Standard OBD-II has no steering or brake reading.
-    for id in repo.raw.keys().filter(|id| *id != "generic/obd2_generic") {
+    for id in repo.raw.keys() {
         let signals = repo.resolve(id).unwrap().profile.signals;
         // Some cars report only a brake switch.
         for (name, kinds) in [("steering_angle", &[Analog][..]), ("accelerator", &[Analog]), ("brake", &[Analog, Digital])] {
@@ -74,7 +73,7 @@ fn every_car_has_steering_accelerator_and_brake() {
 #[test]
 fn rejects_unapproved_reads_even_in_disabled_signals() {
     let mut profile: schema::VehicleProfile =
-        serde_json::from_str(include_str!("../profiles/generic/obd2_generic.json")).unwrap();
+        serde_json::from_str(include_str!("../profiles/vag/mqb_base.json")).unwrap();
     let rpm = profile.signals.get_mut("rpm").unwrap();
     assert!(!rpm.enabled);
     let schema::SignalSource::Uds {service, ..} = &mut rpm.source else {panic!()};
@@ -105,7 +104,7 @@ fn rejects_misspelled_fields_and_unusable_identification() {
 #[test]
 fn rejects_ambiguous_selector_codes_even_in_disabled_signals() {
     let mut profile: schema::VehicleProfile =
-        serde_json::from_str(include_str!("../profiles/generic/obd2_generic.json")).unwrap();
+        serde_json::from_str(include_str!("../profiles/vag/mqb_base.json")).unwrap();
     let signal = profile.signals.get_mut("rpm").unwrap();
     signal.kind = schema::SignalKind::Selector;
     signal.decode = serde_json::from_str(

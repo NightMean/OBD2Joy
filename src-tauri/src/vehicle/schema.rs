@@ -58,9 +58,8 @@ pub struct VehicleTip {
 pub enum ProfileStatus {
     Verified,
     Community,
-    Experimental,
+    /// Readings that several cars share. It is not a car.
     Base,
-    Generic,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

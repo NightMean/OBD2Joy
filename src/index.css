@@ -44,9 +44,11 @@ a {
   text-decoration: none;
 }
 
-a:hover {
+a:hover, .guide-link {
   text-decoration: underline;
 }
+
+.guide-link { text-underline-offset: 3px; }
 
 code {
   font-family: var(--mono);

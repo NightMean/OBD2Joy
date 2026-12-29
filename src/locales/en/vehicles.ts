@@ -2,10 +2,8 @@ export const vehicles = {
   search: "Search car profiles",
   noMatch: "No car profile found.",
   years: ([from, to]: [number, number]) => from === to ? String(from) : `${from} to ${to}`,
-  standard: "Standard OBD-II",
   inUse: "In use",
-  untested: "Not tested",
-  basic: "Basic",
+  fromFile: "From a file",
   update: "Get new car profiles",
   updating: "Getting car profiles…",
   use: "Use this car",
@@ -21,7 +19,7 @@ export const vehicles = {
     const list = [first, ...others.map(name => name.toLowerCase())].join(", ").replace(/, ([^,]*)$/, " and $1");
     return `${list} ${names.length === 1 ? "needs" : "need"} a profile made for your car.`;
   },
-  untestedText: "Nobody has tested this profile in this car. Check each control on the Dashboard before you play.",
+  fromFileText: "You added this profile from a file. Check each control on the Dashboard before you play.",
   controls: (count: number) => `${count} supported ${count === 1 ? "control" : "controls"}`,
   moreControls: (count: number) => `+${count} more`,
   showLess: "Show less",
@@ -29,12 +27,12 @@ export const vehicles = {
   chooseKeys: "Choose a key for each control",
   setUp: "Set up controls",
 
-  updated: (changed: number, retained: number) =>
-    (changed ? `${changed} new or changed car ${changed === 1 ? "profile" : "profiles"}.` : "You have the latest car profiles.") +
+  updated: (changed: boolean, retained: number) =>
+    (changed ? "New or changed car profiles are ready." : "You have the latest car profiles.") +
     (retained ? ` ${retained} ${retained === 1 ? "profile is" : "profiles are"} no longer on GitHub. Your copy stays.` : ""),
   needsUpdate: (ids: string[]) => `Update OBD2Joy to use: ${ids.join(", ")}`,
   retained: "This profile is no longer on GitHub. Your copy stays.",
-  ownCopy: "This is your own copy. New versions from GitHub do not change it.",
+  ownCopy: "New versions from GitHub do not change it.",
   saved: (path: string) => `Saved to ${path}`,
   added: "The profile is added. Select Use this car, then check each control on the Dashboard.",
   removed: (name: string) => `${name} is removed.`,
@@ -51,10 +49,13 @@ export const vehicles = {
   removeShort: "Remove",
   resetShort: "Use GitHub profile",
 
-  unsupported: "Select a car manually, or add a profile in Vehicles.",
+  unsupported: "Your car is not supported yet",
+  unsupportedText: "The app has no profile for this car.",
+  addYourCar: "Add your car",
   imageError: "Unable to display this picture.",
   clutch: "Clutch",
   additional: "Other controls",
+  untested: "Not tested",
   unavailable: "No reading",
   responded: "Responded",
   noKey: "No key",

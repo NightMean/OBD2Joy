@@ -54,13 +54,8 @@ export const questions: Question[] = [
   },
   {
     topic: "car", question: "Does my car work?",
-    steps: ["Search for your car in Vehicles.", "Connect and check each control on the Dashboard.", "If the app picked the wrong car, select the correct one in Vehicles."],
+    steps: ["Search for your car in Vehicles. Only the cars in the list work.", "Connect and check each control on the Dashboard.", "If the app picked the wrong car, select the correct one in Vehicles."],
     link: "vehicles", words: "compatible supported detect list",
-  },
-  {
-    topic: "car", question: "Why does only the accelerator work?",
-    answer: "The app uses the basic profile, and it reads only the accelerator. Steering and brake need a profile made for your car.",
-    link: "vehicles", words: "pedal wheel missing generic",
   },
   {
     topic: "car", question: "Does the gearbox matter?",

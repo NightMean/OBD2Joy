@@ -3,6 +3,7 @@ import { connection } from "../locales/en/connection";
 import { Bluetooth, Check, ChevronRight, RefreshCw, Sliders, Usb } from "lucide-react";
 import { discovery } from "../locales/en/discovery";
 import { vehicles } from "../locales/en/vehicles";
+import { AddYourCar } from "./AddYourCar";
 import { AdditionalInputs } from "./AdditionalInputs";
 import { api } from "../api";
 import type { BindingPreset, DetectionReport, PlatformCapabilities, PrerequisiteItem, SerialPortInfo, VehicleProfile } from "../types";
@@ -130,10 +131,9 @@ export function VehicleSetup(p: Props) {
       </div>}
       <div className="row setup-actions">
         <div>
-          <h1>{profile ? `${profile.meta.make} ${profile.meta.model}` : "No supported controls found"}</h1>
-          <p>{!profile ? vehicles.unsupported :
+          <h1>{profile ? `${profile.meta.make} ${profile.meta.model}` : vehicles.unsupported}</h1>
+          <p>{!profile ? <AddYourCar text={vehicles.unsupportedText}/> :
             !match || detection.recommended_profile_id !== profile.id ? "Selected manually from the vehicle database." :
-            match.tier === "generic_fallback" ? "Partial support. Only standard OBD-II readings were found." :
             match.tier === "verified" ? "Detected automatically using the vehicle database." :
             "Possible match from the vehicle database. Check each control in preview."}</p>
         </div>

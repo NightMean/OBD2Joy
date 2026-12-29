@@ -1,6 +1,6 @@
-export type ProfileStatus = "verified" | "community" | "experimental" | "base" | "generic";
+export type ProfileStatus = "verified" | "community" | "base";
 export type ProfileLayer = "bundled" | "synced" | "retained" | "user";
-export type MatchTier = "verified" | "compatible_unverified" | "generic_fallback";
+export type MatchTier = "verified" | "compatible_unverified";
 
 export interface VehicleTip {
   question: string;

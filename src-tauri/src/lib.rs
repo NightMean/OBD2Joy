@@ -29,8 +29,8 @@ use transport::elm327::Elm327Transport;
 use transport::simulator::SimulatorTransport;
 use transport::{ObdTransport, SerialPortInfo};
 use vehicle::detector::{detect_vehicle, DetectionReport};
-use vehicle::loader::LoadedProfile;
-use vehicle::schema::VehicleProfile;
+use vehicle::loader::{LoadedProfile, ProfileLayer};
+use vehicle::schema::{ProfileStatus, VehicleProfile};
 
 pub struct AppState {
     pub runtime: Mutex<Option<ControllerRuntime>>,
@@ -69,6 +69,8 @@ fn resolve_resource_dir(app: &AppHandle, sub: &str) -> PathBuf {
         .join(sub)
 }
 
+/// The cars that the user can select. The shared readings of several cars are not a car. A copy that
+/// the user added stays visible, so that the user can remove it.
 fn load_all_profiles(app: &AppHandle) -> Result<Vec<LoadedProfile>, String> {
     let mut warnings = Vec::new();
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
@@ -77,7 +79,9 @@ fn load_all_profiles(app: &AppHandle) -> Result<Vec<LoadedProfile>, String> {
         app.state::<AppState>().logs.push(Some(app), LogLevel::Warn, "profiles",
             format!("Skipped {} invalid vehicle entries. Check the profile files and import again.", warnings.len()));
     }
-    repo.resolve_all().map_err(|e| e.to_string())
+    let mut cars = repo.resolve_all().map_err(|e| e.to_string())?;
+    cars.retain(|p| p.layer == ProfileLayer::User || p.profile.meta.status != ProfileStatus::Base);
+    Ok(cars)
 }
 
 #[tauri::command]
@@ -140,8 +144,8 @@ async fn export_vehicle_profile(window: WebviewWindow, mut profile: VehicleProfi
     // The UI supplies the resolved profile. Keep the file usable without its parent.
     profile.extends = None;
     // Only the catalog can call a vehicle verified. Other states affect detection, so keep them.
-    if profile.meta.status == vehicle::schema::ProfileStatus::Verified {
-        profile.meta.status = vehicle::schema::ProfileStatus::Community;
+    if profile.meta.status == ProfileStatus::Verified {
+        profile.meta.status = ProfileStatus::Community;
     }
     let body = serde_json::to_string_pretty(&profile).map_err(|e| e.to_string())?;
     if body.len() > 2 * 1024 * 1024 {

@@ -1,6 +1,6 @@
 # Map a vehicle with Developer Tools
 
-Most users do not need this page — if your car is already in the **Vehicles** database (or shares a platform like VAG MQB), use **Connect & identify** on the **Dashboard**.
+Most users do not need this page — if your car is already in the **Vehicles** database use **Connect & identify** on the **Dashboard**.
 
 To troubleshoot a profile or add a new vehicle, turn on **Developer Tools** in **Settings**. Open **Developer** in the sidebar.
 
@@ -33,7 +33,7 @@ To troubleshoot a profile or add a new vehicle, turn on **Developer Tools** in *
 Find the steering angle, the accelerator and the brake first. A car needs all three before it can be added to the list. Everything else is optional.
 
 ### Step A — Check Standard Accelerator First
-Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Select a serial port on **Dashboard**, select **Choose a car manually** and select **Any other car**. Choose **Use this car → Test controls** and check the accelerator on the Dashboard. Select **Disconnect** before opening **Developer Tools**.
+Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Copy the `accelerator` input of the [shared MQB readings](../profiles/vag/mqb_base.json) into your profile. Then check it on the Dashboard and adjust `rest`, `min` and `max` to your car.
 
 ### Step B — Scan an ECU for Readable DIDs
 1. Open **Developer Tools** (keep **Passive CAN** unchecked for gateway cars).

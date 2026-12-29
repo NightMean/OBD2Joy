@@ -399,7 +399,7 @@ mod tests {
         assert!(filters("20000000", "1FFFFFFF").is_err());
 
         let base: VehicleProfile = serde_json::from_str(include_str!(
-            "../../../profiles/generic/obd2_generic.json"
+            "../../../profiles/vag/mqb_base.json"
         ))
         .unwrap();
         for (byte_length, bit_shift, bit_length, signed, expect_ok) in [

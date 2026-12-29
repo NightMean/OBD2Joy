@@ -24,9 +24,6 @@ interface Props {
 }
 
 const nameOf = ({ profile: { meta } }: LoadedProfile) => `${meta.make} ${meta.model}`;
-/** A profile without a tag was tested in the car. */
-const tagOf = ({ profile: { meta } }: LoadedProfile) =>
-  meta.status === "generic" ? t.basic : meta.status === "base" || meta.status === "experimental" ? t.untested : undefined;
 
 const REQUIRED: [string, string][] = [
   ["steering_angle", controlText.steering], ["brake", controlText.brake], ["accelerator", controlText.accelerator],
@@ -71,11 +68,9 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
 
   const found = useMemo(() => {
     const matches = searchTerms(query);
-    // The profiles for many cars come after the profiles for one car.
-    const shared = (p: LoadedProfile) => ["base", "generic"].indexOf(p.profile.meta.status);
     return profiles.filter(({ profile: { id, meta } }) =>
       matches([id, meta.make, meta.model, meta.platform, ...(meta.tested_transmissions ?? [])].join(" ")))
-      .sort((a, b) => shared(a) - shared(b) || nameOf(a).localeCompare(nameOf(b)));
+      .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   }, [profiles, query]);
   const car = found.find(p => p.profile.id === openId) ?? found.find(p => p.profile.id === selectedProfileId) ?? found[0];
   const controls = useMemo(() => car ? controlsOf(car.profile) : [], [car]);
@@ -98,7 +93,7 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
 
   const update = () => run(async () => {
     const report = await onUpdate();
-    return [t.updated(report.synced_ids.length, report.retained),
+    return [t.updated(report.synced_ids.length > 0, report.retained),
       report.requires_app_update.length ? t.needsUpdate(report.requires_app_update) : ""].filter(Boolean).join(" ");
   }, "update");
   const add = (json: string) => run(async () => {
@@ -139,8 +134,8 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
         <div className="list-search"><input type="search" placeholder={t.search} aria-label={t.search} value={query} onChange={e => setQuery(e.target.value)}/></div>
         <div className="control-list">
           {found.map(p => <button key={p.profile.id} type="button" className="list-row car-row" aria-pressed={p === car} onClick={() => setOpenId(p.profile.id)}>
-            <b>{nameOf(p)}<small>{p.profile.meta.years ? t.years(p.profile.meta.years) : p.profile.meta.status === "generic" ? t.standard : p.profile.meta.platform}</small></b>
-            {p.profile.id === selectedProfileId ? <span className="tag in-use">{t.inUse}</span> : tagOf(p) && <span className="tag">{tagOf(p)}</span>}
+            <b>{nameOf(p)}<small>{p.profile.meta.years ? t.years(p.profile.meta.years) : p.profile.meta.platform}</small></b>
+            {p.profile.id === selectedProfileId ? <span className="tag in-use">{t.inUse}</span> : p.layer === "user" && <span className="tag">{t.fromFile}</span>}
           </button>)}
           {!found.length && <p className="muted">{t.noMatch}</p>}
         </div>
@@ -170,9 +165,8 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
             {!!meta.tested_transmissions?.length && <div><dt>{t.gearbox(meta.tested_transmissions.length)}</dt><dd>{meta.tested_transmissions.join(", ")}</dd></div>}
           </dl>}
           {car.layer === "retained" && <p className="muted">{t.retained}</p>}
-          {car.layer === "user" && car.overrides_catalog && <p className="muted">{t.ownCopy}</p>}
           {missing.length > 0 && <div className="alert warn">{t.needsProfile(missing)}</div>}
-          {!missing.length && tagOf(car) === t.untested && <div className="alert warn">{t.untestedText}</div>}
+          {car.layer === "user" && <p className="muted">{t.fromFileText}{car.overrides_catalog && ` ${t.ownCopy}`}</p>}
           <ControlSummary key={car.profile.id} controls={controls}/>
           <VehicleTips key={`${car.profile.id} tips`} tips={meta.tips}/>
           <footer><span>{t.chooseKeys}</span><button type="button" className="btn" onClick={() => onSetUp(car.profile.id)}><Sliders size={17}/>{t.setUp}</button></footer>

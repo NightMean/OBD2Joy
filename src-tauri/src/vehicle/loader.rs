@@ -273,8 +273,8 @@ mod tests {
         let mut repo = ProfileRepository::new();
         let count = repo.load_dir(&profiles_dir, ProfileLayer::Bundled).unwrap();
         assert!(
-            count >= 3,
-            "expected at least 3 bundled profiles, got {count}"
+            count >= 2,
+            "expected at least 2 bundled profiles, got {count}"
         );
 
         let base = repo.raw.get_mut("vag/mqb_base").unwrap();
@@ -343,8 +343,8 @@ mod tests {
         )
         .unwrap();
         fs::copy(
-            profiles_dir.join("generic/obd2_generic.json"),
-            tmp.join("obd2_generic.json"),
+            profiles_dir.join("vag/mqb_base.json"),
+            tmp.join("mqb_base.json"),
         )
         .unwrap();
 
