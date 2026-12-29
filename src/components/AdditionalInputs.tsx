@@ -1,53 +1,32 @@
-import { bindingAvailable, positions } from "../bindings";
-import { friendlySignalName, targetLabels } from "../controlLabels";
-import { vehicles } from "../locales/en/vehicles";
-import type { BindingPreset, SignalDefinition, SignalProbeResult, TelemetrySnapshot, VehicleProfile } from "../types";
+import { bindingAvailable } from "../bindings";
+import { controlsOf } from "../controls";
+import { targetLabel } from "../keyLabels";
+import { controls as controlText } from "../locales/en/controls";
+import { vehicles as t } from "../locales/en/vehicles";
+import type { BindingPreset, SignalProbeResult, VehicleProfile } from "../types";
 
 interface Props {
   profile: VehicleProfile;
-  preset?: BindingPreset;
+  layout?: BindingPreset;
   probes?: SignalProbeResult[];
-  telemetry?: TelemetrySnapshot;
 }
 
-function reading(id: string, signal: SignalDefinition, telemetry: TelemetrySnapshot) {
-  if (signal.kind === "digital") {
-    const value = telemetry.digital_signals[id];
-    return value === undefined ? vehicles.unavailable : value ? vehicles.on : vehicles.off;
-  }
-  const value = telemetry.signals[id];
-  if (value === undefined) return vehicles.unavailable;
-  if (signal.kind === "selector") return vehicles.unavailable;
-  return [Number(value.toFixed(2)), signal.range?.unit].join(" ").trim();
-}
-
-export function AdditionalInputs({ profile, preset, probes, telemetry }: Props) {
-  const inputs = Object.entries(profile.signals).filter(([id, signal]) =>
-    signal.enabled && !(signal.kind === "analog" && ["steering_angle", "brake", "accelerator", "clutch"].includes(id)));
-  if (!inputs.length) return null;
-
+/** The switches and levers that the car answered for, with their keys. */
+export function AdditionalInputs({ profile, layout, probes }: Props) {
+  const others = controlsOf(profile).filter(c => c.kind === "gear" || c.kind === "other");
+  if (!others.length) return null;
   return (
     <section className="additional-inputs">
-      <div className="row">
-        <strong>{vehicles.additional}</strong>
-        <span className="muted">{vehicles.mapInputs}</span>
-      </div>
+      <strong>{t.additional}</strong>
       <ul>
-        {inputs.map(([id, signal]) => {
-          const probe = probes?.find(item => item.signal === id);
-          const choices = positions(signal);
-          const current = choices.find(p => p.value === telemetry?.signals[id]);
-          const status = telemetry ? current?.label ?? reading(id, signal, telemetry)
-            : !probe ? vehicles.untested : probe.responded ? vehicles.responded : vehicles.unavailable;
-          const targets = choices.length && !current
-            ? vehicles.mappedPositions(new Set(preset?.bindings
-                .filter(b => b.enabled && b.signal === id && bindingAvailable(profile, b))
-                .map(b => b.position)).size, choices.length)
-            : targetLabels(profile, preset, id, current?.id);
-          return <li key={id}>
-            <strong>{friendlySignalName(profile, id)}</strong>
-            <span className={current || telemetry?.digital_signals[id] || probe?.responded ? "responded" : "muted"}>{status}</span>
-            <span className="muted">{targets}</span>
+        {others.map(control => {
+          const answers = probes?.filter(p => control.signals.includes(p.signal)) ?? [];
+          const responded = answers.some(p => p.responded);
+          const keys = layout?.bindings.filter(b => b.enabled && control.signals.includes(b.signal) && bindingAvailable(profile, b)) ?? [];
+          return <li key={control.id}>
+            <strong>{control.name}</strong>
+            <span className={responded ? "responded" : "muted"}>{!answers.length ? t.untested : responded ? t.responded : t.unavailable}</span>
+            <span className="muted">{!keys.length ? t.noKey : keys.length > 2 ? controlText.keys(keys.length) : keys.map(b => targetLabel(b.target)).join(", ")}</span>
           </li>;
         })}
       </ul>

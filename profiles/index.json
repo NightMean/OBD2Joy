@@ -6,21 +6,21 @@
       "path": "generic/obd2_generic.json",
       "schema_version": 1,
       "min_app_version": "0.1.0",
-      "sha256": "efc2214f1008610305d216be1618209b97c4ca19d32e3cf82cec811c21cbd806"
+      "sha256": "6e465142eebe8965e0f05c76b6d521fed96f12e2eb2f4442fa153a8b111ed31c"
     },
     {
       "id": "vag/mqb_base",
       "path": "vag/mqb_base.json",
       "schema_version": 1,
       "min_app_version": "0.1.0",
-      "sha256": "640089ff52c82fd122cb2d06472f1a7f40283626a84561cfe73487e7e1fde3bd"
+      "sha256": "b09b28447c473c89a2478923dfe80f28af57e1daeab37b13f773737dc55e5425"
     },
     {
       "id": "vag/skoda_octavia_mk3",
       "path": "vag/skoda_octavia_mk3.json",
       "schema_version": 1,
       "min_app_version": "0.1.0",
-      "sha256": "1f32333e5d90a491b86342c7af9c672510c0b9f45e34fd4fa0e6d4fcfad27b0a"
+      "sha256": "f45523f04021f399910d1919214a7ca2af4366d3f8c43e9e79f360ad9dc08b17"
     }
   ]
 }

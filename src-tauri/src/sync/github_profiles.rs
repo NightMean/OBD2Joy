@@ -605,7 +605,8 @@ mod tests {
             repo.raw.pop_first().unwrap().1
         };
         let base = load(include_str!("../../../profiles/vag/mqb_base.json"));
-        let child = load(include_str!("../../../profiles/vag/skoda_octavia_mk3.json"));
+        let mut child = load(include_str!("../../../profiles/vag/skoda_octavia_mk3.json"));
+        child.profile.meta.tips = serde_json::from_str(r#"[{ "signal": "brake", "question": "Q", "answer": "A" }]"#).unwrap();
         let user = |mut value: crate::vehicle::loader::LoadedProfile, id: &str| {
             value.layer = ProfileLayer::User;
             value.profile.id = id.into();

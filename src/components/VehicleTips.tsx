@@ -13,11 +13,7 @@ function Tip({ tip }: { tip: VehicleTip }) {
   </details>;
 }
 
-export function VehicleTips({ tips, signal }: { tips?: VehicleTip[]; signal?: string }) {
-  const visible = tips?.filter(tip => !signal || tip.signal === signal);
-  if (!visible?.length) return null;
-  return <div className="vehicle-tips">
-    {!signal && <div className="detail-section-label">{vehicles.tips}</div>}
-    {visible.map((tip, index) => <Tip key={index} tip={tip} />)}
-  </div>;
+export function VehicleTips({ tips }: { tips?: VehicleTip[] }) {
+  if (!tips?.length) return null;
+  return <div className="vehicle-tips">{tips.map((tip, index) => <Tip key={index} tip={tip}/>)}</div>;
 }

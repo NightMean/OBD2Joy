@@ -33,7 +33,7 @@ export function TipEditor({ signals, tips, onChange }: Props) {
   return <details className="vehicle-tips">
     <summary>{t.optionalTips} ({tips.length})</summary>
     {tips.map((tip, index) => <div key={index} className="row">
-      <VehicleTips tips={[tip]} signal={tip.signal} />
+      <VehicleTips tips={[tip]}/>
       <button className="btn btn-sm" onClick={() => onChange(tips.filter(item => item !== tip))}>{t.remove}</button>
     </div>)}
     {tips.length < 12 && <form className="field" onSubmit={async e => {

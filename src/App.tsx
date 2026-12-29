@@ -19,7 +19,7 @@ import { VehicleSetup } from "./components/VehicleSetup";
 import { CalibrateMenu, PressAButton } from "./components/DashboardActions";
 import { usePressA } from "./pressA";
 import { ControlsPage } from "./pages/ControlsPage";
-import { ProfilesPage } from "./pages/ProfilesPage";
+import { VehiclesPage } from "./pages/VehiclesPage";
 import { discovery } from "./locales/en/discovery";
 import { DiscoveryPage, NEW_DRAFT } from "./pages/DiscoveryPage";
 import { LogsPage } from "./pages/LogsPage";
@@ -304,7 +304,7 @@ export default function App() {
 
   const handleSyncProfiles = async () => {
     if (connecting) throw new Error(connection.wait);
-    if (telemetry.running) throw new Error("Disconnect before updating vehicle profiles.");
+    if (telemetry.running) throw new Error("Disconnect from the car before you get new car profiles.");
     const rep = await api.syncGithubProfiles();
     await loadProfiles();
     return rep;
@@ -312,7 +312,7 @@ export default function App() {
 
   const handleImportProfileJson = async (rawJson: string) => {
     if (connecting) throw new Error(connection.wait);
-    if (telemetry.running) throw new Error("Disconnect before importing a vehicle profile.");
+    if (telemetry.running) throw new Error("Disconnect from the car before you add a profile.");
     const id = await api.importUserProfileJson(rawJson);
     await loadProfiles();
     return id;
@@ -320,7 +320,7 @@ export default function App() {
 
   const handleRemoveUserProfile = async (id: string) => {
     if (connecting) throw new Error(connection.wait);
-    if (telemetry.running) throw new Error("Disconnect before removing a vehicle profile.");
+    if (telemetry.running) throw new Error("Disconnect from the car before you remove a profile.");
     const restored = await api.removeUserProfile(id);
     await loadProfiles();
     return restored;
@@ -347,7 +347,7 @@ export default function App() {
           {telemetry.live && usesController && <PressAButton disabled={pressA.waiting} onClick={pressA.start}/>}
         </TopBar>
 
-        <main className={`page-scroll${(tab === "dashboard" && telemetry.running) || tab === "controls" ? " wide" : ""}`}>
+        <main className={`page-scroll${(tab === "dashboard" && telemetry.running) || tab === "controls" || tab === "vehicles" ? " wide" : ""}`}>
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
           {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
           {layouts.saveFailed && <div role="alert" className="alert err">{layoutText.saveFailed}
@@ -392,21 +392,10 @@ export default function App() {
           )}
 
           {tab === "vehicles" && (
-            <ProfilesPage
-              profiles={profiles}
-              selectedProfileId={selectedProfileId}
-              onSelectProfile={(id) => {
-                handleChangeProfile(id);
-                setTab("dashboard");
-              }}
-              onConfigureControls={(id) => {
-                handleChangeProfile(id);
-                setTab("controls");
-              }}
-              onSyncProfiles={handleSyncProfiles}
-              onImportProfileJson={handleImportProfileJson}
-              onRemoveUserProfile={handleRemoveUserProfile}
-            />
+            <VehiclesPage profiles={profiles} selectedProfileId={selectedProfileId}
+              onUse={id => { void handleChangeProfile(id); setTab("dashboard"); }}
+              onSetUp={id => { void handleChangeProfile(id); setTab("controls"); }}
+              onUpdate={handleSyncProfiles} onAdd={handleImportProfileJson} onRemove={handleRemoveUserProfile}/>
           )}
 
           {tab === "help" && <HelpPage section={helpSection} onSelect={setHelpSection} />}

@@ -62,7 +62,7 @@ export function VehicleSetup(p: Props) {
   const guidance = incoming ? connection.incoming : bluetooth ?
     (delayed || p.error ? connection.missed : connection.notification(device)) :
     delayed ? connection.delayed : null;
-  const browse = <button className="btn" onClick={p.onOpenVehicles} disabled={connecting}>Select vehicle manually</button>;
+  const browse = <button className="btn" onClick={p.onOpenVehicles} disabled={connecting}>{connection.manual}</button>;
 
   if (!detection) return (
     <section className="center-stage setup">
@@ -151,7 +151,7 @@ export function VehicleSetup(p: Props) {
             </div>;
           })}
         </div>
-        <AdditionalInputs profile={profile} preset={preset} probes={match?.live_probes}/>
+        <AdditionalInputs profile={profile} layout={preset} probes={match?.live_probes}/>
         {missed && <p>{connection.partial}</p>}
         {issue && <div className="alert warn">{issue}
           <button className="btn btn-sm" onClick={p.onRefreshPrereqs}>Re-check</button>
@@ -160,7 +160,7 @@ export function VehicleSetup(p: Props) {
       <div className="row setup-actions">
         <button className="btn" onClick={p.onCancelDetection} disabled={connecting}>Back</button>
         {profile ? <div className="row">
-          <button className="btn" onClick={p.onOpenControls} disabled={connecting}><Sliders size={14}/> Customize controls</button>
+          <button className="btn" onClick={p.onOpenControls} disabled={connecting}><Sliders size={14}/> {vehicles.setUp}</button>
           <button className="btn btn-primary" disabled={connecting || incoming || !preset || !Object.values(profile.signals).some(s => s.enabled)}
             onClick={p.onConfirmAndStart}>{connecting ? "Starting…" : "Test controls"} <ChevronRight size={16}/></button>
         </div> : p.onDiscovery && <button className="btn btn-primary" onClick={p.onDiscovery}>{discovery.open}</button>}

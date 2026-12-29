@@ -1,6 +1,4 @@
-import { bindingAvailable } from "./bindings";
-import { targetLabel } from "./keyLabels";
-import type { VehicleProfile, BindingPreset } from "./types";
+import type { VehicleProfile } from "./types";
 
 const CANONICAL_LABELS: Record<string, string> = {
   steering_angle: "Steering Wheel",
@@ -25,10 +23,4 @@ export function friendlySignalName(profile: VehicleProfile, signalId: string): s
     .split("_")
     .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
     .join(" ");
-}
-
-export function targetLabels(profile: VehicleProfile, preset: BindingPreset | undefined, signal: string, position?: string) {
-  return preset?.bindings.filter(b => b.enabled && b.signal === signal && bindingAvailable(profile, b) &&
-      (b.mode !== "selector_hold" || b.position === position))
-    .map(b => targetLabel(b.target)).join(" / ") || "Unmapped";
 }

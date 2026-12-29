@@ -4,8 +4,8 @@
   "min_app_version": "0.1.0",
   "id": "vag/mqb_base",
   "meta": {
-    "make": "VAG (VW / Škoda / SEAT / Audi)",
-    "model": "MQB Platform (Base)",
+    "make": "VW, Škoda, SEAT, Audi",
+    "model": "(MQB)",
     "years": [2012, 2022],
     "platform": "VAG MQB",
     "status": "base",

@@ -2,6 +2,19 @@
 
 Add a JSON file under `profiles/<brand>/<model>.json` and run `npm run catalog` to generate the index and checksums. Use existing diagnostic routes where possible.
 
+## Test in a real car
+
+Test every control of the profile in a real car before you open a pull request. A simulated reading, a reading from a forum or an answer from an AI tool is not a test. The app shows no "Not tested" mark for a car in the list, so users expect that each control works.
+
+Write these results in the pull request:
+
+- The car: make, model, generation, model year and gearbox.
+- The adapter and the operating system.
+- Each control with its result on the Dashboard. For the steering, give the angle on both sides. For each pedal, give the reading when it is released and when it is fully pressed. For each lever or switch, name every position that you selected.
+- Everything that the control also does in the car, for example "the button still locks the doors".
+
+Remove a control that you could not test. A pull request without these results is not merged.
+
 ## Required controls
 
 Every car in the list needs these readings, either in its own profile or inherited through `extends`:
@@ -10,13 +23,13 @@ Every car in the list needs these readings, either in its own profile or inherit
 - `accelerator` (analog)
 - `brake` (analog, or digital if the car reports only a brake switch)
 
-Everything else is optional, including the clutch, the gear selector and buttons. The profile check refuses a car without the required controls. You can still import an incomplete profile on your own computer while you work on it.
+Everything else is optional, including the clutch, the gear selector and buttons. The profile check refuses a car without the required controls. You can still add an incomplete profile on your own computer while you work on it.
 
 ## Design Rules
 
-1. **Vehicles define signals only.** Do not include Xbox buttons or keyboard keys inside a vehicle profile; game controls live in user Binding Presets.
+1. **Vehicles define signals only.** Do not include Xbox buttons or keyboard keys inside a vehicle profile; keys and buttons belong to the layouts of the user.
 2. **Use `extends` for shared platforms.** If your car shares ECUs with an existing platform base (for example, `vag/mqb_base`), set `"extends": "vag/mqb_base"` and only add your car's identification metadata and extra/overridden signals. Omit the entire `transport` object to inherit the parent settings. An explicit object replaces the parent settings and uses defaults for omitted fields.
-3. **Record tested transmissions on the model.** If known, add `"tested_transmissions": ["DSG"]` under `meta` using the names of the transmissions you tested. Omit the field if unknown. This information appears under **Vehicles → Technical details**. It does not affect detection or carry over from a base profile.
+3. **Record tested transmissions on the model.** If known, add `"tested_transmissions": ["DSG"]` under `meta` using the names of the transmissions you tested. Omit the field if unknown. The app shows it in **Vehicles** as **Supported gearbox**. It does not affect detection or carry over from a base profile.
 4. **Describe available controls.** Use `clutch` for pedal travel (analog, with a calibrated range) or a pedal switch (digital). Use separate digital signals for paddle buttons. For bit-packed analog values (such as 12-bit or 14-bit steering angles), set optional `bit_shift` (LSB bit offset inside the decoded 1–4 byte word) and `bit_length` on a `numeric` decoder. Only include readings you can verify. A transmission label alone does not establish that an input is available.
 5. **Follow the JSON Schema.** Every profile must conform to `profiles/schema/vehicle-profile.schema.json`. The app rejects unknown fields.
 6. **Keep app versions in order.** `min_app_version` must not be lower than the value in any profile named by `extends`.
@@ -29,7 +42,7 @@ Each profile can include up to 12 entries in `meta.tips`. Each entry has a `ques
 
 ## Selector positions
 
-Use `kind: "selector"` when the vehicle reports a distinct value for each physical position. Use a separate signal for each paddle or other independent switch. Give a gear lever the canonical signal ID `gear_selector`. Profiles describe readings only. Presets bind each position ID to a key or controller button.
+Use `kind: "selector"` when the vehicle reports a distinct value for each physical position. Use a separate signal for each paddle or other independent switch. Give a gear lever the canonical signal ID `gear_selector`. Profiles describe readings only. A layout gives each position a key or a controller button.
 
 This synthetic `decode` example illustrates the format. Obtain the actual source and codes from verified readings for that model.
 
@@ -60,16 +73,16 @@ Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repo
 
 ## Test a contribution before review
 
-Open the proposed profile in the pull request and download the raw JSON. Select **Vehicles → Import JSON**, then select the model manually. If it needs a new base, import that file first or ask for a standalone export. Check the readings in preview. An imported copy takes priority over future catalog updates. Export an existing local copy before replacing it.
+Open the proposed profile in the pull request and download the raw JSON. In **Vehicles**, open the menu with three dots and select **Add a profile from a file**, then select **Use this car**. If it needs a new base, add that file first or ask for a complete file. Check each control on the Dashboard. Your copy has priority over later versions from GitHub. Save an existing copy to a file before you replace it.
 
 To reproduce readings without the car, add a small file under `profile-check/samples/<brand>/<model>.json`. See the [Octavia example](profile-check/samples/vag/skoda_octavia_mk3.json). Use decimal payload bytes after the response header, a signal ID and the expected decoded value. Use numbers for analog readings, raw selector codes and rotary counters, and booleans for switches. Omit VINs, device identifiers, timestamps and unrelated bytes. Preserve byte offsets. The profile check above runs the production decoder against these samples. This checks decoding, not the physical identity of the sensor.
 
 ## Recommended Workflow
 
 1. Connect your ELM327/STN adapter to the car (ignition ON, parked).
-2. Enable **Settings → Show Developer Tools**, then open **Developer Tools** in the sidebar.
+2. Turn on **Developer Tools** in **Settings**, then open **Developer** in the sidebar.
    - For gateway-protected cars, scan UDS DID ranges (`tx` / `rx` headers) and use **Start Live Watch** while turning the wheel or pressing pedals.
    - For non-gateway or tapped CAN buses, enable **Passive CAN (ATMA)** and watch changing bytes.
-3. Stop Live Watch and enter the make and model. Add the confirmed inputs or select **Copy AI instructions** for help. Follow the [Developer Tools guide](docs/SIGNAL-DISCOVERY.md) to export and test a standalone JSON file before submitting it.
+3. Stop Live Watch and enter the make and model. Add the confirmed inputs or select **Copy AI instructions** for help. Follow the [Developer Tools guide](docs/SIGNAL-DISCOVERY.md) to save a complete JSON file and test it in the car.
 4. Drafts without identification need manual selection. Detection prioritizes vehicle model matches and shared ECU checks within a limit of 12 identification reads. Fill in `identification` (`vin_wmi`, optional `vin_regex`, and `ecu_fingerprints` from `22 F1 87`) so other owners of the same car get instant auto-detection.
-5. Add the file to `profiles/<brand>/<model>.json`, run `npm run catalog` and include the generated index. Add a page for the car under `docs/vehicles/` with its inputs, special behavior and limits, like the [Octavia Mk3 page](docs/vehicles/SKODA-OCTAVIA-MK3.md), and link it from [Supported vehicles](docs/VEHICLES.md). Then open a Pull Request. Run the local read-only checks before submission. Pushes and pull requests do not start CI. A maintainer can start **Vehicle profile check** with the number of your pull request. It checks the vehicle files with the code from `main`.
+5. Add the file to `profiles/<brand>/<model>.json`, run `npm run catalog` and include the generated index. Add a page for the car under `docs/vehicles/` with its inputs, special behavior and limits, like the [Octavia Mk3 page](docs/vehicles/SKODA-OCTAVIA-MK3.md), and link it from [Supported vehicles](docs/VEHICLES.md). Run the local read-only checks, then open a pull request with your test results. Pushes and pull requests do not start CI. A maintainer can start **Vehicle profile check** with the number of your pull request. It checks the vehicle files with the code from `main`.

@@ -4,8 +4,8 @@
   "min_app_version": "0.1.0",
   "id": "generic/obd2_generic",
   "meta": {
-    "make": "Generic",
-    "model": "OBD-II Standard Fallback",
+    "make": "Any",
+    "model": "other car",
     "platform": "SAE J1979 / ISO 15765-4",
     "status": "generic",
     "contributors": ["NightMean"],

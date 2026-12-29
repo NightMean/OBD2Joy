@@ -411,32 +411,12 @@ select:disabled {
   border-color: var(--red);
 }
 
-.btn-ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--muted);
-}
-
-.btn-ghost:hover:not(:disabled) {
-  background: var(--surface-elevated);
-  border-color: var(--border);
-  color: var(--text);
-}
-
 .btn-sm {
   height: 34px;
   padding: 0 11px;
 }
 
-.select-sm {
-  height: 30px;
-  width: auto;
-  font-size: 12px;
-  padding: 0 8px;
-}
-
 /* Segmented Mode Switch */
-
 
 /* Clickable [?] Help Popover */
 .help-page {
@@ -569,12 +549,6 @@ select:disabled {
 
 .table tbody tr:last-child td {
   border-bottom: none;
-}
-
-.chip-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .chip {
@@ -744,111 +718,6 @@ select:disabled {
   gap: 4px;
 }
 
-.catalog-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.catalog-toolbar-filters {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 240px;
-}
-
-.catalog-toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.master-detail {
-  display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: 16px;
-  min-height: 440px;
-  flex: 1;
-}
-
-.vehicle-list-pane {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.vehicle-list-header {
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.vehicle-list-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.vehicle-list-item {
-  width: 100%;
-  text-align: left;
-  padding: 10px 12px;
-  border-radius: 7px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text);
-  font-family: inherit;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  transition: background 100ms, border-color 100ms;
-}
-
-.vehicle-list-item .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vehicle-list-item:hover {
-  background: var(--surface-elevated);
-}
-
-.vehicle-list-item.selected {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-}
-
-.vehicle-detail-pane {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.detail-section-label {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin-bottom: 8px;
-}
-
 /* Controls Keybinding Studio (Master-Detail) */
 .settings-update-row {
   display: flex;
@@ -873,7 +742,6 @@ select:disabled {
 .signal-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); padding: 18px 0; border-block: 1px solid var(--border-strong); }
 .signal-summary > div { display: grid; gap: 6px; font-size: 14px; }
 .additional-inputs { font-size: 14px; }
-.additional-inputs > .row { justify-content: space-between; }
 .additional-inputs ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
