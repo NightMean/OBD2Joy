@@ -4,7 +4,7 @@ import { Copy, Download, Plus } from "lucide-react";
 import { api } from "../api";
 import { discovery as t } from "../locales/en/discovery";
 import type { SignalDefinition, SnifferDiffEvent, VehicleTip, VehicleProfile } from "../types";
-import guide from "../../guides/LLM-MAPPING-PROMPT.md?raw";
+import guide from "../../docs/LLM-MAPPING-PROMPT.md?raw";
 
 /** The parts of a new profile that must survive a visit to another page. */
 export interface ProfileDraft {

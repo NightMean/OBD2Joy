@@ -70,7 +70,7 @@ Get the installer from the [latest release](https://github.com/NightMean/OBD2Joy
 4. Select **Test controls** and move each control. This is a preview and sends nothing to the game.
 5. Select **Enable game output** and start the game.
 
-[Map and test controls](guides/CONTROLS.md) explains presets, switches, gear selectors and remote play.
+[Map and test controls](docs/CONTROLS.md) explains presets, switches, gear selectors and remote play.
 
 ## Supported OBD adapters
 
@@ -84,17 +84,17 @@ These adapters were tested with steering, accelerator and brake enabled. Other E
 
 | Vehicle | State |
 | --- | --- |
-| [Škoda Octavia Mk3 (5E)](guides/vehicles/SKODA-OCTAVIA-MK3.md) | Tested |
+| [Škoda Octavia Mk3 (5E)](docs/vehicles/SKODA-OCTAVIA-MK3.md) | Tested |
 | Other VW Group cars on the MQB platform | Not tested |
 | Any other car with OBD-II | Accelerator only |
 
-[Supported vehicles](guides/VEHICLES.md) lists the inputs of each car and explains how to update, import or add one.
+[Supported vehicles](docs/VEHICLES.md) lists the inputs of each car and explains how to update, import or add one.
 
 ## FAQ
 
 ### Is my car supported?
 
-See [Supported vehicles](guides/VEHICLES.md). If your car is not in the list, the generic profile can read the accelerator only. You can [add your car](guides/VEHICLES.md#add-your-vehicle) with the built-in Developer Tools.
+See [Supported vehicles](docs/VEHICLES.md). If your car is not in the list, the generic profile can read the accelerator only. You can [add your car](docs/VEHICLES.md#add-your-vehicle) with the built-in Developer Tools.
 
 ### Can the app change something in my car?
 
@@ -112,7 +112,7 @@ The rate depends on the car, the adapter, the connection and the number of enabl
 
 ### Why does preview work but the game ignores my controls?
 
-Check for at least one enabled mapping with a reading. Finish assigning keys and check **Settings** for missing drivers or permissions. Select **Enable game output**, focus the game and check the input type it expects. After a reconnect, test the controls and enable output again. For remote play, see [Remote play](guides/CONTROLS.md#remote-play).
+Check for at least one enabled mapping with a reading. Finish assigning keys and check **Settings** for missing drivers or permissions. Select **Enable game output**, focus the game and check the input type it expects. After a reconnect, test the controls and enable output again. For remote play, see [Remote play](docs/CONTROLS.md#remote-play).
 
 ### Can I use a preset on another system?
 
@@ -143,7 +143,7 @@ npm run tauri dev
 
 ## Contributing a Vehicle Profile
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the vehicle profile JSON schema and PR workflow, [Developer Tools guide](guides/SIGNAL-DISCOVERY.md) for a walkthrough, or [guides/LLM-MAPPING-PROMPT.md](guides/LLM-MAPPING-PROMPT.md) to map an unsupported car with an LLM.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the vehicle profile JSON schema and PR workflow, [Developer Tools guide](docs/SIGNAL-DISCOVERY.md) for a walkthrough, or [docs/LLM-MAPPING-PROMPT.md](docs/LLM-MAPPING-PROMPT.md) to map an unsupported car with an LLM.
 
 ## Support this project
 

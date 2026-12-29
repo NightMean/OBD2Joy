@@ -32,7 +32,7 @@ jobs:
           fi
           # The first parent of the merge commit is main.
           { echo "### Changed files"; echo '```'; git diff --name-status FETCH_HEAD^1 FETCH_HEAD; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          other=$(git diff --name-only FETCH_HEAD^1 FETCH_HEAD -- . ':!profiles' ':!profile-check/samples' ':!guides')
+          other=$(git diff --name-only FETCH_HEAD^1 FETCH_HEAD -- . ':!profiles' ':!profile-check/samples' ':!docs')
           schema=$(git diff --name-only FETCH_HEAD^1 FETCH_HEAD -- profiles/schema)
           if [ -n "$other$schema" ]; then
             echo "::warning::This pull request also changes files that this job does not check. Review them: $(echo $other $schema)"

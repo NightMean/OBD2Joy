@@ -24,6 +24,6 @@ export const discovery = {
   separate: "Export these inputs before changing transport mode.",
   invalid: "Choose a unique control name with a letter from A to Z or number, a valid byte and bit, or an increasing range from 0 to 255.",
   name: "Enter the make and model using at least one letter from A to Z or number in each field.",
-  clipboard: "Clipboard unavailable. See guides/LLM-MAPPING-PROMPT.md.",
+  clipboard: "Clipboard unavailable. See docs/LLM-MAPPING-PROMPT.md.",
   inputHint: "Use Accelerator, Brake or Clutch for pedals. Ask the assistant about multi-byte inputs such as steering.",
 };

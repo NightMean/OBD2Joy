@@ -38,7 +38,7 @@ Use a trusted checkout. Run npm ci before Backup, Check or Restore.
     }
     return
 }
-if (!$IsWindows) { throw 'This tool needs Windows DPAPI. See guides/SIGNING.md for other systems.' }
+if (!$IsWindows) { throw 'This tool needs Windows DPAPI. See docs/SIGNING.md for other systems.' }
 $Archive = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Archive)
 $KeyDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($KeyDirectory)
 foreach ($path in @($Archive, $KeyDirectory)) {
@@ -143,7 +143,7 @@ function New-SigningArchive([string]$Destination) {
         try {
             $writer.WriteLine('OBD2Joy updater key backup. Keep this archive private.')
             $writer.WriteLine('The key is encrypted by Tauri. The password is in your separate password manager.')
-            $writer.WriteLine('Use a trusted OBD2Joy checkout. See guides/SIGNING.md.')
+            $writer.WriteLine('Use a trusted OBD2Joy checkout. See docs/SIGNING.md.')
             $writer.WriteLine('Windows with PowerShell 7.2+ and Node.js: run npm ci, then')
             $writer.WriteLine('pwsh -File scripts/signing.ps1 Restore -Archive "<path to this ZIP>"')
             $writer.WriteLine('For Tauri on other systems, use updater.key and the original signing password.')
