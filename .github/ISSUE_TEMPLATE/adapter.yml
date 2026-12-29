@@ -14,7 +14,7 @@ body:
     id: version
     attributes:
       label: OBD2Joy version
-      description: In the app, open **Settings** and select **Copy Build Info**.
+      description: In the app, open **Settings** and select **Copy build information**.
       placeholder: "0.1.0 (0bcbdc1)"
     validations:
       required: true

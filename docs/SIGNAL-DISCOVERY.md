@@ -2,7 +2,7 @@
 
 Most users do not need this page — if your car is already in the **Vehicles** database (or shares a platform like VAG MQB), use **Connect & identify** on the **Dashboard**.
 
-To troubleshoot a profile or add a new vehicle, turn on **Settings → Show Developer Tools**. Open **Developer Tools** in the sidebar.
+To troubleshoot a profile or add a new vehicle, turn on **Developer Tools** in **Settings**. Open **Developer** in the sidebar.
 
 > [!TIP]
 > Want an AI assistant (ChatGPT, Claude, Gemini) to walk you through this step-by-step? Paste [LLM-MAPPING-PROMPT.md](LLM-MAPPING-PROMPT.md) into your chat and share only the vehicle details and relevant control samples. A scan hides the VIN and serial numbers.
@@ -24,7 +24,7 @@ To troubleshoot a profile or add a new vehicle, turn on **Settings → Show Deve
 
 1. **Park the car safely** (gear in Park/Neutral, handbrake engaged).
 2. Keep propulsion off. Follow the vehicle manual for accessory power. Stop if the controls cannot be used safely.
-3. **Always test in Input preview mode first** so your car does not send unintended gamepad or keyboard inputs while you calibrate.
+3. **Always test in the preview first** so your car does not send unintended gamepad or keyboard inputs while you calibrate.
 
 ---
 
@@ -33,7 +33,7 @@ To troubleshoot a profile or add a new vehicle, turn on **Settings → Show Deve
 Find the steering angle, the accelerator and the brake first. A car needs all three before it can be added to the list. Everything else is optional.
 
 ### Step A — Check Standard Accelerator First
-Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Select a serial port on **Dashboard**, choose **Select vehicle manually** and search for **Generic OBD-II Standard Fallback**. Choose **Use This Vehicle → Test controls** and check the accelerator in preview. Select **Disconnect** before opening **Developer Tools**.
+Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Select a serial port on **Dashboard**, select **Choose a car manually** and select **Any other car**. Choose **Use this car → Test controls** and check the accelerator on the Dashboard. Select **Disconnect** before opening **Developer Tools**.
 
 ### Step B — Scan an ECU for Readable DIDs
 1. Open **Developer Tools** (keep **Passive CAN** unchecked for gateway cars).
@@ -52,4 +52,4 @@ Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU 
 1. Stop Live Watch. Enter the make and model. Choose a reading and give the control a name. For a button, select the byte and bit that changed. For a single-byte analog sensor, enter the measured minimum and maximum. Indices start at zero. Select **Add input**. Repeat for other inputs in the same transport mode.
 2. Select **Export JSON** to save the profile in Downloads. The app does not install it or submit it to GitHub. If no inputs exist, **Export template** creates an empty starting file.
 3. For complex signals, choose **Copy AI instructions**. Review the text and the draft before sending it to your assistant. No adapter port, raw scan, or VIN is added automatically. Ask for a downloadable profile that matches the [schema](../profiles/schema/vehicle-profile.schema.json).
-4. Select **Vehicles → Import JSON**, select the model manually and check every response in preview. Avoid overwriting a previous copy without exporting it first. [Share the results](../CONTRIBUTING.md).
+4. In **Vehicles**, open the menu with three dots and select **Add a profile from a file**. Select **Use this car** and check every control on the Dashboard. Save a previous copy to a file before you replace it. [Share the results](../CONTRIBUTING.md).

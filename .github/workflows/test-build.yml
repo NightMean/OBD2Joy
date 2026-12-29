@@ -60,7 +60,7 @@ jobs:
             echo "- **Sign in to GitHub to download.** The files are deleted after 30 days."
             echo "- **Windows:** if Windows shows **Windows protected your PC**, select **More info → Run anyway**."
             echo "- **macOS:** after the first start attempt, allow the app under **System Settings → Privacy & Security**."
-            echo "- The test build replaces the installed app and keeps your presets and vehicles. **Settings → Check for Updates** installs the next release."
+            echo "- The test build replaces the installed app and keeps your layouts and cars. **Settings → Check for updates** installs the next release."
             echo
-            echo "Built from \`$GITHUB_REF_NAME\` at commit \`${GITHUB_SHA::7}\`. **Settings → Copy Build Info** shows the same commit."
+            echo "Built from \`$GITHUB_REF_NAME\` at commit \`${GITHUB_SHA::7}\`. **Settings → Copy build information** shows the same commit."
           } >> "$GITHUB_STEP_SUMMARY"

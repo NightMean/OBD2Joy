@@ -33,7 +33,7 @@ impl MacOsOutput {
     pub fn new(enable_gamepad: bool, enable_keyboard: bool) -> Result<Self, OutputError> {
         if enable_gamepad {
             return Err(OutputError::GamepadUnavailable(
-                "Virtual gamepads are not supported natively on macOS. Switch to a Keyboard preset or Dry-Run mode."
+                "macOS has no controller output. Choose keys in Controls."
                     .to_string(),
             ));
         }

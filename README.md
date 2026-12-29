@@ -20,18 +20,18 @@
 
 ## Features
 
-- **Calibration** sets how far you turn the wheel and press the pedals for 100% in the game.
+- **Live Dashboard** shows the wheel, the pedals, the gear lever and every switch of your car, each with its key.
+- **A layout for each game** holds its own keyboard keys and Xbox 360 controller buttons. Press a key to assign it.
+- **Calibration** sets how far you turn the wheel and press the pedals for 100% in the game. The app saves it for each car.
+- **Preview** shows the readings and the keys before you enable game output.
 - **Vehicle detection** uses the VIN, a limited set of ECU identifiers and live signal checks to recommend a vehicle profile.
-- **Vehicle profiles** are JSON files that anyone can add. They are separate from the game controls, so you can use the same preset with different cars.
-- **Gamepad, Keyboard, and Hybrid Bindings:** Map any vehicle signal to virtual Xbox 360 axes and buttons, keyboard keys (with interactive click-to-capture binding), or both simultaneously — with per-binding deadzone, curve, invert, and hysteresis thresholds.
-- **Live Telemetry HUD:** Real-time rotating steering wheel, brake and accelerator gauges, controller update rate (`Hz`), and active output indicators.
+- **Vehicle profiles** are JSON files that anyone can add. They are separate from the game controls, so you can use the same layout with different cars.
 - **Developer Tools** let you scan UDS sensor IDs, watch UDS or passive CAN readings change, and build a vehicle profile.
-- **Input preview** shows the readings and mapped controls before you enable game output.
 
 ## Screenshot
 
 <p align="center">
-  <img src="assets/dashboard.png" alt="Dashboard with a preview of the steering wheel, brake and accelerator, shown with simulated data" width="800">
+  <img src="assets/dashboard.png" alt="Dashboard with the steering wheel, pedals, gear selector and switches of a Škoda Octavia Mk3, shown with simulated data" width="800">
 </p>
 
 ## Download
@@ -53,10 +53,10 @@ Get the installer from the [latest release](https://github.com/NightMean/OBD2Joy
 | :--- | :--- | :--- | :--- |
 | **Windows 10/11** | `COMx` (USB or Bluetooth SPP) | Win32 `SendInput` | ViGEmBus (Xbox 360) |
 | **Linux (X11 & Wayland)** | `/dev/ttyUSB*`, `/dev/rfcomm*` | Kernel `uinput` | Kernel `uinput` (native Xbox 360) |
-| **macOS** | `/dev/cu.*` | CoreGraphics `CGEvent` (Accessibility permission) | Unavailable natively (Apple DriverKit restriction; use Keyboard mode) |
+| **macOS** | `/dev/cu.*` | CoreGraphics `CGEvent` (Accessibility permission) | Unavailable natively (Apple DriverKit restriction; use keys) |
 
 - **Hardware:** ELM327 v2.3+ or STN-based OBD-II adapter (USB or Bluetooth SPP).
-- **Windows Xbox 360 mode:** Requires the archived [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (not required for Keyboard or Preview mode).
+- **Controller output on Windows:** Requires the archived [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (not required for keys or the preview).
 - **Linux virtual input:** Requires read/write access to `/dev/uinput` (via `udev` rule or group membership).
 - **Linux serial port:** Add your user to the group that owns the port (`dialout` on Debian and Ubuntu, `uucp` on Arch), then sign out and in.
 
@@ -67,11 +67,11 @@ Get the installer from the [latest release](https://github.com/NightMean/OBD2Joy
 
 1. Turn on the ignition and connect the adapter by USB, or pair it by Bluetooth.
 2. On **Dashboard**, choose the adapter port and select **Connect & identify**.
-3. Check the detected vehicle, or choose **Select vehicle manually**.
+3. Check the detected vehicle, or select **Choose a car manually**.
 4. Select **Test controls** and move each control. This is a preview and sends nothing to the game.
 5. Select **Enable game output** and start the game.
 
-[Map and test controls](docs/CONTROLS.md) explains presets, switches, gear selectors and remote play.
+[Map and test controls](docs/CONTROLS.md) explains layouts, calibration, switches and gear levers.
 
 ## Supported OBD adapters
 
@@ -89,7 +89,7 @@ These adapters were tested with steering, accelerator and brake enabled. Other E
 | Other VW Group cars on the MQB platform | Not tested |
 | Any other car with OBD-II | Accelerator only |
 
-[Supported vehicles](docs/VEHICLES.md) lists the inputs of each car and explains how to update, import or add one.
+[Supported vehicles](docs/VEHICLES.md) lists the inputs of each car and explains how to get, add or share a profile.
 
 ## FAQ
 
@@ -109,19 +109,15 @@ Check power and pairing, then select **Refresh** on Dashboard. On Windows, try t
 
 Hz is the number of complete controller updates per second. At 5 Hz, an update arrives about every 200 ms, and at 3 Hz about every 333 ms. Steering can feel uneven at that speed. The number does not include the full delay between the wheel and the game.
 
-The rate depends on the car, the adapter, the connection and the number of enabled inputs. A different game preset does not change it. To compare adapters, use the same car, computer and profile. Look for missing readings in preview and for connection errors in **Logs**.
+The rate depends on the car, the adapter, the connection and the number of enabled inputs. A different layout does not change it. To compare adapters, use the same car, computer and profile. Look for missing readings in preview and for connection errors in **Logs**.
 
 ### Why does preview work but the game ignores my controls?
 
-Check for at least one enabled mapping with a reading. Finish assigning keys and check **Settings** for missing drivers or permissions. Select **Enable game output**, focus the game and check the input type it expects. After a reconnect, test the controls and enable output again. For remote play, see [Remote play](docs/CONTROLS.md#remote-play).
-
-### Can I use a preset on another system?
-
-Yes, but first check **Controls** for unsupported keys. Reassign or disable them before enabling game output. For example, the current macOS backend supports letters and numbers but has no function key mappings.
+Check that at least one control has a key and moves on the Dashboard. Check **Settings** for a missing driver. Select **Enable game output**, focus the game and check the input type it expects. After a reconnect, test the controls and enable output again. If the game sees no controller, use [Press A in the game](docs/CONTROLS.md#if-the-game-sees-no-controller).
 
 ### How do I report an adapter or a problem?
 
-Let the preview settle and watch Hz for 30 seconds. Record the usual range, adapter model, connection, OS, app version, vehicle profile and enabled inputs. Include the steps to reproduce any failure. **Logs → Copy Logs** contains no VIN or other data that identifies the car.
+Let the preview settle and watch Hz for 30 seconds. Record the usual range, adapter model, connection, OS, app version, vehicle profile and enabled inputs. Include the steps to reproduce any failure. **Logs → Copy** contains no VIN or other data that identifies the car.
 
 ## Building from Source
 

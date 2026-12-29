@@ -61,7 +61,7 @@ pub fn platform_capabilities() -> PlatformCapabilities {
             keyboard_codes: windows::KEY_MAP.iter().map(|(name, _)| *name).collect(),
             supports_gamepad: true,
             supports_keyboard: true,
-            gamepad_note: Some("Requires ViGEmBus driver for virtual Xbox 360 mode.".to_string()),
+            gamepad_note: Some("Needs the ViGEmBus driver.".to_string()),
         }
     }
     #[cfg(target_os = "linux")]
@@ -85,7 +85,7 @@ pub fn platform_capabilities() -> PlatformCapabilities {
             supports_gamepad: false,
             supports_keyboard: true,
             gamepad_note: Some(
-                "macOS blocks user-space virtual gamepads without a signed DriverKit extension. Use Keyboard mode or Preview mode."
+                "macOS has no controller output. Choose keys in Controls."
                     .to_string(),
             ),
         }
@@ -105,20 +105,20 @@ pub fn check_prerequisites() -> Vec<PrerequisiteItem> {
                 id: "vigembus".to_string(),
                 name: "ViGEmBus Virtual Controller Driver".to_string(),
                 status: PrereqStatus::Ready,
-                detail: "Installed and ready for virtual Xbox 360 controller output.".to_string(),
+                detail: "Installed.".to_string(),
                 action_label: None,
                 action_url: None,
-                required_for: "Xbox 360 & Hybrid modes".to_string(),
+                required_for: "Controller output".to_string(),
             }
         } else {
             PrerequisiteItem {
                 id: "vigembus".to_string(),
                 name: "ViGEmBus Virtual Controller Driver".to_string(),
                 status: PrereqStatus::Missing,
-                detail: "Required to emulate an Xbox 360 controller on Windows. Keyboard mode works without it.".to_string(),
+                detail: "The controller driver is missing. Keys work without it.".to_string(),
                 action_label: Some("Download ViGEmBus".to_string()),
                 action_url: Some("https://github.com/nefarius/ViGEmBus/releases".to_string()),
-                required_for: "Xbox 360 & Hybrid modes".to_string(),
+                required_for: "Controller output".to_string(),
             }
         });
     }
@@ -137,17 +137,17 @@ pub fn check_prerequisites() -> Vec<PrerequisiteItem> {
                 detail: "Writable for native Xbox 360 controller and keyboard output.".to_string(),
                 action_label: None,
                 action_url: None,
-                required_for: "Gamepad & Keyboard modes".to_string(),
+                required_for: "Game output".to_string(),
             }
         } else {
             PrerequisiteItem {
                 id: "linux_uinput".to_string(),
                 name: "Linux uinput Permission (/dev/uinput)".to_string(),
                 status: PrereqStatus::Missing,
-                detail: "Grant your user write access to /dev/uinput via a udev rule, then log out and back in.".to_string(),
+                detail: "The app has no access to /dev/uinput.".to_string(),
                 action_label: None,
                 action_url: None,
-                required_for: "Gamepad & Keyboard modes".to_string(),
+                required_for: "Game output".to_string(),
             }
         });
     }

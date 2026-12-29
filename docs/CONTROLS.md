@@ -1,44 +1,41 @@
 # Map and test controls
 
-## Choose a preset
+## Use a layout for each game
 
-| Preset | Steering | Pedals |
-| --- | --- | --- |
-| **Xbox 360** | Analog | Analog |
-| **Hybrid** | Analog | Keys |
-| **Keyboard** | Keys | Keys |
+A layout holds the keys and controller buttons for one game. The app starts with **My layout**. Open the layout menu at the top of the **Dashboard** or in **Controls** to add, duplicate, rename or delete a layout. A duplicate is useful for a second game with similar keys.
 
-The app restores the last preset that you used. Select **Customize controls** to change it.
+The app uses the selected layout for every car. Keys for a control that the current car does not have are ignored.
+
+## Choose a key for a control
+
+1. Open **Controls** and select a control. On the **Dashboard**, you can also select the key below or beside it.
+2. Press a key on the keyboard, or select a controller button.
+
+The app saves each change immediately. The mark **Another control uses the same key** shows a key that is used twice.
+
+- **Steering and pedals** can follow a controller stick or trigger, or press keys. A controller gives gradual movement. A key is only on or off, and **Pressed from** sets the point where it is pressed.
+- **A switch** holds its key while it is on. Use **Hold the key while it is off** for the opposite.
+- **A gear lever or light switch** has one key for each position. The key is held until the position changes. Leave neutral or Off empty to release it. The game must support a key for each gear.
+
+The [page of your car](VEHICLES.md) and the text below a control explain special behavior, for example a button that also locks the doors.
+
+### Dead zone and response
+
+**Dead zone** is the small movement around the center, or at the start of a pedal, that the game ignores. **Response** makes the start of the movement softer or stronger. The graph shows the result.
 
 ## Calibrate the steering and pedals
 
-Select **Test controls**, then **Calibrate** on the Dashboard. The game output must be off.
+Select **Calibrate** on the **Dashboard** while the game output is off.
 
-- **Steering range:** Enter the angle that gives full steering in the game. The default is 180° to each side for most cars. With 90, a quarter turn is enough. You can also hold the wheel at an angle and select **Use current angle**. A smaller angle needs less turning but makes the steering more sensitive.
-- **Pedals:** Press each pedal fully, hold it for one second and release it. The app uses this travel as 0 to 100%. A pedal that you do not press fully keeps its range.
+- **Wheel:** Set the angle that gives full steering in the game. The default is 180° to each side for most cars. With 90°, a quarter turn is enough. You can also turn the wheel to an angle and select **Use this angle**. A smaller angle needs less turning but makes the steering more sensitive.
+- **Pedals:** Press each pedal fully, then release it. This travel becomes 0 to 100%. A pedal that you do not press keeps its range.
 
-The app saves the calibration for each vehicle and uses it with every preset. **Reset to default** removes it. Keyboard keys do not use these ranges. They have their own threshold in **Controls**.
-
-The **Deadzone** in **Controls** is a different setting. It is the small movement around the center, or at the start of a pedal, that the game ignores.
-
-## Map a switch or button
-
-1. Open **Controls → Add Binding** and select the **Car Input**.
-2. Choose **Keyboard** or **Xbox Button**, then set the key or button.
-3. Save the preset and check the input in preview.
-
-A switch that stays on holds the assigned key or button. Tips for an input appear under **Car Input** when the vehicle profile has them.
-
-## Map a selector
-
-A selector, such as a gear lever or a light switch, can send a different key or button for each position. Add one binding for each position and choose it under **Position**. The output is held until the position changes or the reading expires. Leave neutral or Off unmapped to release it. The game must support separate gears if you map each gear.
+The app saves the calibration for each car and uses it with every layout. **Use the default** removes it. Keys do not use these ranges.
 
 ## Test before you play
 
-Preview shows the readings and the mapped controls, and sends nothing to the game. Additional inputs shows switches, selectors and other readings of your vehicle. If the vehicle has an analog clutch, it appears as a third pedal.
+The preview shows the readings and the keys, and sends nothing to the game. When every control moves the correct indicator, select **Enable game output**. **Stop output** returns to the preview. **Disconnect** also closes the connection to the car. If the adapter reconnects after an error, check the controls and enable the output again.
 
-When every control moves the correct indicator, select **Enable game output**. **Stop output** returns to preview. **Disconnect** also closes the connection to the car. If the adapter reconnects after an error, check the inputs and enable the output again.
+## If the game sees no controller
 
-## Remote play
-
-Some remote-play software, such as Parsec, connects a controller only after a button press. Enable the output, select a 3 s delay, click **Tap A**, then switch to the remote window.
+Some games and remote-play software, such as Parsec, find a controller only after a button press. Enable the output, select **Press A in the game**, then switch to the game or the remote window before the countdown ends. **Settings → Wait before pressing A** gives you more time.

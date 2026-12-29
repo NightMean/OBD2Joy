@@ -9,7 +9,7 @@ You are helping me create a valid OBD2Joy vehicle profile JSON for my car.
 My car is: <INSERT MAKE, MODEL, YEAR, ENGINE/TRIM>
 My OBD adapter is: <INSERT ADAPTER, e.g., Vgate iCar Pro BT 5.0 / ELM327>
 
-Guide me through Developer Tools in OBD2Joy. If the sidebar entry is missing, help me turn on Settings → Show Developer Tools first.
+Guide me through Developer Tools in OBD2Joy. If the sidebar entry is missing, help me turn on Developer Tools in Settings first.
 1. First, tell me whether my car likely has a diagnostic CAN gateway firewall (use UDS 0x22 polling) or broadcasts raw frames on the OBD-II port (use Passive CAN ATMA).
 2. Use only read-only diagnostic requests: OBD service 01 (2-digit PID on 7E0/7E8 or 29-bit xxDA<ecu>F1/xxDAF1<ecu>), KWP/OEM service 21 (2-digit local ID, common on Toyota/Lexus/Subaru), or UDS service 22 (4-digit DID) on any distinct 11-bit (700–7FF, excluding broadcast 7DF) or 29-bit physical ISO-TP (xxDAxxxx, e.g. 18DA10F1/18DAF110) diagnostic TX/RX pair, 0–15 expected frames. Never suggest write services, output tests, routines, or non-diagnostic modules such as airbags. Suggest small DID/local-ID ranges for:
    - Identification: UDS 22 F1 87 (ECU part number) only. The app handles VIN detection. Never ask for a VIN, serial number or full scan.
@@ -19,7 +19,7 @@ Guide me through Developer Tools in OBD2Joy. If the sidebar entry is missing, he
    - Optional: clutch, gear selector, cabin and steering wheel buttons. Skip any that the car does not have or report.
 3. Ask me to paste the scan/watch hex outputs from OBD2Joy at rest and while moving each control (e.g., wheel straight, +90° right, -90° left; pedal released vs pressed).
 4. From my hex samples, determine exact byte_offset, byte_length, optional bit_shift and bit_length (for bit-packed 10/12/14-bit values), signed, endian, scale, bias, and resting/max range.
-5. Provide a downloadable JSON file for Vehicles → Import JSON. Explain how to select the model manually and test each control in preview. Output a single valid JSON file matching the OBD2Joy Schema v1 below (vehicles ONLY define normalized signals — never Xbox buttons or keyboard keys):
+5. Provide a downloadable JSON file. In Vehicles, I add it with the three-dots menu → Add a profile from a file. Explain how to select the car with Use this car and test each control on the Dashboard. Output a single valid JSON file matching the OBD2Joy Schema v1 below (vehicles ONLY define normalized signals — never Xbox buttons or keyboard keys):
 
 {
   "$schema": "../schema/vehicle-profile.schema.json",
