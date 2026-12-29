@@ -19,7 +19,7 @@ export function SupportPrompt({ hours, onLater, onNever }: Props) {
       <div><h2>{t.question}</h2><p>{t.text}</p></div>
       <div className="support-options">
         <SupportLinks onOpen={onNever}/>
-        <a className="btn" href="https://github.com/NightMean/OBD2Joy" target="_blank" rel="noreferrer" onClick={onNever}><Star size={17} color="#fbbf24"/>{t.star}</a>
+        <a className="btn" href="https://github.com/NightMean/OBD2Joy" target="_blank" rel="noreferrer" onClick={onNever}><Star size={18} color="#fbbf24"/>{t.star}</a>
       </div>
       <div className="support-answer">
         <button type="button" className="support-never" onClick={onNever}>{t.never}</button>
