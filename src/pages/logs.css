@@ -1,6 +1,6 @@
 .logs.card { flex: 1; min-height: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
-.logs header { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
-.log-levels { display: flex; margin-right: auto; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
+.logs header { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+.log-levels { flex: none; display: flex; margin-right: auto; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
 .log-levels button { height: 36px; padding: 0 14px; border: 0; background: none; color: var(--muted); font: 600 14px var(--sans); cursor: pointer; }
 .log-levels button:hover { color: var(--text); }
 .log-levels button[aria-pressed="true"] { background: var(--surface-hover); color: var(--text); }

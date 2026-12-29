@@ -46,6 +46,7 @@ export const api = {
     invoke<BindingPreset>("create_layout", { name, source: source ?? null }),
   saveLayout: (layout: BindingPreset) => invoke<void>("save_layout", { layout }),
   deleteLayout: (id: string) => invoke<void>("delete_layout", { id }),
+  exportLogs: (name: string, text: string) => invoke<string | null>("export_logs", { name, text }),
   exportVehicleProfile: (profile: VehicleProfile) => invoke<string | null>("export_vehicle_profile", { profile }),
   importUserProfileJson: (rawJson: string) =>
     invoke<string>("import_user_profile_json", { rawJson }),

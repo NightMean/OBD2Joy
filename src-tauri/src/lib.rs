@@ -137,7 +137,21 @@ fn save_user_profile(app: AppHandle, profile: VehicleProfile) -> Result<String, 
     save_local(&resolve_resource_dir(&app, "profiles"), &data, profile)
 }
 
-/// Asks where to save the profile. Returns no path when the user cancels.
+/// Asks where to save a file. Returns no path when the user cancels. The dialog blocks, so call this
+/// only from an async command.
+fn ask_and_save(window: &WebviewWindow, name: &str, (kind, ending): (&str, &str), body: &str) -> Result<Option<String>, String> {
+    let mut dialog = window.dialog().file().set_parent(window).set_file_name(name).add_filter(kind, &[ending]);
+    if let Ok(dir) = window.path().download_dir() {
+        dialog = dialog.set_directory(dir);
+    }
+    let Some(chosen) = dialog.blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = chosen.into_path().map_err(|e| e.to_string())?;
+    storage::atomic_write(&path, body.as_bytes())?;
+    Ok(Some(path.display().to_string()))
+}
+
 #[tauri::command]
 async fn export_vehicle_profile(window: WebviewWindow, mut profile: VehicleProfile) -> Result<Option<String>, String> {
     vehicle::policy::profile(&profile)?;
@@ -151,21 +165,14 @@ async fn export_vehicle_profile(window: WebviewWindow, mut profile: VehicleProfi
     if body.len() > 2 * 1024 * 1024 {
         return Err("The exported profile exceeds 2 MiB. Reduce the size of its pictures.".into());
     }
-    let mut dialog = window
-        .dialog()
-        .file()
-        .set_parent(&window)
-        .set_file_name(format!("obd2joy-{}.json", profile.id.replace('/', "-")))
-        .add_filter("JSON", &["json"]);
-    if let Ok(dir) = window.path().download_dir() {
-        dialog = dialog.set_directory(dir);
-    }
-    let Some(chosen) = dialog.blocking_save_file() else {
-        return Ok(None);
-    };
-    let path = chosen.into_path().map_err(|e| e.to_string())?;
-    storage::atomic_write(&path, body.as_bytes())?;
-    Ok(Some(path.display().to_string()))
+    let name = format!("obd2joy-{}.json", profile.id.replace('/', "-"));
+    ask_and_save(&window, &name, ("JSON", "json"), &body)
+}
+
+/// Saves the text of the Logs page. The page formats it, because it knows the local time.
+#[tauri::command]
+async fn export_logs(window: WebviewWindow, name: String, text: String) -> Result<Option<String>, String> {
+    ask_and_save(&window, &name, ("Text", "txt"), &text)
 }
 
 #[tauri::command]
@@ -456,6 +463,7 @@ pub fn run() {
             import_user_profile_json,
             remove_user_profile,
             export_vehicle_profile,
+            export_logs,
             list_serial_ports,
             open_bluetooth_settings,
             detect_connected_vehicle,

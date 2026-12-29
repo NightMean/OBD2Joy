@@ -63,5 +63,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Open **Logs**, select **Copy Logs** and paste only the lines around the problem.
+      description: Open **Logs**, select **Copy** and paste only the lines around the problem.
       render: text
