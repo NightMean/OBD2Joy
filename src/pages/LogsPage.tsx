@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { Check, Copy, Download, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { Dialog } from "../components/Dialog";
@@ -24,6 +24,25 @@ const time = (ms: number) => {
 /** The date and time for a file, with milliseconds, because an adapter can answer in a few of them. */
 const stamp = (ms: number) => `${isoDay(new Date(ms))} ${time(ms)}.${two(new Date(ms).getMilliseconds(), 3)}`;
 const levelName = (level: LogLevel | "all") => level === "all" ? t.all : t.levels[level];
+
+/** The selected text in the list, if there is any. */
+function selectionIn(list: HTMLElement) {
+  const selection = window.getSelection();
+  return selection && !selection.isCollapsed && selection.rangeCount && list.contains(selection.anchorNode) ? selection.getRangeAt(0) : undefined;
+}
+
+/** Each entry becomes one line. The browser would put each column on its own line. */
+function copySelection(e: ClipboardEvent<HTMLDivElement>) {
+  const range = selectionIn(e.currentTarget);
+  if (!range) return;
+  const lines = [...range.cloneContents().children].filter(row => row.matches("div, h3"));
+  // Without whole rows, the selection is in one entry. Its columns or its text are the parts.
+  const text = lines.length
+    ? lines.map(row => row.matches("h3") ? row.textContent : [...row.children].map(cell => cell.textContent).filter(Boolean).join(" ")).filter(Boolean).join("\n")
+    : [...range.cloneContents().childNodes].map(part => part.textContent).join(range.commonAncestorContainer instanceof HTMLDivElement ? " " : "");
+  e.preventDefault();
+  e.clipboardData.setData("text/plain", text.trim());
+}
 
 interface Props {
   logs: AppLogEntry[];
@@ -78,9 +97,9 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // New entries stay in view until the user scrolls back.
+  // New entries stay in view until the user scrolls back or selects text.
   useLayoutEffect(() => {
-    if (atEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+    if (atEnd.current && list.current && !selectionIn(list.current)) list.current.scrollTop = list.current.scrollHeight;
   }, [visible.length, visible[visible.length - 1]?.id]);
   useEffect(() => {
     if (!copied) return;
@@ -132,7 +151,7 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
         <button type="button" className="btn" disabled={!logs.length} onClick={() => setAsking(true)}><Trash2 size={17}/>{t.clear}</button>
       </div>
     </header>
-    <div ref={list} className="log-list" tabIndex={0} onScroll={e => {
+    <div ref={list} className="log-list" tabIndex={0} onCopy={copySelection} onScroll={e => {
       const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
       atEnd.current = scrollHeight - scrollTop - clientHeight < 24;
     }}>
