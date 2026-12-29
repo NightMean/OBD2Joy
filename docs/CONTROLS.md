@@ -27,7 +27,7 @@ The [page of your car](VEHICLES.md) and the text below a control explain special
 
 Select **Calibrate** on the **Dashboard** while the game output is off.
 
-- **Wheel:** Set the angle that gives full steering in the game. The default is 180° to each side for most cars. With 90°, a quarter turn is enough. You can also turn the wheel to an angle and select **Use this angle**. A smaller angle needs less turning but makes the steering more sensitive.
+- **Wheel:** Set the angle that gives full steering in the game. The default is 180° to each side for most cars. With 90°, a quarter turn is enough. Turn the wheel to this angle and let it go, or type the angle. Then select **Use this angle**. A smaller angle needs less turning but makes the steering more sensitive.
 - **Pedals:** Press each pedal fully, then release it. This travel becomes 0 to 100%. A pedal that you do not press keeps its range.
 
 The app saves the calibration for each car and uses it with every layout. **Use the default** removes it. Keys do not use these ranges.

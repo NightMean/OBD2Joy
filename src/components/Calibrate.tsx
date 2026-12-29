@@ -3,7 +3,6 @@ import { Check } from "lucide-react";
 import { pedalRange, STEERING_LIMITS, travel, type Calibration, type Range } from "../calibration";
 import { calibrationTargets, type Control } from "../controls";
 import { calibration as t } from "../locales/en/calibration";
-import { dashboard } from "../locales/en/dashboard";
 import type { BindingPreset, TelemetrySnapshot, VehicleProfile } from "../types";
 
 export type CalibrationTarget = "wheel" | "pedals";
@@ -22,21 +21,42 @@ function save(saved: Calibration | undefined, changes: Calibration, removed: str
   return Object.keys(next).length ? next : undefined;
 }
 
+/** Shows the farthest angle so far, because a driver cannot hold the wheel and click. A typed angle replaces it. */
 function CalibrateWheel({ signals, saved, onSave, onClose }: Props) {
   const angle = signals.steering_angle;
-  const limit = angle === undefined ? 0 : Math.round(Math.abs(angle));
-  const usable = limit >= STEERING_LIMITS.min && limit <= STEERING_LIMITS.max;
-  return <section className="calibrate right" role="dialog" aria-label={t.wheelTitle}>
+  const [farthest, setFarthest] = useState(0);
+  const [typed, setTyped] = useState<string>();
+  useEffect(() => {
+    if (angle !== undefined) setFarthest(previous => Math.max(previous, Math.round(Math.abs(angle))));
+  }, [angle]);
+
+  const { min, max } = STEERING_LIMITS;
+  const limit = typed === undefined ? farthest : Number(typed);
+  const usable = limit >= min && limit <= max;
+  return <form className="calibrate right" role="dialog" aria-label={t.wheelTitle} onSubmit={e => {
+    e.preventDefault();
+    if (!usable) return;
+    onSave(save(saved, { steering_angle: { min: -limit, max: limit } }));
+    onClose();
+  }}>
     <h2>{t.wheelTitle}</h2>
     <p>{t.wheelText}</p>
-    <div className="calibrate-angle">{angle === undefined ? "–" : dashboard.degrees(angle)}</div>
+    <div className="calibrate-angle">
+      <input type="text" inputMode="numeric" maxLength={4} aria-label={t.angle} aria-describedby="calibrate-limits" aria-invalid={!!typed && !usable}
+        value={typed ?? farthest}
+        // The number must not change while the user edits it.
+        onFocus={e => { setTyped(previous => previous ?? String(farthest)); const field = e.target; requestAnimationFrame(() => field.select()); }}
+        onChange={e => setTyped(e.target.value.replace(/\D/g, ""))}
+        onBlur={() => { if (!typed || Number(typed) === farthest) setTyped(undefined); }}/>
+      <span>°</span>
+    </div>
+    <p id="calibrate-limits" className={typed && !usable ? "key-issue" : "muted"}>{t.limits(min, max)}</p>
     <div className="calibrate-actions">
       <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
       {saved?.steering_angle && <button type="button" className="btn" onClick={() => { onSave(save(saved, {}, ["steering_angle"])); onClose(); }}>{t.reset}</button>}
-      <button type="button" className="btn btn-primary" disabled={!usable} title={usable ? undefined : t.tooSmall(STEERING_LIMITS.min)}
-        onClick={() => { onSave(save(saved, { steering_angle: { min: -limit, max: limit } })); onClose(); }}>{t.useAngle}</button>
+      <button type="submit" className="btn btn-primary" disabled={!usable}>{t.useAngle}</button>
     </div>
-  </section>;
+  </form>;
 }
 
 /** Records the lowest and highest reading of each pedal while it is open. */

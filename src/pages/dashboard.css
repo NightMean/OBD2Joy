@@ -141,7 +141,10 @@ button.cap.none:hover { color: var(--accent); }
 .calibrate.right { right: 16px; }
 .calibrate.left { left: 16px; }
 .calibrate p { line-height: 1.5; }
-.calibrate-angle { font-size: 34px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.calibrate-angle { position: relative; justify-self: center; font-size: 34px; font-weight: 600; line-height: 1; }
+.calibrate-angle input[type="text"] { width: 150px; height: 58px; padding: 0 24px; font: inherit; text-align: center; font-variant-numeric: tabular-nums; }
+.calibrate-angle span { position: absolute; top: 12px; right: 14px; color: var(--muted); pointer-events: none; }
+#calibrate-limits { margin-top: -6px; text-align: center; font-size: 13px; }
 .calibrate-step { display: grid; grid-template-columns: 28px auto 1fr; gap: 6px 10px; align-items: center; padding: 10px; border: 1px solid var(--border-strong); border-radius: 9px; }
 .calibrate-step > .muted { text-align: right; font-size: 13px; }
 .calibrate-step .number { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border-strong); font-weight: 600; }
