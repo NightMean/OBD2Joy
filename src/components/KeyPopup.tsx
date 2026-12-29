@@ -96,14 +96,15 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
     };
   }, [anchor, onClose]);
 
-  // Below the key, or above it, or beside a tall control. Always inside the window.
+  // Below the key or above it. A tall control has it on the right, or in the middle if there is no space. Always inside the window.
   useLayoutEffect(() => {
     const element = box.current!, a = anchor.getBoundingClientRect(), { offsetWidth: w, offsetHeight: h } = element;
     const inside = (value: number, max: number) => Math.max(10, Math.min(max - 10, value));
     const tall = a.height > 150;
-    const left = !tall ? a.left + a.width / 2 - w / 2 : a.left > window.innerWidth / 2 ? a.left - w - 8 : a.right + 8;
+    const over = tall && a.width > w && a.right + 8 + w > window.innerWidth - 10;
+    const left = tall && !over ? a.right + 8 : a.left + a.width / 2 - w / 2;
     const below = a.bottom + 8;
-    const top = tall ? a.top : below + h > window.innerHeight - 10 ? a.top - h - 8 : below;
+    const top = over ? a.top + a.height / 2 - h / 2 : tall ? a.top : below + h > window.innerHeight - 10 ? a.top - h - 8 : below;
     element.style.left = `${inside(left, window.innerWidth - w)}px`;
     element.style.top = `${inside(top, window.innerHeight - h)}px`;
   });
