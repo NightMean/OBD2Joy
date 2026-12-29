@@ -6,6 +6,7 @@ Describe what users can now do and how you checked it.
 
 Skip this section for unrelated changes.
 
+- The car has steering, accelerator and brake. Other controls are optional.
 - Give the vehicle generation, transmission, adapter and operating system.
 - List the inputs tested in preview, known limitations and any normal car functions triggered by buttons.
 - Describe which readings are simulated and which come from a real vehicle.

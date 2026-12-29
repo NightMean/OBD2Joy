@@ -32,4 +32,6 @@ If the profile needs a base profile that you do not have, ask the contributor to
 
 ## Add your vehicle
 
+A new car needs steering, accelerator and brake. All other controls are optional.
+
 Follow the [Developer Tools guide](SIGNAL-DISCOVERY.md) to find the signals, then the [contribution steps](../CONTRIBUTING.md) to share the profile.

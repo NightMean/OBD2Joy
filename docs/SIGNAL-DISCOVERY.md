@@ -30,6 +30,8 @@ To troubleshoot a profile or add a new vehicle, turn on **Settings → Show Deve
 
 ## 3. Find the signals
 
+Find the steering angle, the accelerator and the brake first. A car needs all three before it can be added to the list. Everything else is optional.
+
 ### Step A — Check Standard Accelerator First
 Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU (`7E0` / `7E8`). Select a serial port on **Dashboard**, choose **Select vehicle manually** and search for **Generic OBD-II Standard Fallback**. Choose **Use This Vehicle → Test controls** and check the accelerator in preview. Select **Disconnect** before opening **Developer Tools**.
 

@@ -2,6 +2,16 @@
 
 Add a JSON file under `profiles/<brand>/<model>.json` and run `npm run catalog` to generate the index and checksums. Use existing diagnostic routes where possible.
 
+## Required controls
+
+Every car in the list needs these readings, either in its own profile or inherited through `extends`:
+
+- `steering_angle` (analog)
+- `accelerator` (analog)
+- `brake` (analog, or digital if the car reports only a brake switch)
+
+Everything else is optional, including the clutch, the gear selector and buttons. The profile check refuses a car without the required controls. You can still import an incomplete profile on your own computer while you work on it.
+
 ## Design Rules
 
 1. **Vehicles define signals only.** Do not include Xbox buttons or keyboard keys inside a vehicle profile; game controls live in user Binding Presets.

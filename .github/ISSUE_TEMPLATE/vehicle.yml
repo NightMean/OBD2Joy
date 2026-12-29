@@ -65,6 +65,6 @@ body:
     id: sample
     attributes:
       label: Proposed profile or sample
-      description: Add a link to a profile, or a few readings. Do not add a full scan.
+      description: Add a link to a profile, or a few readings. A new car needs steering, accelerator and brake. Everything else is optional. Do not add a full scan.
     validations:
       required: false

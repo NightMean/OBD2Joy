@@ -52,6 +52,25 @@ fn catalog_matches_manifest_and_resolves_read_only_profiles() {
     assert_eq!(ids.len(), count, "unlisted or duplicate profile file");
 }
 
+/// A car without these controls cannot be driven in a game. Local imports have no such limit, so
+/// people can still test an incomplete profile.
+#[test]
+fn every_car_has_steering_accelerator_and_brake() {
+    use schema::SignalKind::{Analog, Digital};
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles");
+    let mut repo = ProfileRepository::new();
+    repo.load_dir(&dir, ProfileLayer::Bundled).unwrap();
+    // Standard OBD-II has no steering or brake reading.
+    for id in repo.raw.keys().filter(|id| *id != "generic/obd2_generic") {
+        let signals = repo.resolve(id).unwrap().profile.signals;
+        // Some cars report only a brake switch.
+        for (name, kinds) in [("steering_angle", &[Analog][..]), ("accelerator", &[Analog]), ("brake", &[Analog, Digital])] {
+            assert!(signals.get(name).is_some_and(|s| s.enabled && kinds.contains(&s.kind)),
+                "{id}: {name} is missing, off or has the wrong kind. Every car needs steering_angle, accelerator and brake.");
+        }
+    }
+}
+
 #[test]
 fn rejects_unapproved_reads_even_in_disabled_signals() {
     let mut profile: schema::VehicleProfile =
