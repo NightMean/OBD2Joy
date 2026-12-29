@@ -14,13 +14,13 @@ Each listed car has its own page with its inputs, special behavior and limits. T
 
 A response from the car does not prove that a sensor is correct. Before you play, select **Test controls** and move each control separately. Hold the steering wheel still on each side of center and check that the angle stays steady.
 
-## Get new car profiles
+## Get new cars from GitHub
 
-**Vehicles → Get new car profiles** downloads new and changed profiles from GitHub. If the download fails, the previous list stays active. A profile that is no longer on GitHub stays on your computer.
+**Vehicles → Get new cars from GitHub** downloads new and changed profiles from GitHub. If the download fails, the previous list stays active. A profile that is no longer on GitHub stays on your computer.
 
-## Add a profile from a file
+## Import a car from a file
 
-Disconnect from the car. In **Vehicles**, open the menu with three dots and select **Add a profile from a file**. This also works offline. Your copy has priority over later versions from GitHub.
+Disconnect from the car. In **Vehicles**, select **Import a car from a file**. This also works offline. The car appears under **Imported**. Your copy has priority over later versions from GitHub.
 
 To test a profile that somebody proposed on GitHub:
 
@@ -28,7 +28,7 @@ To test a profile that somebody proposed on GitHub:
 2. Add it and answer the question about an existing profile.
 3. Select **Use this car**, then test each control on the Dashboard.
 
-If the profile needs a base profile that you do not have, ask the contributor to select **Save this profile to a file** in the same menu. This saves a complete copy. Check the notes and pictures for personal information before you share a file.
+If the profile needs a base profile that you do not have, ask the contributor to open the car, select the menu with three dots and then **Save this profile to a file**. This saves a complete copy. Check the notes and pictures for personal information before you share a file.
 
 ## Add your vehicle
 

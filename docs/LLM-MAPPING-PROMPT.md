@@ -19,7 +19,7 @@ Guide me through Developer Tools in OBD2Joy. If the sidebar entry is missing, he
    - Optional: clutch, gear selector, cabin and steering wheel buttons. Skip any that the car does not have or report.
 3. Ask me to paste the scan/watch hex outputs from OBD2Joy at rest and while moving each control (e.g., wheel straight, +90° right, -90° left; pedal released vs pressed).
 4. From my hex samples, determine exact byte_offset, byte_length, optional bit_shift and bit_length (for bit-packed 10/12/14-bit values), signed, endian, scale, bias, and resting/max range.
-5. Provide a downloadable JSON file. In Vehicles, I add it with the three-dots menu → Add a profile from a file. Explain how to select the car with Use this car and test each control on the Dashboard. Output a single valid JSON file matching the OBD2Joy Schema v1 below (vehicles ONLY define normalized signals — never Xbox buttons or keyboard keys):
+5. Provide a downloadable JSON file. In Vehicles, I add it with Import a car from a file. Explain how to select the car with Use this car and test each control on the Dashboard. Output a single valid JSON file matching the OBD2Joy Schema v1 below (vehicles ONLY define normalized signals — never Xbox buttons or keyboard keys):
 
 {
   "$schema": "../schema/vehicle-profile.schema.json",

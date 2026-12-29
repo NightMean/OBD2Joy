@@ -36,7 +36,7 @@ Everything else is optional, including the clutch, the gear selector and buttons
 
 ## Vehicle tips and pictures
 
-Use **Developer Tools → Vehicle tips** to add a question and answer for a vehicle or an individual input. Explain where to find an unusual control and what the physical button also does in the car. Leave out obvious controls and general setup instructions. Add a picture only when it clarifies the location. Use images you have permission to share. Remove personal information first.
+Use **Developer Tools → Vehicle tips** to add a question and answer for a vehicle or an individual input. Explain where to find an unusual control and what the physical button also does in the car. **Vehicles** shows the answer without the question, so write an answer that is clear on its own. Leave out obvious controls and general setup instructions. Add a picture only when it clarifies the location. Use images you have permission to share. Remove personal information first.
 
 Each profile can include up to 12 entries in `meta.tips`. Each entry has a `question` and an `answer`. An optional `signal` names a local or inherited input. Tips apply to the model that defines them. The editor embeds an optional JPEG in `jpeg` as up to 200,000 Base64 characters, without a URL prefix. The complete file must fit in 2 MiB. AI instructions exclude tips and images.
 
@@ -73,7 +73,7 @@ Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repo
 
 ## Test a contribution before review
 
-Open the proposed profile in the pull request and download the raw JSON. In **Vehicles**, open the menu with three dots and select **Add a profile from a file**, then select **Use this car**. If it needs a new base, add that file first or ask for a complete file. Check each control on the Dashboard. Your copy has priority over later versions from GitHub. Save an existing copy to a file before you replace it.
+Open the proposed profile in the pull request and download the raw JSON. In **Vehicles**, select **Import a car from a file**, then select **Use this car**. If it needs a new base, add that file first or ask for a complete file. Check each control on the Dashboard. Your copy has priority over later versions from GitHub. Save an existing copy to a file before you replace it.
 
 To reproduce readings without the car, add a small file under `profile-check/samples/<brand>/<model>.json`. See the [Octavia example](profile-check/samples/vag/skoda_octavia_mk3.json). Use decimal payload bytes after the response header, a signal ID and the expected decoded value. Use numbers for analog readings, raw selector codes and rotary counters, and booleans for switches. Omit VINs, device identifiers, timestamps and unrelated bytes. Preserve byte offsets. The profile check above runs the production decoder against these samples. This checks decoding, not the physical identity of the sensor.
 

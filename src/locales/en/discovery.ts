@@ -18,7 +18,7 @@ export const discovery = {
   prompt: "Copy AI instructions", export: "Export JSON", remove: "Remove", template: "Export template",
   noReplies: "No sensor IDs in this range replied. Check the TX and RX headers or try another range.",
   copied: "Instructions copied. Review them before sharing. Only the vehicle name and inputs you added are included.",
-  exported: (path: string) => `Saved to ${path}. Add the file in Vehicles, then test it on the Dashboard.`,
+  exported: (path: string) => `Saved to ${path}. Import the file in Vehicles, then test it on the Dashboard.`,
   empty: "An empty template needs input definitions before you can use it in a game.",
   watch: "Stop Live Watch to select a reading. Only add an input after you check what the byte or bit does.",
   separate: "Export these inputs before changing transport mode.",

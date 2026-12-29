@@ -325,7 +325,7 @@ export default function App() {
 
   const handleSyncProfiles = async () => {
     if (connecting) throw new Error(connection.wait);
-    if (telemetry.running) throw new Error("Disconnect from the car before you get new car profiles.");
+    if (telemetry.running) throw new Error("Disconnect from the car before you get new cars.");
     const rep = await api.syncGithubProfiles();
     await loadProfiles();
     return rep;
@@ -333,7 +333,7 @@ export default function App() {
 
   const handleImportProfileJson = async (rawJson: string) => {
     if (connecting) throw new Error(connection.wait);
-    if (telemetry.running) throw new Error("Disconnect from the car before you add a profile.");
+    if (telemetry.running) throw new Error("Disconnect from the car before you import a car.");
     const id = await api.importUserProfileJson(rawJson);
     await loadProfiles();
     return id;
@@ -341,7 +341,7 @@ export default function App() {
 
   const handleRemoveUserProfile = async (id: string) => {
     if (connecting) throw new Error(connection.wait);
-    if (telemetry.running) throw new Error("Disconnect from the car before you remove a profile.");
+    if (telemetry.running) throw new Error("Disconnect from the car before you remove a car.");
     const restored = await api.removeUserProfile(id);
     await loadProfiles();
     return restored;

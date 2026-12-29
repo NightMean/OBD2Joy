@@ -1,15 +1,21 @@
 .list-search { padding: 12px; border-bottom: 1px solid var(--border); }
 .list-search input { width: 100%; height: 38px; font-size: 14px; }
-.list-footer { padding: 12px; border-top: 1px solid var(--border); }
+.list-help { padding: 10px 18px 12px; color: var(--muted); line-height: 1.45; }
+.list-footer { display: grid; gap: 8px; padding: 12px; border-top: 1px solid var(--border); }
 .list-footer .btn { width: 100%; }
+.control-list > section { display: grid; gap: 2px; }
+.control-list > section + section { margin-top: 10px; }
+.control-list h3 { padding: 4px 10px; color: var(--muted); font-size: 13px; font-weight: 500; }
 .car-row { padding-left: 10px; min-height: 54px; }
 .car-row small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
 .tag { flex: none; padding: 3px 8px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--muted); font-size: 13px; white-space: nowrap; }
-.tag.in-use { color: #4ade80; border-color: #166534; background: #0b2415; }
+.car-row .in-use { flex: none; color: var(--green); }
+.use-state { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px; border: 1px solid #166534; border-radius: 8px; background: #0b2415; color: #4ade80; font-size: 14px; font-weight: 600; white-space: nowrap; }
 
 .car-details header h2 { min-width: 0; overflow-wrap: anywhere; }
+.car-details h2 .tag { display: inline-block; margin-left: 10px; vertical-align: 2px; font-weight: 500; }
 .car-details header .row { flex: none; gap: 8px; }
-.car-details .menu > .btn { padding: 0 11px; }
+.car-details .menu > .btn { width: 38px; padding: 0; }
 .car-facts { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-bottom: 6px; }
 .car-facts div { display: flex; gap: 8px; }
 .car-facts dt { color: var(--muted); }
@@ -20,8 +26,15 @@
 .summary-title h3 { font-size: 15px; font-weight: 600; }
 .control-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; margin-bottom: 14px; }
 .control-chips > * { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 6px 11px; border: 1px solid transparent; border-radius: 8px; background: var(--surface-elevated); color: var(--text); font: 500 14px/1.2 var(--sans); }
-.control-chips button { justify-content: center; border-color: var(--border-strong); cursor: pointer; }
-.control-chips button:hover { border-color: var(--accent); }
+.control-chips .more { justify-content: center; border-color: var(--border-strong); }
+.control-chips button, .control-groups section button { text-align: left; cursor: pointer; }
+.control-chips button > .lucide, .control-groups section button > .lucide { flex: none; margin-left: auto; color: var(--muted); }
+.control-chips button:is(:hover, [aria-expanded="true"]), .control-groups section button:is(:hover, [aria-expanded="true"]) { border-color: var(--accent); }
+/* The note stays above the footer, so it is visible in a long list too. */
+.control-note { position: sticky; bottom: 45px; display: grid; gap: 10px; max-height: 45%; margin-bottom: 14px; padding: 11px 14px; overflow-y: auto; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); line-height: 1.45; }
+.control-note b { font-weight: 600; }
+.control-note p { color: var(--muted); }
+.control-note img { display: block; max-width: 100%; max-height: 260px; margin-top: 8px; border-radius: 6px; }
 .car-details .control-icon { width: 34px; flex: none; filter: grayscale(1) brightness(1.5); }
 .car-details .control-icon svg { height: 20px; max-width: 34px; }
 .car-details .control-icon .telltale { opacity: 1; animation: none; }
@@ -29,7 +42,7 @@
 .control-groups section { display: grid; grid-template-columns: 92px minmax(0, 1fr); padding-top: 9px; border-top: 1px solid var(--border); }
 .control-groups h4 { color: var(--muted); font-size: 14px; font-weight: 500; line-height: 28px; }
 .control-groups section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 10px; }
-.control-groups span { display: flex; align-items: center; gap: 9px; min-height: 28px; font-weight: 500; line-height: 1.15; }
+.control-groups section > div > * { display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text); font: 500 14px/1.15 var(--sans); }
 .car-details footer { position: sticky; bottom: -18px; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: auto -22px -18px; padding: 12px 14px 12px 22px; border-top: 1px solid var(--border); background: var(--surface); color: var(--muted); }
 
 @media (max-width: 1000px), (max-height: 660px) {

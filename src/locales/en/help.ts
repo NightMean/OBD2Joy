@@ -65,8 +65,8 @@ export const questions: Question[] = [
   {
     topic: "car", question: "How do I add a new car?",
     steps: ["Turn on Developer Tools in Settings, then disconnect from the car.", "Open Developer in the sidebar.", "Enter the make and model, then add the controls.",
-      "Export the profile and add it in Vehicles.", "Check every control on the Dashboard."],
-    note: "If you already have a file, open the menu with three dots in Vehicles and select Add a profile from a file.",
+      "Export the profile and import it in Vehicles.", "Check every control on the Dashboard."],
+    note: "If you already have a file, select Import a car from a file in Vehicles.",
     link: "settings", words: "create profile unsupported scan uds can json import",
   },
   {

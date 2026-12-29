@@ -17,27 +17,27 @@
       {
         "signal": "central_lock",
         "question": "How does the central lock button work in the game?",
-        "answer": "The center console button still locks and unlocks the doors. OBD2Joy reads the locked state, so it works like an on/off toggle switch: locked holds the assigned key or button, and unlocked releases it."
+        "answer": "The button still locks and unlocks the doors. The key is held while the car is locked."
       },
       {
         "signal": "engine_auto_stop",
         "question": "How does the Auto Stop button work in the game?",
-        "answer": "The center console button still toggles the car’s Start-Stop system. OBD2Joy reads the button’s amber LED state, so it works like an on/off toggle switch: amber LED on holds the assigned key or button, and off releases it."
+        "answer": "The button still switches Start-Stop in the car. The key is held while the amber light on the button is on."
       },
       {
         "signal": "fog_lights",
         "question": "How do the fog light positions work in the game?",
-        "answer": "Pulling the light dial out one or two steps still turns on the car’s fog lights. Map Off, Front fog, or Front + rear fog in Controls. Each position holds its assigned key or button until you push the dial back in; leave Off unmapped to release it."
+        "answer": "The light dial still switches the fog lights of the car. Each position holds its own key. Leave Off without a key to release it."
       },
       {
         "signal": "gear_selector",
         "question": "Is it safe to move the DSG gear selector while playing?",
-        "answer": "Only move the DSG lever out of Park with the engine OFF, ignition ON, and the parking brake firmly engaged on level ground. Never shift out of Park with the engine running. OBD2Joy reads the selector on every polling cycle so + and − taps register quickly. Return the lever to P when finished."
+        "answer": "Move the lever out of P only with the engine off, the ignition on and the parking brake firmly on, on level ground. Return it to P when you finish."
       },
       {
         "signal": "light_switch",
         "question": "What does the light switch control in the game?",
-        "answer": "The dial to the left of the steering wheel still controls the car’s lights. OBD2Joy reads the selected position, even when Auto changes the lights. Map each position in Controls. The assigned key or button stays held until the position changes. Leave Off unmapped to release it."
+        "answer": "The dial still switches the lights of the car. Each position holds its own key. Leave Off without a key to release it."
       }
     ]
   },

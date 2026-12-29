@@ -1,15 +1,16 @@
-import { useMemo, useRef, useState, type ChangeEvent } from "react";
-import { CloudDownload, Download, MoreVertical, RotateCcw, Sliders, Trash2, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { Check, CloudDownload, Download, Info, MoreVertical, RotateCcw, Sliders, Trash2, Upload } from "lucide-react";
 import { api } from "../api";
+import { AddYourCar } from "../components/AddYourCar";
 import { ControlIcon } from "../components/ControlIcon";
 import { Dialog } from "../components/Dialog";
 import { Menu } from "../components/Menu";
-import { VehicleTips } from "../components/VehicleTips";
+import { TipPicture, VehicleTips } from "../components/VehicleTips";
 import { controlsOf, type Control } from "../controls";
 import { controls as controlText } from "../locales/en/controls";
 import { vehicles as t } from "../locales/en/vehicles";
 import { searchTerms } from "../search";
-import type { LoadedProfile, ProfileSyncReport } from "../types";
+import type { LoadedProfile, ProfileSyncReport, VehicleTip } from "../types";
 import "./controls.css";
 import "./vehicles.css";
 
@@ -36,10 +37,20 @@ const GROUPS: [string, RegExp][] = [
 ];
 const ORDER = [t.groups.driving, t.groups.lights, t.groups.comfort, t.groups.car];
 
-function ControlSummary({ controls }: { controls: Control[] }) {
+/** The controls of the car. A control with a note is a button that shows it. */
+function ControlSummary({ controls, tips = [] }: { controls: Control[]; tips?: VehicleTip[] }) {
+  const notesOf = (c: Control) => tips.filter(tip => !!tip.signal && c.signals.includes(tip.signal));
   const [all, setAll] = useState(false);
+  const [openId, setOpenId] = useState<string>();
   const limit = 11, more = controls.length > limit + 1;
-  const chip = (c: Control) => <span key={c.id}><ControlIcon id={c.id}/>{c.name}</span>;
+  const open = controls.find(c => c.id === openId), notes = open ? notesOf(open) : [];
+  const general = tips.filter(tip => !controls.some(c => notesOf(c).includes(tip)));
+  const chip = (c: Control) => {
+    const content = <><ControlIcon id={c.id}/><span>{c.name}</span></>;
+    if (!notesOf(c).length) return <div key={c.id}>{content}</div>;
+    return <button key={c.id} type="button" aria-expanded={c === open} onClick={() => setOpenId(c === open ? undefined : c.id)}>
+      {content}<Info size={16} aria-hidden/></button>;
+  };
   const groupOf = (c: Control) => GROUPS.find(([, words]) => words.test(c.id))?.[0] ?? t.groups.car;
   return <>
     <div className="summary-title">
@@ -51,8 +62,12 @@ function ControlSummary({ controls }: { controls: Control[] }) {
           .filter(([, list]) => list.length).map(([group, list]) => <section key={group}><h4>{group}</h4><div>{list.map(chip)}</div></section>)}</div>
       : <div className="control-chips">
           {(more ? controls.slice(0, limit) : controls).map(chip)}
-          {more && <button type="button" onClick={() => setAll(true)}>{t.moreControls(controls.length - limit)}</button>}
+          {more && <button type="button" className="more" onClick={() => setAll(true)}>{t.moreControls(controls.length - limit)}</button>}
         </div>}
+    {open && notes.length > 0 && <div key={open.id} role="status" className="control-note">
+      {notes.map((tip, i) => <div key={i}><b>{notes.length > 1 ? tip.question : open.name}</b><p>{tip.answer}</p><TipPicture tip={tip}/></div>)}
+    </div>}
+    <VehicleTips tips={general}/>
   </>;
 }
 
@@ -65,6 +80,9 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
   const [question, setQuestion] = useState<Question>();
   const [busy, setBusy] = useState<"update" | "other">();
   const file = useRef<HTMLInputElement>(null);
+  const row = useRef<HTMLButtonElement>(null);
+  // An imported car can be below the visible part of the list. A message makes the list shorter.
+  useEffect(() => { void row.current?.scrollIntoView({ block: "nearest" }); }, [openId, profiles, message]);
 
   const found = useMemo(() => {
     const matches = searchTerms(query);
@@ -133,24 +151,27 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
       <section className="card split-list">
         <div className="list-search"><input type="search" placeholder={t.search} aria-label={t.search} value={query} onChange={e => setQuery(e.target.value)}/></div>
         <div className="control-list">
-          {found.map(p => <button key={p.profile.id} type="button" className="list-row car-row" aria-pressed={p === car} onClick={() => setOpenId(p.profile.id)}>
+          {([[t.fromGithub, found.filter(p => p.layer !== "user")], [t.imported, found.filter(p => p.layer === "user")]] as const)
+            .filter(([, list]) => list.length).map(([group, list]) => <section key={group} aria-label={group}><h3>{group}</h3>{list.map(p =>
+          <button key={p.profile.id} ref={p === car ? row : undefined} type="button" className="list-row car-row" aria-pressed={p === car} onClick={() => setOpenId(p.profile.id)}>
             <b>{nameOf(p)}<small>{p.profile.meta.years ? t.years(p.profile.meta.years) : p.profile.meta.platform}</small></b>
-            {p.profile.id === selectedProfileId ? <span className="tag in-use">{t.inUse}</span> : p.layer === "user" && <span className="tag">{t.fromFile}</span>}
-          </button>)}
+            {p.profile.id === selectedProfileId && <Check className="in-use" size={18} aria-label={t.inUse}/>}
+          </button>)}</section>)}
           {!found.length && <p className="muted">{t.noMatch}</p>}
         </div>
-        <div className="list-footer"><button type="button" className="btn" disabled={!!busy} onClick={update}><CloudDownload size={17}/>{busy === "update" ? t.updating : t.update}</button></div>
+        <p className="list-help"><AddYourCar text={t.notInList}/></p>
+        <div className="list-footer"><button type="button" className="btn" disabled={!!busy} onClick={update}><CloudDownload size={17}/>{busy === "update" ? t.updating : t.update}</button>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => file.current?.click()}><Upload size={17}/>{t.importFile}</button></div>
       </section>
 
       <section className="card control-editor car-details">
         {car && meta ? <>
           <header>
-            <h2>{nameOf(car)}</h2>
+            <h2>{nameOf(car)}{car.layer === "user" && <span className="tag">{t.imported}</span>}</h2>
             <div className="row">
-              {car.profile.id === selectedProfileId ? <span className="tag in-use">{t.inUse}</span>
+              {car.profile.id === selectedProfileId ? <span className="use-state"><Check size={17}/>{t.inUse}</span>
                 : <button type="button" className="btn btn-primary" onClick={() => onUse(car.profile.id)}>{t.use}</button>}
               <Menu label={t.more} align="end" button={<MoreVertical size={17}/>}>{close => <>
-                <button type="button" role="menuitem" disabled={!!busy} onClick={() => { close(); file.current?.click(); }}><Upload size={17}/>{t.addFile}</button>
                 <button type="button" role="menuitem" disabled={!!busy} onClick={() => { close(); void run(async () => {
                   const path = await api.exportVehicleProfile(car.profile);
                   return path ? t.saved(path) : undefined;
@@ -166,9 +187,8 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
           </dl>}
           {car.layer === "retained" && <p className="muted">{t.retained}</p>}
           {missing.length > 0 && <div className="alert warn">{t.needsProfile(missing)}</div>}
-          {car.layer === "user" && <p className="muted">{t.fromFileText}{car.overrides_catalog && ` ${t.ownCopy}`}</p>}
-          <ControlSummary key={car.profile.id} controls={controls}/>
-          <VehicleTips key={`${car.profile.id} tips`} tips={meta.tips}/>
+          {car.layer === "user" && <p className="muted">{t.importedText}{car.overrides_catalog && ` ${t.ownCopy}`}</p>}
+          <ControlSummary key={car.profile.id} controls={controls} tips={meta.tips}/>
           <footer><span>{t.chooseKeys}</span><button type="button" className="btn" onClick={() => onSetUp(car.profile.id)}><Sliders size={17}/>{t.setUp}</button></footer>
         </> : <p className="muted">{t.noMatch}</p>}
       </section>
