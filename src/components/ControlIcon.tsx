@@ -68,14 +68,15 @@ function Wipers({ state }: { state?: IconState }) {
 const lit = (on: boolean) => on ? "telltale lit" : "telltale";
 
 /** The bell points to the left, so the sound leaves there. */
-export function HornShape({ on }: { on: boolean }) {
+/** Without `on`, the horn has no sound waves. */
+export function HornShape({ on }: { on?: boolean }) {
   return <>
     <path d="M4 2C8 11 17 15.5 28 15.5H54V20.5H28C17 20.5 8 25 4 34Z" fill="currentColor" stroke="currentColor" strokeWidth="2"/>
     <path d="M57 12.5V23.5" stroke="currentColor" strokeWidth="4"/>
     <path d="M24 19V26a8 8 0 0 0 8 8H40a8 8 0 0 0 8-8V19" stroke="currentColor" strokeWidth="4"/>
-    <g className={on ? "sound on" : "sound"} stroke="currentColor" strokeWidth="3.4">
+    {on !== undefined && <g className={on ? "sound on" : "sound"} stroke="currentColor" strokeWidth="3.4">
       <path d="M-4 11Q-8 18 -4 25"/><path d="M-11 6Q-18 18 -11 30"/><path d="M-18 1Q-28 18 -18 35"/>
-    </g>
+    </g>}
   </>;
 }
 

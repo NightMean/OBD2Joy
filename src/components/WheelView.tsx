@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useGlide } from "../glide";
 import { HornShape } from "./ControlIcon";
+import { RacingWheel } from "./RacingWheel";
 
 interface Props {
   angle: number | undefined;
@@ -27,15 +28,11 @@ export function WheelView({ angle, steering, hz, horn, blinkers }: Props) {
     {blinkers && <>{arrow(12, 1, blinkers.left)}{arrow(308, -1, blinkers.right)}</>}
     <g transform="translate(160 108) scale(1.3)">
       <g ref={wheel}>
-        <circle r="64" stroke="#2b2e37" strokeWidth="14"/><circle r="71" stroke="#555967" strokeWidth="1.2"/><circle r="57" stroke="#555967" strokeWidth="1.2"/>
-        <path d="M-57 0H57M0 0V57" stroke="#343843" strokeWidth="12"/>
-        <path d="M0 -56V-72" stroke="var(--accent)" strokeWidth="6"/>
-        {horn === undefined
-          ? <><circle r="19" fill="#18191e" stroke="#555967" strokeWidth="2"/><circle r="4.5" fill="var(--accent)"/></>
-          : <><circle r="27" fill="#343843" stroke="#555967" strokeWidth="1.2"/>
-            <svg className={`telltale${horn ? " lit" : ""}`} x="-16" y="-11" width="36" height="24" viewBox="0 0 60 40" overflow="visible" style={{ color: "var(--amber)" }}>
-              <HornShape on={horn}/>
-            </svg></>}
+        <RacingWheel hub={horn === undefined ? 23 : 29}/>
+        {horn !== undefined &&
+          <svg className={`telltale${horn ? " lit" : ""}`} x="-14" y="-8.5" width="28" height="17" viewBox="2 0 58 36" style={{ color: "var(--amber)" }}>
+            <HornShape/>
+          </svg>}
       </g>
     </g>
     <g transform="translate(50 46)">
