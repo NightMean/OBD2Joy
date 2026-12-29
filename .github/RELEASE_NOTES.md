@@ -4,18 +4,6 @@ First beta of OBD2Joy. It turns the steering wheel, pedals and cabin buttons of 
 
 **Use it only in a parked car with the parking brake on and the engine off. Never play while driving.**
 
-## Which file do I need?
-
-| System | File |
-| --- | --- |
-| Windows 10/11 | `OBD2Joy_0.1.0_x64-setup.exe` |
-| Ubuntu 24.04 and newer | `.deb` |
-| Fedora and openSUSE | `.rpm` |
-| Other Linux systems | `.AppImage` |
-| macOS (Apple silicon and Intel) | `.dmg` |
-
-The `.app.tar.gz` file and `latest.json` are for the update function in the app. You do not need to download them.
-
 ## What works
 
 - Vehicle detection, live preview and output as Xbox 360 controller, keyboard or both.
@@ -35,4 +23,4 @@ The `.app.tar.gz` file and `latest.json` are for the update function in the app.
 - With the generic profile and the ignition off, **Disconnect** can take up to 8 seconds.
 - **Connect & identify** can replace a vehicle that you selected before you connected the adapter.
 
-Please report problems in [Issues](https://github.com/NightMean/OBD2Joy/issues). Remove VINs and personal information from logs first.
+Please report problems in [Issues](https://github.com/NightMean/OBD2Joy/issues).

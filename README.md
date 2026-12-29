@@ -11,8 +11,8 @@
   <p>
     <a href="#download">Download</a> ·
     <a href="#getting-started">Getting started</a> ·
-    <a href="#supported-vehicles">Vehicles</a> ·
     <a href="#supported-obd-adapters">Adapters</a> ·
+    <a href="#supported-vehicles">Vehicles</a> ·
     <a href="#faq">FAQ</a> ·
     <a href="#building-from-source">Build from source</a>
   </p>
@@ -30,31 +30,21 @@
 ## Screenshot
 
 <p align="center">
-  <img src="assets/dashboard.png" alt="Dashboard with a live preview of the steering wheel, brake and accelerator" width="800">
+  <img src="assets/dashboard.png" alt="Dashboard with a preview of the steering wheel, brake and accelerator, shown with simulated data" width="800">
 </p>
-
-This picture uses simulated data. The update rate in a real car is lower.
 
 ## Download
 
-Get the installer for your system from the [latest release](https://github.com/NightMean/OBD2Joy/releases/latest).
+Get the installer from the [latest release](https://github.com/NightMean/OBD2Joy/releases/latest).
 
-| System | File |
-| --- | --- |
-| Windows 10/11 | `.exe` (recommended) or `.msi` |
-| Ubuntu 24.04 and newer | `.deb` |
-| Fedora and openSUSE | `.rpm` |
-| Other Linux systems | `.AppImage` |
-| macOS (Apple silicon and Intel) | `.dmg` |
+> [!IMPORTANT]
+> This is a beta. It was tested in a car only on Windows with a Škoda Octavia Mk3. The Linux and macOS versions have not been tested in a car. The Linux files may not start on systems older than Ubuntu 24.04, such as Ubuntu 22.04 or Debian 12.
 
-> [!NOTE]
-> This is a beta. It was tested in a car only on Windows with a Škoda Octavia Mk3. The Linux and macOS versions have not been tested in use. The Linux files are built on Ubuntu 24.04 and may not start on older systems such as Ubuntu 22.04 or Debian 12.
-
-**Windows first start:** The installer has no publisher certificate, so Windows can show **Windows protected your PC**. If you downloaded the file from this page, select **More info → Run anyway**.
-
-**macOS first start:** The app has no Apple Developer ID. Allow it under **System Settings → Privacy & Security** after the first start attempt.
-
-To update later, open **Settings → Check for Updates** and select **Install and restart**.
+> [!WARNING]
+> The app has no publisher certificate, so the first start needs an extra step.
+>
+> - **Windows:** If **Windows protected your PC** appears, select **More info → Run anyway**.
+> - **macOS:** After the first start attempt, allow the app under **System Settings → Privacy & Security**.
 
 ## Requirements and Compatibility
 
@@ -82,6 +72,14 @@ To update later, open **Settings → Check for Updates** and select **Install an
 
 [Map and test controls](guides/CONTROLS.md) explains presets, switches, gear selectors and remote play.
 
+## Supported OBD adapters
+
+| Adapter | Connection | Reported update rate |
+| --- | --- | --- |
+| Vgate iCar Pro Bluetooth 5.0 | Bluetooth (SPP) | 3.4–4.0 Hz on Windows |
+
+These adapters were tested with steering, accelerator and brake enabled. Other ELM327 or STN adapters with a serial port can work too.
+
 ## Supported vehicles
 
 | Vehicle | State |
@@ -91,14 +89,6 @@ To update later, open **Settings → Check for Updates** and select **Install an
 | Any other car with OBD-II | Accelerator only |
 
 [Supported vehicles](guides/VEHICLES.md) lists the inputs of each car and explains how to update, import or add one.
-
-## Supported OBD adapters
-
-| Adapter | Connection | Reported update rate |
-| --- | --- | --- |
-| Vgate iCar Pro Bluetooth 5.0 | Bluetooth (SPP) | 3.4–4.0 Hz on Windows |
-
-These adapters were tested with steering, accelerator and brake enabled. Other ELM327 or STN adapters with a serial port can work too.
 
 ## FAQ
 
@@ -130,7 +120,7 @@ Yes, but first check **Controls** for unsupported keys. Reassign or disable them
 
 ### How do I report an adapter or a problem?
 
-Let the preview settle and watch Hz for 30 seconds. Record the usual range, adapter model, connection, OS, app version, vehicle profile and enabled inputs. Include the steps to reproduce any failure. Remove VINs, device identifiers and personal information before sharing logs.
+Let the preview settle and watch Hz for 30 seconds. Record the usual range, adapter model, connection, OS, app version, vehicle profile and enabled inputs. Include the steps to reproduce any failure. **Logs → Copy Logs** contains no VIN or other data that identifies the car.
 
 ## Building from Source
 
