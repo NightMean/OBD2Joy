@@ -33,14 +33,16 @@ interface Props {
   onClose: () => void;
 }
 
-/** A small window beside a key. It waits for a new key as soon as the target is clear. */
+/** A small window beside a key. It stays open after each change and records a key only after a click on the box. */
 export function KeyPopup({ request, profile, controls, layout, telemetry, capabilities, onChange, onCalibrate, onCapture, onClose }: Props) {
   const { control, anchor } = request;
   const parts = partsOf(profile, control, layout);
-  const list = !request.part && parts.length > 1;
+  // The steering gets two parts when it switches from a stick to keys. Then both are listed.
+  const list = parts.length > 1 && !parts.some(p => p.key === request.part);
   const [chosen, setChosen] = useState<{ part: string; index: number } | undefined>(
     list ? undefined : { part: request.part ?? parts[0].key, index: request.index });
   const [issue, setIssue] = useState("");
+  const [recording, setRecording] = useState(false);
   const box = useRef<HTMLElement>(null);
 
   // The parts of the steering change when it switches between a stick and keys.
@@ -49,17 +51,15 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
   const steering = control.kind === "steering";
   const analog = profile.signals[control.signals[0]].kind === "analog";
   const gamepad = !!capabilities?.supports_gamepad;
-  // The virtual controller and the sent keys would answer for the user.
-  const listening = !!part && !telemetry.live && !(steering && part.modes.includes("bipolar_axis"));
-  const waitsForStick = !!part && !telemetry.live && !listening;
+  // While the output is on, the virtual controller and the sent keys would answer for the user.
+  const listening = recording && !!part && !telemetry.live;
 
   const finish = (next: BindingPreset) => {
     onChange(next);
+    setRecording(false);
     const changed = part && rulesFor(next, part)[chosen!.index];
     const shared = changed ? sharedWith(profile, controls, next, changed) : [];
-    if (shared.length) setIssue(t.alsoUsedBy(shared));
-    else if (list) { setIssue(""); setChosen(undefined); }
-    else onClose();
+    setIssue(shared.length ? t.alsoUsedBy(shared) : "");
   };
   const choose = (target: BindingTarget | null) => {
     if (!part) return;
@@ -68,20 +68,15 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
   };
 
   useCapture({
-    active: listening || waitsForStick, allowAxis: analog, capabilities,
-    onTarget: target => {
-      // One key cannot steer to both sides. The user chooses keys for left and right first.
-      if (waitsForStick && target.type !== "gamepad_axis") return;
-      choose(target);
-    },
-    onCancel: () => list ? setChosen(undefined) : onClose(),
+    active: listening, allowAxis: analog, capabilities,
+    onTarget: choose,
+    onCancel: () => setRecording(false),
     onUnsupported: code => setIssue(t.unsupportedKey(keyLabel(code))),
   });
-  const capturing = listening || waitsForStick;
   useEffect(() => {
-    onCapture(capturing);
+    onCapture(listening);
     return () => onCapture(false);
-  }, [capturing, onCapture]);
+  }, [listening, onCapture]);
 
   useEffect(() => {
     const onPointer = (e: PointerEvent) => {
@@ -115,8 +110,11 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
   };
   const axes = steering ? STICKS : [...TRIGGERS, ...STICKS];
   const usesKeys = steering && !part?.modes.includes("bipolar_axis");
-  const prompt = <div className="key-prompt" role="status">{telemetry.live ? t.stopToPress
-    : !steering ? t.pressKey : part?.modes[0] === "threshold_low" ? t.pressKeyLeft : t.pressKeyRight}</div>;
+  const key = rule?.target.type === "keyboard_key" ? targetLabel(rule.target) : undefined;
+  const recorder = <button type="button" className={`key-record${listening ? " on" : ""}`} aria-pressed={listening} disabled={telemetry.live}
+    onClick={() => { setIssue(""); setRecording(!recording); }}>
+    <span role="status">{telemetry.live ? t.stopToRecord : listening ? t.pressKey : key ? <><kbd className="cap">{key}</kbd>{t.recordAgain}</> : t.record}</span>
+  </button>;
   const buttons = gamepad && <div className="cap-grid">
     {(Object.keys(BUTTON_LABELS) as GamepadButton[]).map(button => cap({ type: "gamepad_button", button }, BUTTON_LABELS[button].replace("D-pad ", "")))}
   </div>;
@@ -131,7 +129,7 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
           return <li key={p.key}>
             <span>{p.label}</span>
             <KeyCap rule={first} name={`${control.name} ${p.label}`} open={part?.key === p.key} sent={!!first && isSent(profile, telemetry, first)}
-              onClick={() => { setIssue(""); setChosen({ part: p.key, index: 0 }); }}/>
+              onClick={() => { setIssue(""); setRecording(false); setChosen({ part: p.key, index: 0 }); }}/>
           </li>;
         })}
       </ul>}
@@ -145,10 +143,10 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
             onChange(steerWithKeys(layout, profile, part.signal, "KeyA", "KeyD"));
             setChosen({ part: `${part.signal}:left`, index: 0 });
           }}>{t.twoKeys("A", "D")}</button></div>
-        : <div className="key-group">{analog && <span>{t.keysOnOff}</span>}{prompt}{buttons}</div>)}
+        : <div className="key-group">{analog && <span>{t.keysOnOff}</span>}{recorder}{buttons}</div>)}
       {issue && <p role="alert" className="key-issue">{issue}</p>}
       <div className="key-actions">
-        {part && rule && <button type="button" className="btn btn-sm" onClick={() => choose(null)}><Trash2 size={15}/>{t.remove}</button>}
+        {part && rule && <button type="button" className="btn btn-sm" onClick={() => choose(null)}><Trash2 size={15}/>{t.clear}</button>}
         {onCalibrate && rule && isAxisRule(rule) && !telemetry.live &&
           <button type="button" className="btn btn-sm" onClick={() => onCalibrate(control)}><Ruler size={15}/>{calibrationText.open}</button>}
         <button type="button" className="btn btn-sm close" onClick={onClose}>{t.close}</button>

@@ -89,7 +89,7 @@ export const questions: Question[] = [
   },
   {
     topic: "controls", question: "Can I use another switch in the car?",
-    answer: "Yes, if the profile of your car has it. Select it in Controls and press a key. The key stays held while the switch is on.",
+    answer: "Yes, if the profile of your car has it. Select it in Controls and record a key. The key stays held while the switch is on.",
     link: "controls", words: "button lights wiper horn mute air conditioning",
   },
   {

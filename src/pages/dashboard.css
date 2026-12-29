@@ -130,7 +130,12 @@ button.cap.none:hover { color: var(--accent); }
 .key-popup h2, .calibrate h2 { font-size: 16px; font-weight: 600; }
 .key-group { display: grid; gap: 7px; }
 .key-group > span { font-weight: 600; font-size: 13px; }
-.key-prompt { height: 46px; display: grid; place-items: center; border: 1px dashed var(--accent); border-radius: 8px; background: var(--accent-soft); color: #fed7aa; font-weight: 600; }
+.key-record { height: 46px; border: 1px dashed #5a5f6e; border-radius: 8px; background: var(--bg); color: var(--muted); font: 600 14px var(--sans); cursor: pointer; }
+.key-record span { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.key-record:hover:enabled { border-color: var(--accent); color: var(--text); }
+.key-record.on { border-color: var(--accent); background: var(--accent-soft); color: #fed7aa; }
+.key-record:focus-visible { outline: none; border-color: var(--accent); }
+.key-record:disabled { cursor: default; }
 .cap-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .cap-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
 .cap-grid .cap { min-width: 0; padding: 0; }
