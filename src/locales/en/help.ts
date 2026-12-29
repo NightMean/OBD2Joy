@@ -82,7 +82,7 @@ export const questions: Question[] = [
   },
   {
     topic: "controls", question: "Can I turn the wheel less or press less?",
-    steps: ["Select Calibrate on the Dashboard, then the wheel or the pedals.", "For the wheel, set the angle for full steering, for example 90°.", "For the pedals, press each one fully and release it."],
+    steps: ["Select the wheel or a pedal on the Dashboard, then select Calibrate.", "For the wheel, turn it or type the angle for full steering, for example 90°.", "For the pedals, press each one fully and release it."],
     note: "The app saves this for each car. Keys have their own point in Controls.",
     link: "dashboard", words: "calibration sensitivity range degrees rotation brake weak 100%",
   },

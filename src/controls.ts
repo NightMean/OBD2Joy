@@ -169,9 +169,6 @@ export function sharedWith(profile: VehicleProfile, controls: Control[], layout:
   return controls.filter(c => c !== own && others.some(r => c.signals.includes(r.signal))).map(c => c.name);
 }
 
-/** What can be calibrated: only a stick or a trigger follows the full travel. */
-export function calibrationTargets(profile: VehicleProfile, layout: BindingPreset) {
-  const axis = (c: Control) => layout.bindings.some(r => r.enabled && r.signal === c.id && isAxisRule(r) && bindingAvailable(profile, r));
-  const controls = controlsOf(profile).filter(axis);
-  return { wheel: controls.some(c => c.kind === "steering"), pedals: controls.filter(c => c.kind === "pedal") };
-}
+/** Whether a stick or a trigger follows the full travel of the control. Keys use no calibration. */
+export const followsTravel = (profile: VehicleProfile, layout: BindingPreset, control: Control) =>
+  layout.bindings.some(r => r.enabled && r.signal === control.id && isAxisRule(r) && bindingAvailable(profile, r));

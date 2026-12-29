@@ -14,9 +14,8 @@ import { Rail, type Page } from "./components/Rail";
 import { TopBar } from "./components/TopBar";
 import { DashboardPage } from "./pages/DashboardPage";
 import type { CalibrationTarget } from "./components/Calibrate";
-import { calibrationTargets } from "./controls";
 import { VehicleSetup } from "./components/VehicleSetup";
-import { CalibrateMenu, PressAButton } from "./components/DashboardActions";
+import { PressAButton } from "./components/PressAButton";
 import { usePressA } from "./pressA";
 import { usePreferences } from "./preferences";
 import { usePlayTime } from "./playTime";
@@ -291,7 +290,6 @@ export default function App() {
     b.enabled && b.target.type !== "keyboard_key" && bindingAvailable(activeProfile, b));
   const playTime = usePlayTime(telemetry.live);
   const pressA = usePressA(telemetry.live && usesController, preferences.pressADelay, () => void runCommand(api.triggerTapA));
-  const canCalibrate = activeProfile && activePreset && !telemetry.live ? calibrationTargets(activeProfile, activePreset) : undefined;
 
   // The window belongs to one page.
   useEffect(() => setCalibrating(undefined), [tab]);
@@ -365,8 +363,6 @@ export default function App() {
           onStop={() => { playTime.userStops(); void runCommand(() => api.setSessionDryRun(true)); }}
           onDisconnect={handleDisconnect}>
           {tab === "dashboard" && (telemetry.running || (detection && activeProfile)) && <LayoutMenu layouts={layouts}/>}
-          {tab === "dashboard" && telemetry.running && canCalibrate &&
-            <CalibrateMenu wheel={canCalibrate.wheel} pedals={canCalibrate.pedals.length > 0} onSelect={setCalibrating}/>}
           {telemetry.live && usesController && <PressAButton disabled={pressA.waiting} onClick={pressA.start}/>}
         </TopBar>
 

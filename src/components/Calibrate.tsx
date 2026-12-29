@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { pedalRange, STEERING_LIMITS, travel, type Calibration, type Range } from "../calibration";
-import { calibrationTargets, type Control } from "../controls";
+import { controlsOf, followsTravel, type Control } from "../controls";
 import { calibration as t } from "../locales/en/calibration";
 import type { BindingPreset, TelemetrySnapshot, VehicleProfile } from "../types";
 
@@ -124,5 +124,5 @@ export function CalibrationWindow({ target, profile, layout, telemetry, saved, o
   if (!open) return null;
   const props = { profile, signals: telemetry.signals, saved, onSave, onClose };
   return target === "wheel" ? <CalibrateWheel {...props}/>
-    : <CalibratePedals {...props} pedals={calibrationTargets(profile, layout).pedals}/>;
+    : <CalibratePedals {...props} pedals={controlsOf(profile).filter(c => c.kind === "pedal" && followsTravel(profile, layout, c))}/>;
 }

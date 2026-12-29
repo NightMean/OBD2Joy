@@ -1,7 +1,5 @@
 export const calibration = {
   open: "Calibrate",
-  wheel: "Wheel",
-  pedals: "Pedals",
   wheelTitle: "Calibrate wheel",
   wheelText: "Turn the wheel as far as you want to turn it in the game, then let it go. You can also type the angle.",
   angle: "Angle for full steering",
