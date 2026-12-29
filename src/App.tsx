@@ -19,6 +19,8 @@ import { VehicleSetup } from "./components/VehicleSetup";
 import { CalibrateMenu, PressAButton } from "./components/DashboardActions";
 import { usePressA } from "./pressA";
 import { usePreferences } from "./preferences";
+import { usePlayTime } from "./playTime";
+import { SupportPrompt } from "./components/SupportPrompt";
 import { ControlsPage } from "./pages/ControlsPage";
 import { VehiclesPage } from "./pages/VehiclesPage";
 import { discovery } from "./locales/en/discovery";
@@ -288,6 +290,7 @@ export default function App() {
 
   const usesController = !!activeProfile && !!activePreset?.bindings.some(b =>
     b.enabled && b.target.type !== "keyboard_key" && bindingAvailable(activeProfile, b));
+  const playTime = usePlayTime(telemetry.live);
   const pressA = usePressA(telemetry.live && usesController, preferences.pressADelay, () => void runCommand(api.triggerTapA));
   const canCalibrate = activeProfile && activePreset && !telemetry.live ? calibrationTargets(activeProfile, activePreset) : undefined;
 
@@ -298,6 +301,7 @@ export default function App() {
   useEffect(() => setCommandError(""), [connecting]);
 
   const handleDisconnect = () => runCommand(async () => {
+    playTime.userStops();
     await api.stopSession();
     setDetection(null);
   });
@@ -359,7 +363,7 @@ export default function App() {
         <TopBar car={activeProfile ? `${activeProfile.meta.make} ${activeProfile.meta.model}` : frame.noCar}
           telemetry={telemetry} notice={pressA.notice} canEnable={!blocked && !capturing}
           onEnable={() => runCommand(() => api.setSessionDryRun(false))}
-          onStop={() => runCommand(() => api.setSessionDryRun(true))}
+          onStop={() => { playTime.userStops(); void runCommand(() => api.setSessionDryRun(true)); }}
           onDisconnect={handleDisconnect}>
           {tab === "dashboard" && (telemetry.running || (detection && activeProfile)) && <LayoutMenu layouts={layouts}/>}
           {tab === "dashboard" && telemetry.running && canCalibrate &&
@@ -442,6 +446,7 @@ export default function App() {
           )}
         </main>
       </div>
+      {playTime.hours !== undefined && <SupportPrompt hours={playTime.hours} onLater={playTime.close} onNever={playTime.never}/>}
     </div>
   );
 }

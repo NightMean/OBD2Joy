@@ -1,0 +1,12 @@
+.dialog.support-prompt { width: min(620px, 92vw); padding: 0; overflow: hidden; }
+.dialog.support-prompt[open] { display: grid; grid-template-columns: 210px minmax(0, 1fr); }
+.support-hours { display: flex; flex-direction: column; padding: 20px; background: linear-gradient(160deg, #c2410c, #7c2d12); color: #fff; }
+.support-hours img { width: 64px; height: 64px; margin-bottom: auto; }
+.support-hours b { font-size: 34px; font-weight: 700; line-height: 1.1; }
+.support-hours span { color: #ffedd5; }
+.support-ask { display: grid; gap: 14px; padding: 20px 22px; }
+.support-options, .support-options .support-links { display: grid; gap: 8px; }
+.support-options .btn { width: 100%; height: 46px; justify-content: flex-start; gap: 12px; padding: 0 14px; }
+.support-answer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.support-never { padding: 8px 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.support-never:hover { color: var(--text); }
