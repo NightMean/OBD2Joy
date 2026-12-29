@@ -1,5 +1,7 @@
 export const calibration = {
   open: "Calibrate",
+  onlyAxis: "Calibration is only for a stick or trigger.",
+  stopFirst: "Stop the output to calibrate.",
   wheelTitle: "Calibrate wheel",
   wheelText: "Turn the wheel as far as you want to turn it in the game, then let it go. You can also type the angle.",
   angle: "Angle for full steering",

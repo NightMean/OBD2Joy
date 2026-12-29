@@ -27,7 +27,7 @@ The [page of your car](VEHICLES.md) and the text below a control explain special
 
 ## Calibrate the steering and pedals
 
-On the **Dashboard**, select the wheel or a pedal, then select **Calibrate**. The game output must be off.
+On the **Dashboard**, select the wheel or a pedal, then select **Calibrate**. The control must follow a stick or trigger, and the game output must be off.
 
 - **Wheel:** Set the angle that gives full steering in the game. The default is 180° to each side for most cars. With 90°, a quarter turn is enough. Turn the wheel to this angle and let it go, or type the angle. Then select **Use this angle**. A smaller angle needs less turning but makes the steering more sensitive.
 - **Pedals:** Press each pedal fully, then release it. This travel becomes 0 to 100%. A pedal that you do not press keeps its range.

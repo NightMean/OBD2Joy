@@ -151,6 +151,7 @@ button.cap.none:hover { color: var(--accent); }
 .key-list button[aria-pressed="true"] .cap { border-color: var(--accent); }
 .key-issue { color: #fde68a; font-size: 13px; }
 .key-actions { display: flex; gap: 6px; }
+.key-why { margin-top: -4px; color: var(--muted); font-size: 13px; }
 .key-actions .btn { padding: 0 10px; }
 .key-actions .close { margin-left: auto; }
 

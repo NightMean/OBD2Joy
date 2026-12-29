@@ -114,6 +114,9 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
     onClick={() => { setIssue(""); setRecording(!recording); }}>
     <span role="status">{telemetry.live ? t.stopToRecord : listening ? t.pressKey : key ? <><kbd className="cap">{key}</kbd>{t.recordAgain}</> : t.record}</span>
   </button>;
+  const canCalibrate = !!onCalibrate && analog && control.kind !== "other";
+  const whyNot = !canCalibrate ? undefined : telemetry.live ? calibrationText.stopFirst : rule && isAxisRule(rule) ? undefined : calibrationText.onlyAxis;
+
   const title = part && parts.length > 1 && !list && !steering ? `${control.name}, ${part.label}` : control.name;
   return (
     <section ref={box} className={`key-popup${list ? " wide" : ""}`} role="dialog" aria-label={title}>
@@ -153,10 +156,11 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
       </div>
       <div className="key-actions">
         {part && rule && <button type="button" className="btn btn-sm" onClick={() => choose(null)}><Trash2 size={15}/>{t.clear}</button>}
-        {onCalibrate && rule && isAxisRule(rule) && !telemetry.live &&
-          <button type="button" className="btn btn-sm" onClick={() => onCalibrate(control)}><Ruler size={15}/>{calibrationText.open}</button>}
+        {canCalibrate &&
+          <button type="button" className="btn btn-sm" disabled={!!whyNot} aria-describedby={whyNot && "why-not"} onClick={() => onCalibrate!(control)}><Ruler size={15}/>{calibrationText.open}</button>}
         <button type="button" className="btn btn-sm close" onClick={onClose}>{t.close}</button>
       </div>
+      {whyNot && <p id="why-not" className="key-why">{whyNot}</p>}
     </section>
   );
 }
