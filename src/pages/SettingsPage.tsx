@@ -1,153 +1,114 @@
-import { settings } from "../locales/en/settings";
-import { useState } from "react";
-import { RefreshCw, Copy, Check, ExternalLink } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Check, Copy, Download, ExternalLink, Heart, RefreshCw } from "lucide-react";
+import { api } from "../api";
 import type { AppUpdate } from "../appUpdate";
-import type { AppBuildInfo, PrerequisiteItem } from "../types";
+import { SupportLinks } from "../components/SupportLinks";
+import { Toggle } from "../components/Toggle";
+import { settings as t } from "../locales/en/settings";
+import { support } from "../locales/en/support";
+import { PRESS_A_DELAYS, type Preferences } from "../preferences";
+import type { AppBuildInfo, PlatformCapabilities, PrerequisiteItem, StartupSettings } from "../types";
+import "./controls.css";
+import "./settings.css";
 
 interface Props {
   update: AppUpdate;
-  developer: boolean;
-  onDeveloperChange: (enabled: boolean) => void;
   buildInfo: AppBuildInfo | null;
   prerequisites: PrerequisiteItem[];
+  capabilities: PlatformCapabilities | null;
+  preferences: Preferences;
+  onPreferences: (patch: Partial<Preferences>) => void;
+  developer: boolean;
+  onDeveloper: (on: boolean) => void;
 }
 
-export function SettingsPage({ update, buildInfo, prerequisites, developer, onDeveloperChange }: Props) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="settings-section"><h2>{title}</h2><div>{children}</div></section>;
+}
+
+function Row({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
+  return <div className="setting-row"><div><b>{title}</b>{hint && <span>{hint}</span>}</div><div>{children}</div></div>;
+}
+
+/** The names of the system requirements, by the ID that the backend reports. */
+const REQUIREMENTS: Record<string, { name: string; missing: string; text: string }> = {
+  vigembus: { name: t.driver, missing: t.driverMissing, text: t.driverMissingText },
+  linux_uinput: { name: t.inputAccess, missing: t.inputMissing, text: t.inputMissingText },
+  macos_accessibility: { name: t.keyAccess, missing: t.keyAccess, text: t.keyAccessText },
+};
+
+export function SettingsPage({ update, buildInfo, prerequisites, capabilities, preferences, onPreferences, developer, onDeveloper }: Props) {
   const [copied, setCopied] = useState(false);
+  const [startup, setStartup] = useState<StartupSettings>();
+  const [startupError, setStartupError] = useState("");
 
-  const versionStr = buildInfo ? `v${buildInfo.version}` : "v0.1.0";
-  const commitStr = buildInfo?.git_commit ?? "local";
-  const platformStr = buildInfo ? `${buildInfo.os} / ${buildInfo.arch}` : "desktop";
-  const identityText = `OBD2Joy ${versionStr} (${commitStr}) — ${platformStr}`;
+  useEffect(() => { api.getStartup().then(setStartup, e => setStartupError(t.startupUnknown(String(e)))); }, []);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
 
-  const handleCopy = async () => {
-    await navigator.clipboard?.writeText(identityText);
+  const copyBuild = async () => {
+    if (!buildInfo) return;
+    await navigator.clipboard.writeText(`OBD2Joy ${buildInfo.version} (${buildInfo.git_commit}), ${buildInfo.os} ${buildInfo.arch}`);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+  };
+  /** The computer owns these settings, so read them again after each change. */
+  const changeStartup = async (change: Promise<void>) => {
+    setStartupError("");
+    try {
+      await change;
+    } catch (e) {
+      setStartupError(t.startupFailed(String(e)));
+    }
+    await api.getStartup().then(setStartup, e => setStartupError(t.startupUnknown(String(e))));
   };
 
-  return (
-    <>
-      <div className="card">
-        <div className="settings-update-row">
-          <div>
-            <div className="card-title" style={{ marginBottom: 4 }}>
-              Application Updates
-            </div>
-            <div className="muted">
-              {update.status ?? "Check for newer releases."}
-            </div>
-          </div>
-          <button
-            className="btn btn-primary"
-            style={{ minWidth: 170 }}
-            disabled={update.busy}
-            onClick={update.run}
-          >
-            <RefreshCw size={15} />
-            {update.available ? settings.install : settings.check}
+  const known = prerequisites.filter(p => REQUIREMENTS[p.id]);
+  return <section className="card settings">
+    <div className="settings-rows">
+      {known.filter(p => p.status === "missing").map(p => <div key={p.id} role="alert" className="settings-missing">
+        <div><b>{REQUIREMENTS[p.id].missing}</b><span>{REQUIREMENTS[p.id].text}</span></div>
+        {p.action_url && <a className="btn btn-primary" href={p.action_url} target="_blank" rel="noreferrer"><Download size={17}/>{t.installDriver}</a>}
+      </div>)}
+      {startupError && <div role="alert" className="alert err">{startupError}</div>}
+
+      <Section title={t.updates}>
+        <Row title={buildInfo ? t.version(buildInfo.version) : ""} hint={update.status && <span role="status">{update.status}</span>}>
+          <button type="button" className="btn btn-sm" onClick={copyBuild}>{copied ? <Check size={16}/> : <Copy size={16}/>}{copied ? t.copied : t.copyBuild}</button>
+          <a className="btn btn-sm" href="https://github.com/NightMean/OBD2Joy" target="_blank" rel="noreferrer"><ExternalLink size={16}/>{t.source}</a>
+          <button type="button" className={`btn btn-sm${update.available ? " btn-primary" : ""}`} disabled={update.busy} onClick={update.run}>
+            {update.available ? <Download size={16}/> : <RefreshCw size={16}/>}{update.available ? t.install : t.check}
           </button>
-        </div>
-      </div>
+        </Row>
+        <Row title={t.checkOnOpen}><Toggle label={t.checkOnOpen} on={preferences.checkForUpdates} onChange={checkForUpdates => onPreferences({ checkForUpdates })}/></Row>
+      </Section>
 
-      <div className="card">
-        <label className="settings-update-row" style={{ cursor: "pointer" }}>
-          <span>
-            <strong className="card-title" style={{ display: "block", marginBottom: 4 }}>{settings.developer}</strong>
-            <span className="muted">{settings.developerInfo}</span>
-          </span>
-          <input type="checkbox" aria-label={settings.developer} checked={developer}
-            onChange={event => onDeveloperChange(event.target.checked)} />
-        </label>
-      </div>
+      <Section title={t.startup}>
+        <Row title={t.signIn}><Toggle label={t.signIn} on={!!startup?.sign_in} disabled={!startup} onChange={on => changeStartup(api.setStartAtSignIn(on))}/></Row>
+        <Row title={t.minimized}><Toggle label={t.minimized} on={!!startup?.minimized} disabled={!startup} onChange={on => changeStartup(api.setStartMinimized(on))}/></Row>
+        <Row title={t.connect} hint={t.connectHint}><Toggle label={t.connect} on={preferences.connect} onChange={connect => onPreferences({ connect })}/></Row>
+      </Section>
 
-      <div className="card">
-        <div className="card-header">
-          <div className="row" style={{ gap: 10 }}>
-            <div className="brand-mark">2J</div>
-            <div>
-              <div className="card-title">About OBD2Joy</div>
-              <div className="muted">Universal OBD-II / UDS / CAN game controller bridge</div>
-            </div>
-          </div>
-          <button className="btn btn-sm" onClick={handleCopy}>
-            {copied ? <Check size={13} /> : <Copy size={13} />}
-            {copied ? "Copied" : "Copy Build Info"}
-          </button>
-        </div>
+      {(capabilities?.supports_gamepad || known.some(p => p.status !== "missing")) && <Section title={t.output}>
+        {known.filter(p => p.status !== "missing").map(p => {
+          const ready = p.status === "ready";
+          return <Row key={p.id} title={REQUIREMENTS[p.id].name} hint={ready ? undefined : REQUIREMENTS[p.id].text}>
+            <span className={`setting-state${ready ? " ready" : ""}`}>{!ready ? t.notAllowed : p.id === "vigembus" ? t.installed : t.allowed}</span>
+          </Row>;
+        })}
+        {capabilities?.supports_gamepad && <Row title={t.pressADelay} hint={t.pressADelayHint}>
+          <select aria-label={t.pressADelay} value={preferences.pressADelay} onChange={e => onPreferences({ pressADelay: Number(e.target.value) })}>
+            {PRESS_A_DELAYS.map(s => <option key={s} value={s}>{t.seconds(s)}</option>)}
+          </select>
+        </Row>}
+      </Section>}
 
-        <div className="kv-grid">
-          <div className="kv-item">
-            <span className="kv-label">Version</span>
-            <span className="kv-value mono">{versionStr}</span>
-          </div>
-          <div className="kv-item">
-            <span className="kv-label">Build Commit</span>
-            <span className="kv-value mono">{commitStr}</span>
-          </div>
-          <div className="kv-item">
-            <span className="kv-label">Platform</span>
-            <span className="kv-value mono">{platformStr}</span>
-          </div>
-          <div className="kv-item">
-            <span className="kv-label">Repository</span>
-            <a
-              className="kv-value mono"
-              href="https://github.com/NightMean/OBD2Joy"
-              target="_blank"
-              rel="noreferrer"
-            >
-              NightMean/OBD2Joy
-            </a>
-          </div>
-        </div>
-      </div>
-
-      {prerequisites.length > 0 && (
-        <div className="card">
-          <div className="card-header">
-            <div className="card-title">Driver Status</div>
-          </div>
-          <div className="prereq-list">
-            {prerequisites.map((item) => (
-              <div key={item.id} className="prereq-row">
-                <div className="prereq-info">
-                  <div className="row" style={{ gap: 8 }}>
-                    <strong style={{ fontSize: 13 }}>{item.name}</strong>
-                    <span
-                      className={`badge ${
-                        item.status === "ready"
-                          ? "verified"
-                          : item.status === "missing"
-                          ? "missing"
-                          : "generic"
-                      }`}
-                    >
-                      {item.status === "ready"
-                        ? "Installed"
-                        : item.status === "missing"
-                        ? "Not Installed"
-                        : item.required_for}
-                    </span>
-                  </div>
-                  <span className="muted">{item.detail}</span>
-                </div>
-                {item.action_url && (
-                  <a
-                    href={item.action_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn btn-sm btn-primary"
-                  >
-                    <ExternalLink size={13} />
-                    {item.action_label ?? "Download"}
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </>
-  );
+      <Section title={t.advanced}>
+        <Row title={t.developer} hint={t.developerHint}><Toggle label={t.developer} on={developer} onChange={onDeveloper}/></Row>
+      </Section>
+    </div>
+    <footer><div className="settings-support"><Heart size={20}/><b>{support.title}</b><SupportLinks/></div></footer>
+  </section>;
 }

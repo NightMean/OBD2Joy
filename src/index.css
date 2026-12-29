@@ -93,6 +93,8 @@ code {
 }
 .rail-item:hover { background: var(--surface-elevated); color: var(--text); }
 .rail-item[aria-current] { background: var(--accent-soft); border-color: var(--accent-border); color: #fed7aa; font-weight: 600; }
+.rail-dot { position: absolute; top: 9px; left: calc(50% + 9px); width: 10px; height: 10px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); }
+
 .rail-count {
   position: absolute;
   top: 6px;
@@ -621,60 +623,6 @@ select:disabled {
   cursor: pointer;
 }
 
-.prereq-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.prereq-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  flex-wrap: wrap;
-}
-
-.prereq-info {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  flex: 1;
-}
-
-.kv-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.kv-item {
-  padding: 11px 13px;
-  border-radius: 8px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.kv-label {
-  font-size: 11px;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.kv-value {
-  font-size: 13px;
-  font-weight: 600;
-}
-
 .log-console {
   flex: 1;
   background: var(--bg);
@@ -719,13 +667,6 @@ select:disabled {
 }
 
 /* Controls Keybinding Studio (Master-Detail) */
-.settings-update-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
 
 .setup { max-width: 650px; gap: 20px; }
 .setup h1 { font-size: 24px; line-height: 1.25; letter-spacing: -.025em; }

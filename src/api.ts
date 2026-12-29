@@ -12,6 +12,7 @@ import type {
   ProfileSyncReport,
   SerialPortInfo,
   SnifferDiffEvent,
+  StartupSettings,
   TelemetrySnapshot,
   VehicleProfile,
 } from "./types";
@@ -33,6 +34,9 @@ export const api = {
   getBuildInfo: () => invoke<AppBuildInfo>("get_build_info"),
   getPlatformCapabilities: () => invoke<PlatformCapabilities>("get_platform_capabilities"),
   getPrerequisites: () => invoke<PrerequisiteItem[]>("get_prerequisites"),
+  getStartup: () => invoke<StartupSettings>("get_startup"),
+  setStartAtSignIn: (on: boolean) => invoke<void>("set_start_at_sign_in", { on }),
+  setStartMinimized: (on: boolean) => invoke<void>("set_start_minimized", { on }),
   getLogs: () => invoke<AppLogEntry[]>("get_logs"),
   clearLogs: () => invoke<void>("clear_logs"),
   listProfiles: () => invoke<LoadedProfile[]>("list_profiles"),

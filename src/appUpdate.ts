@@ -9,6 +9,8 @@ export interface AppUpdate {
   busy: boolean;
   available: boolean;
   run: () => Promise<void>;
+  /** Checks in the background. A failed check shows no message, because the user did not ask for it. */
+  checkQuietly: () => Promise<void>;
 }
 
 /** Checks for an update, then installs it. Use it in the application shell: a download must
@@ -17,6 +19,17 @@ export function useAppUpdate(): AppUpdate {
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [update, setUpdate] = useState<Update | null>(null);
+
+  const checkQuietly = async () => {
+    try {
+      const found = await check({ timeout: 15000 });
+      if (!found) return;
+      setUpdate(found);
+      setStatus(settings.available(found.version));
+    } catch (e) {
+      console.error("App update check failed", e);
+    }
+  };
 
   const run = async () => {
     setBusy(true);
@@ -42,5 +55,5 @@ export function useAppUpdate(): AppUpdate {
     }
   };
 
-  return { status, busy, available: !!update, run };
+  return { status, busy, available: !!update, run, checkQuietly };
 }

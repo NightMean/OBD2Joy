@@ -10,6 +10,7 @@ export const connection = {
   incoming: "This port waits for incoming connections. Pair the adapter in Windows, select Refresh and choose its outgoing port.",
   checking: "Checking the adapter and reading vehicle data…",
   delayed: "Still connecting. Check the adapter’s power and close other diagnostic apps.",
+  lastAdapterMissing: (port: string) => `The last adapter (${port}) is not connected. Connect it, then select Refresh.`,
   missing: "No reply during scan",
   partial: "A missed reply can be temporary. Select Test controls to check the live readings.",
 };

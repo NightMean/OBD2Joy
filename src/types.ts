@@ -192,6 +192,11 @@ export interface PrerequisiteItem {
   required_for: string;
 }
 
+export interface StartupSettings {
+  sign_in: boolean;
+  minimized: boolean;
+}
+
 export type LogLevel = "info" | "warn" | "error";
 
 export interface AppLogEntry {

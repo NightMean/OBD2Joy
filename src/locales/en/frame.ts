@@ -7,6 +7,7 @@ export const frame = {
   help: "Help",
   developer: "Developer",
   errors: (count: number) => `${count} ${count === 1 ? "error" : "errors"}`,
+  update: "New version available",
   noCar: "No car",
   notConnected: "Not connected",
   preview: "Preview only",

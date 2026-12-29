@@ -18,6 +18,7 @@ import { calibrationTargets } from "./controls";
 import { VehicleSetup } from "./components/VehicleSetup";
 import { CalibrateMenu, PressAButton } from "./components/DashboardActions";
 import { usePressA } from "./pressA";
+import { usePreferences } from "./preferences";
 import { ControlsPage } from "./pages/ControlsPage";
 import { VehiclesPage } from "./pages/VehiclesPage";
 import { discovery } from "./locales/en/discovery";
@@ -58,6 +59,8 @@ const EMPTY_TELEMETRY: TelemetrySnapshot = {
 
 export default function App() {
   const [developer, setDeveloper] = useState(() => localStorage.getItem("obd2joy.developer") === "on");
+  const [preferences, changePreferences] = usePreferences();
+  const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<Page>("dashboard");
   const [helpSection, setHelpSection] = useState<HelpSection>("faq");
   const [buildInfo, setBuildInfo] = useState<AppBuildInfo | null>(null);
@@ -126,12 +129,15 @@ export default function App() {
   useEffect(() => {
     api.getBuildInfo().then(setBuildInfo).catch(() => {});
     const profilesLoaded = loadProfiles();
-    refreshPorts();
+    const portsLoaded = refreshPorts();
     const setupLoaded = Promise.all([loadLayouts(), api.getPlatformCapabilities(), api.getPrerequisites()])
       .then(([, caps, required]) => {
         setCapabilities(caps);
         setPrerequisites(required);
       }).catch(e => setTelemetry(prev => ({ ...prev, error: String(e) })));
+
+    if (preferences.checkForUpdates) void appUpdate.checkQuietly();
+    void Promise.all([profilesLoaded, portsLoaded, setupLoaded]).then(() => setLoaded(true));
 
     let unlistenTelemetry: (() => void) | undefined;
     let unlistenLog: (() => void) | undefined;
@@ -250,6 +256,20 @@ export default function App() {
     }
   };
 
+  // Starts only a preview. The user turns on game output.
+  useEffect(() => {
+    const saved = lastSetup();
+    if (!loaded || !preferences.connect || !saved || connecting || detection || telemetry.running) return;
+    if (!ports.some(p => p.name === saved.port)) {
+      setTelemetry(prev => ({ ...prev, error: connection.lastAdapterMissing(saved.port) }));
+    } else if (profiles.some(p => p.profile.id === saved.profile)) {
+      setSelectedProfileId(saved.profile);
+      void handleConfirmAndStart(saved.profile);
+    } else {
+      void handleScanVehicle();
+    }
+  }, [loaded]);
+
   const runCommand = async (command: () => Promise<void>) => {
     setCommandError("");
     try {
@@ -268,7 +288,7 @@ export default function App() {
 
   const usesController = !!activeProfile && !!activePreset?.bindings.some(b =>
     b.enabled && b.target.type !== "keyboard_key" && bindingAvailable(activeProfile, b));
-  const pressA = usePressA(telemetry.live && usesController, 3, () => void runCommand(api.triggerTapA));
+  const pressA = usePressA(telemetry.live && usesController, preferences.pressADelay, () => void runCommand(api.triggerTapA));
   const canCalibrate = activeProfile && activePreset && !telemetry.live ? calibrationTargets(activeProfile, activePreset) : undefined;
 
   // The window belongs to one page.
@@ -333,7 +353,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Rail page={tab} developer={developer} errors={errorLogCount} onOpen={setTab}/>
+      <Rail page={tab} developer={developer} errors={errorLogCount} update={appUpdate.available} onOpen={setTab}/>
 
       <div className="main-area">
         <TopBar car={activeProfile ? `${activeProfile.meta.make} ${activeProfile.meta.model}` : frame.noCar}
@@ -347,7 +367,7 @@ export default function App() {
           {telemetry.live && usesController && <PressAButton disabled={pressA.waiting} onClick={pressA.start}/>}
         </TopBar>
 
-        <main className={`page-scroll${(tab === "dashboard" && telemetry.running) || tab === "controls" || tab === "vehicles" ? " wide" : ""}`}>
+        <main className={`page-scroll${(tab === "dashboard" && telemetry.running) || ["controls", "vehicles", "settings"].includes(tab) ? " wide" : ""}`}>
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
           {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
           {layouts.saveFailed && <div role="alert" className="alert err">{layoutText.saveFailed}
@@ -413,11 +433,12 @@ export default function App() {
           ))}
 
           {tab === "settings" && (
-            <SettingsPage update={appUpdate} buildInfo={buildInfo} prerequisites={prerequisites}
-              developer={developer} onDeveloperChange={value => {
+            <SettingsPage update={appUpdate} buildInfo={buildInfo} prerequisites={prerequisites} capabilities={capabilities}
+              preferences={preferences} onPreferences={changePreferences}
+              developer={developer} onDeveloper={value => {
                 localStorage.setItem("obd2joy.developer", value ? "on" : "off");
                 setDeveloper(value);
-              }} />
+              }}/>
           )}
         </main>
       </div>

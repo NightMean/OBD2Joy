@@ -8,15 +8,17 @@ interface Props {
   page: Page;
   developer: boolean;
   errors: number;
+  update: boolean;
   onOpen: (page: Page) => void;
 }
 
-export function Rail({ page, developer, errors, onOpen }: Props) {
+export function Rail({ page, developer, errors, update, onOpen }: Props) {
   const item = (id: Page, Icon: LucideIcon) => (
     <button key={id} type="button" className="rail-item" aria-current={page === id ? "page" : undefined} onClick={() => onOpen(id)}>
       <Icon size={22}/>
       <span>{t[id]}</span>
       {id === "logs" && errors > 0 && <span className="rail-count" aria-label={t.errors(errors)}>{errors > 99 ? "99+" : errors}</span>}
+      {id === "settings" && update && <span className="rail-dot" role="img" aria-label={t.update}/>}
     </button>
   );
   return (

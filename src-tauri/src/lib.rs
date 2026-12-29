@@ -4,6 +4,7 @@ pub mod mapping;
 pub mod output;
 mod layouts;
 mod self_test;
+mod startup;
 mod storage;
 pub mod sync;
 pub mod transport;
@@ -424,9 +425,14 @@ pub fn run() {
             catalog: Mutex::new(()),
             self_test,
         })
+        .setup(|app| {
+            startup::show_window(app.handle());
+            Ok(())
+        })
         .on_page_load(|webview, payload| self_test::on_page_load(webview, payload.event()))
         // Tauri denies new windows. The plugin sends target="_blank" links to the default browser.
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
@@ -436,6 +442,9 @@ pub fn run() {
             get_logs,
             clear_logs,
             list_profiles,
+            startup::get_startup,
+            startup::set_start_at_sign_in,
+            startup::set_start_minimized,
             layouts::list_layouts,
             layouts::create_layout,
             layouts::save_layout,
