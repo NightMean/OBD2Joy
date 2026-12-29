@@ -9,7 +9,7 @@ import { lastSetup, previewIssue, rememberSetup } from "./setup";
 import { calibrated, loadCalibrations, saveCalibrations, type Calibration } from "./calibration";
 import { frame } from "./locales/en/frame";
 import { connection } from "./locales/en/connection";
-import { HelpPage, type HelpSection } from "./pages/HelpPage";
+import { HelpPage } from "./pages/HelpPage";
 import { Rail, type Page } from "./components/Rail";
 import { TopBar } from "./components/TopBar";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -64,7 +64,6 @@ export default function App() {
   const [preferences, changePreferences] = usePreferences();
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<Page>("dashboard");
-  const [helpSection, setHelpSection] = useState<HelpSection>("faq");
   const [buildInfo, setBuildInfo] = useState<AppBuildInfo | null>(null);
   const [capabilities, setCapabilities] = useState<PlatformCapabilities | null>(null);
   const [prerequisites, setPrerequisites] = useState<PrerequisiteItem[]>([]);
@@ -371,7 +370,7 @@ export default function App() {
           {telemetry.live && usesController && <PressAButton disabled={pressA.waiting} onClick={pressA.start}/>}
         </TopBar>
 
-        <main className={`page-scroll${(tab === "dashboard" && telemetry.running) || ["controls", "vehicles", "settings"].includes(tab) ? " wide" : ""}`}>
+        <main className={`page-scroll${(tab === "dashboard" && telemetry.running) || ["controls", "vehicles", "settings", "logs", "help"].includes(tab) ? " wide" : ""}`}>
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
           {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
           {layouts.saveFailed && <div role="alert" className="alert err">{layoutText.saveFailed}
@@ -422,7 +421,7 @@ export default function App() {
               onUpdate={handleSyncProfiles} onAdd={handleImportProfileJson} onRemove={handleRemoveUserProfile}/>
           )}
 
-          {tab === "help" && <HelpPage section={helpSection} onSelect={setHelpSection} />}
+          {tab === "help" && <HelpPage onOpen={setTab}/>}
 
           {tab === "logs" && <LogsPage logs={logs} onClear={handleClearLogs} />}
 

@@ -1,0 +1,16 @@
+.logs.card { flex: 1; min-height: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.logs header { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+.log-levels { display: flex; margin-right: auto; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
+.log-levels button { height: 36px; padding: 0 14px; border: 0; background: none; color: var(--muted); font: 600 14px var(--sans); cursor: pointer; }
+.log-levels button:hover { color: var(--text); }
+.log-levels button[aria-pressed="true"] { background: var(--surface-hover); color: var(--text); }
+.log-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; font-size: 14px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.log-list > div { display: grid; grid-template-columns: 68px 66px 112px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 8px 16px; }
+.log-list > div:nth-child(even) { background: rgb(255 255 255 / 2%); }
+.log-list time, .log-list span, .log-list b { color: var(--muted); }
+.log-list time { font-variant-numeric: tabular-nums; }
+.log-list b { font-weight: 600; }
+.log-list p { overflow-wrap: anywhere; }
+.log-list > .muted { padding: 10px 16px; }
+.log-list .warn b { color: #fbbf24; }
+.log-list .error b, .log-list .error p { color: #f87171; }

@@ -1,161 +1,63 @@
-import { memo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { searchTerms } from "../search";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { adapterReports } from "../adapterReports";
-import { help, questions } from "../locales/en/help";
+import type { Page } from "../components/Rail";
+import { help as t, questions, type Question, type Topic } from "../locales/en/help";
+import { searchTerms } from "../search";
+import "./help.css";
 
-const sections = ["faq", "adapters"] as const;
-export type HelpSection = typeof sections[number];
+const TOPICS = Object.keys(t.topics) as Topic[];
+const textOf = (q: Question) => [q.question, q.answer, ...(q.steps ?? []), q.note, q.words].join(" ");
+const adapterText = [t.topics.adapters, ...adapterReports.flatMap(a => [a.model, t.connections[a.connection]])].join(" ");
 
-function SearchBox({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <label>
-      <Search size={16} aria-hidden="true"/>
-      <input type="search" aria-label={label} placeholder={label}
-        value={value} onChange={event => onChange(event.target.value)}/>
-    </label>
-  );
+function Adapters() {
+  return <>
+    <table>
+      <thead><tr><th scope="col">{t.adapter}</th><th scope="col">{t.connection}</th><th scope="col">{t.rate}</th></tr></thead>
+      <tbody>{adapterReports.map(a => <tr key={`${a.model}/${a.connection}`}>
+        <td>{a.model}</td><td>{t.connections[a.connection]}</td><td>{a.rateHz ? t.rateValue(a.rateHz, a.estimated) : t.noRate}</td>
+      </tr>)}</tbody>
+    </table>
+    <p className="help-note">{t.rateNote}</p>
+  </>;
 }
 
-function FAQ() {
+function Entry({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const entry = useRef<HTMLElement>(null);
+  useEffect(() => { if (open) entry.current?.scrollIntoView({ block: "nearest" }); }, [open]);
+  return <section ref={entry} className="help-entry">
+    <h2><button type="button" aria-expanded={open} onClick={onToggle}>{title}<ChevronDown size={18}/></button></h2>
+    {open && <div className="help-answer">{children}</div>}
+  </section>;
+}
+
+export function HelpPage({ onOpen }: { onOpen: (page: Page) => void }) {
   const [query, setQuery] = useState("");
+  const [topic, setTopic] = useState<Topic>();
+  const [opened, setOpened] = useState("");
   const matches = searchTerms(query);
-  const entries = questions.filter(({ question, answer, keywords }) =>
-    matches([question, answer, keywords].join(" ")));
+  const found = questions.filter(q => (!topic || q.topic === topic) && matches(textOf(q)));
+  const adapters = (!topic || topic === "adapters") && matches(adapterText);
+  const toggle = (title: string) => setOpened(opened === title ? "" : title);
+  const showAdapters = () => { setQuery(""); setTopic("adapters"); };
 
-  return (
-    <>
-      <SearchBox label={help.search} value={query} onChange={setQuery}/>
-      {entries.length ? (
-        <div>
-          {entries.map(item => (
-            <details key={item.question} open={entries.length === 1}>
-              <summary>{item.question}<ChevronDown size={16} aria-hidden="true"/></summary>
-              <p>{item.answer}</p>
-            </details>
-          ))}
-        </div>
-      ) : (
-        <div role="status" className="row">
-          <span>{help.empty}</span>
-          <button className="btn btn-sm" onClick={() => setQuery("")}>{help.clear}</button>
-        </div>
-      )}
-    </>
-  );
+  return <section className="card help">
+    <div className="help-search"><input type="search" placeholder={t.search} aria-label={t.search} value={query} onChange={e => setQuery(e.target.value)}/></div>
+    <div className="help-topics" role="group" aria-label={t.topic}>
+      <button type="button" aria-pressed={!topic} onClick={() => setTopic(undefined)}>{t.all}</button>
+      {TOPICS.map(id => <button key={id} type="button" aria-pressed={topic === id} onClick={() => setTopic(id)}>{t.topics[id]}</button>)}
+    </div>
+    <div className="help-list">
+      {found.map(q => <Entry key={q.question} title={q.question} open={opened === q.question} onToggle={() => toggle(q.question)}>
+        {q.answer && <p>{q.answer}</p>}
+        {q.steps && <ol>{q.steps.map(step => <li key={step}>{step}</li>)}</ol>}
+        {q.note && <p className="help-note">{q.note}</p>}
+        {q.link === "adapters" ? <button type="button" className="btn" onClick={showAdapters}>{t.topics.adapters}</button>
+          : q.link && <button type="button" className="btn" onClick={() => onOpen(q.link as Page)}>{t.open[q.link]}</button>}
+      </Entry>)}
+      {adapters && (topic === "adapters" ? <div className="help-answer"><Adapters/></div>
+        : <Entry title={t.topics.adapters} open={opened === t.topics.adapters} onToggle={() => toggle(t.topics.adapters)}><Adapters/></Entry>)}
+      {!found.length && !adapters && <p role="status" className="muted">{t.empty}</p>}
+    </div>
+  </section>;
 }
-
-const pageSize = 8;
-const connections = [...new Set(adapterReports.map(row => row.connection))];
-const catalog = adapterReports.map(row => ({
-  ...row,
-  rate: row.rateHz ? help.rateValue(row.rateHz, row.estimated) : help.noRate,
-}));
-
-function AdapterCatalog() {
-  const [query, setQuery] = useState("");
-  const [connection, setConnection] = useState("");
-  const [page, setPage] = useState(0);
-  const matches = searchTerms(query);
-  const reports = catalog.filter(row => (!connection || row.connection === connection) &&
-    matches([row.model, help.connections[row.connection], row.rate].join(" ")));
-  const start = page * pageSize;
-  const rows = reports.slice(start, start + pageSize);
-
-  return (
-    <>
-      <div className="row adapter-filters">
-        <SearchBox label={help.searchAdapters} value={query} onChange={value => {
-          setQuery(value);
-          setPage(0);
-        }}/>
-        {connections.length > 1 && (
-          <select aria-label={help.connection} value={connection} onChange={event => {
-            setConnection(event.target.value);
-            setPage(0);
-          }}>
-            <option value="">{help.allConnections}</option>
-            {connections.map(key => <option key={key} value={key}>{help.connections[key]}</option>)}
-          </select>
-        )}
-        {reports.length > pageSize && (
-          <div className="row adapter-pages">
-            <span role="status">{help.range(start + 1, start + rows.length, reports.length)}</span>
-            <button className="btn btn-sm" aria-label={help.previous} title={help.previous}
-              disabled={!page} onClick={() => setPage(page - 1)}><ChevronLeft size={16}/></button>
-            <button className="btn btn-sm" aria-label={help.next} title={help.next}
-              disabled={start + pageSize >= reports.length} onClick={() => setPage(page + 1)}><ChevronRight size={16}/></button>
-          </div>
-        )}
-      </div>
-      {reports.length ? (
-        <div className="table-wrap">
-          <table className="table" aria-label={help.adapters}>
-            <thead>
-              <tr>
-                <th scope="col">{help.adapter}</th>
-                <th scope="col">{help.connection}</th>
-                <th scope="col">{help.rate}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(row => (
-                <tr key={`${row.model}/${row.connection}`}>
-                  <td>{row.model}</td>
-                  <td>{help.connections[row.connection]}</td>
-                  <td>{row.rate}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="muted">{help.reportNote}</p>
-        </div>
-      ) : (
-        <div role="status" className="row">
-          <span>{help.noAdapters}</span>
-          <button className="btn btn-sm" onClick={() => {
-            setQuery("");
-            setConnection("");
-            setPage(0);
-          }}>{help.reset}</button>
-        </div>
-      )}
-    </>
-  );
-}
-
-interface Props {
-  section: HelpSection;
-  onSelect: (section: HelpSection) => void;
-}
-
-export const HelpPage = memo(function HelpPage({ section, onSelect }: Props) {
-  return (
-    <section className="help-page">
-      <h1>{help.title}</h1>
-      <div className="help-tabs" role="tablist" aria-label={help.title}>
-        {sections.map((key, index) => (
-          <button type="button" key={key} id={`tab-${key}`} role="tab" aria-selected={section === key}
-            aria-controls={`panel-${key}`} tabIndex={section === key ? 0 : -1}
-            onClick={() => onSelect(key)}
-            onKeyDown={event => {
-              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-              event.preventDefault();
-              const next = event.key === "Home" ? 0 : event.key === "End" ? sections.length - 1
-                : (index + (event.key === "ArrowRight" ? 1 : -1) + sections.length) % sections.length;
-              onSelect(sections[next]);
-              document.getElementById(`tab-${sections[next]}`)?.focus();
-            }}>
-            {help[key]}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" id="panel-faq" aria-labelledby="tab-faq" hidden={section !== "faq"}>
-        <FAQ/>
-      </div>
-      <div role="tabpanel" id="panel-adapters" aria-labelledby="tab-adapters" hidden={section !== "adapters"}>
-        <AdapterCatalog/>
-      </div>
-    </section>
-  );
-});

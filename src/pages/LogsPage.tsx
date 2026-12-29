@@ -1,92 +1,51 @@
-import { useState } from "react";
-import { Copy, Check, Trash2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Check, Copy, Trash2 } from "lucide-react";
+import { logs as t } from "../locales/en/logs";
 import type { AppLogEntry, LogLevel } from "../types";
+import "./logs.css";
 
-interface Props {
-  logs: AppLogEntry[];
-  onClear: () => void;
-}
+const LEVELS = ["all", "info", "warn", "error"] as const;
+const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const levelName = (level: LogLevel | "all") => level === "all" ? t.all : t.levels[level];
 
-function formatTime(ms: number): string {
-  const d = new Date(ms);
-  return d.toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
-}
-
-export function LogsPage({ logs, onClear }: Props) {
-  const [filter, setFilter] = useState<"all" | LogLevel>("all");
+export function LogsPage({ logs, onClear }: { logs: AppLogEntry[]; onClear: () => void }) {
+  const [level, setLevel] = useState<LogLevel | "all">("all");
   const [copied, setCopied] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  const visible = level === "all" ? logs : logs.filter(l => l.level === level);
 
-  const visible = filter === "all" ? logs : logs.filter((l) => l.level === filter);
+  // New entries stay in view until the user scrolls back.
+  useLayoutEffect(() => {
+    if (atEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [visible.length, visible[visible.length - 1]?.id]);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
 
-  const handleCopy = async () => {
-    const text = visible
-      .map((l) => `[${formatTime(l.timestamp_ms)}] [${l.level.toUpperCase()}] [${l.component}] ${l.message}`)
-      .join("\n");
-    await navigator.clipboard?.writeText(text);
+  const copy = async () => {
+    await navigator.clipboard.writeText(visible.map(l => `[${time(l.timestamp_ms)}] [${l.level.toUpperCase()}] [${l.component}] ${l.message}`).join("\n"));
     setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
   };
 
-  return (
-    <div className="card" style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 420 }}>
-      <div className="card-header">
-        <div className="row" style={{ gap: 8 }}>
-          <div className="card-title">Activity Logs ({visible.length})</div>
-          {(["all", "info", "warn", "error"] as const).map((lvl) => (
-            <button
-              key={lvl}
-              className={`btn btn-sm ${filter === lvl ? "btn-primary" : ""}`}
-              onClick={() => setFilter(lvl)}
-            >
-              {lvl.toUpperCase()}
-            </button>
-          ))}
-        </div>
-        <div className="row">
-          <button className="btn btn-sm" onClick={handleCopy} disabled={visible.length === 0}>
-            {copied ? <Check size={13} /> : <Copy size={13} />}
-            {copied ? "Copied" : "Copy Logs"}
-          </button>
-          <button className="btn btn-sm btn-danger" onClick={onClear} disabled={logs.length === 0}>
-            <Trash2 size={13} />
-            Clear
-          </button>
-        </div>
+  return <section className="card logs">
+    <header>
+      <div className="log-levels" role="group" aria-label={t.level}>
+        {LEVELS.map(l => <button key={l} type="button" aria-pressed={level === l} onClick={() => { atEnd.current = true; setLevel(l); }}>{levelName(l)}</button>)}
       </div>
-
-      <div className="log-console">
-        {visible.length === 0 ? (
-          <div className="muted" style={{ padding: 14 }}>
-            {logs.length ? "No entries at this level." : "No log entries recorded yet."}
-          </div>
-        ) : (
-          visible.map((entry) => (
-            <div key={entry.id} className="log-line">
-              <span className="muted mono" style={{ flexShrink: 0 }}>
-                {formatTime(entry.timestamp_ms)}
-              </span>
-              <span
-                className={`badge ${
-                  entry.level === "error"
-                    ? "missing"
-                    : entry.level === "warn"
-                    ? "compatible"
-                    : "generic"
-                }`}
-                style={{ minWidth: 52, justifyContent: "center" }}
-              >
-                {entry.level.toUpperCase()}
-              </span>
-              <span className="mono muted" style={{ minWidth: 74, flexShrink: 0 }}>
-                {entry.component}
-              </span>
-              <span className="mono" style={{ fontSize: 12.5, wordBreak: "break-word" }}>
-                {entry.message}
-              </span>
-            </div>
-          ))
-        )}
-      </div>
+      <button type="button" className="btn" disabled={!visible.length} onClick={copy}>{copied ? <Check size={17}/> : <Copy size={17}/>}{copied ? t.copied : t.copy}</button>
+      <button type="button" className="btn" disabled={!logs.length} onClick={onClear}><Trash2 size={17}/>{t.clear}</button>
+    </header>
+    <div ref={list} className="log-list" tabIndex={0} onScroll={e => {
+      const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
+      atEnd.current = scrollHeight - scrollTop - clientHeight < 24;
+    }}>
+      {visible.map(l => <div key={l.id} className={l.level}>
+        <time>{time(l.timestamp_ms)}</time><b>{levelName(l.level)}</b><span>{l.component}</span><p>{l.message}</p>
+      </div>)}
+      {!visible.length && <p className="muted">{t.empty}</p>}
     </div>
-  );
+  </section>;
 }

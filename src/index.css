@@ -421,98 +421,11 @@ select:disabled {
 /* Segmented Mode Switch */
 
 /* Clickable [?] Help Popover */
-.help-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  max-width: 800px;
-  width: 100%;
-  margin: 0 auto;
-  user-select: text;
-}
-.help-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border-strong); }
-.help-tabs button {
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: 6px 0 11px;
-  color: var(--muted);
-  font: 600 14px var(--sans);
-  cursor: pointer;
-}
-.help-tabs button:hover { color: var(--text); }
-.help-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent-hover); }
-.help-page [role="tabpanel"]:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.help-page select { width: auto; }
-.help-page .adapter-filters label { flex: 1 1 260px; max-width: 340px; }
-.adapter-pages { margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.adapter-pages button { padding: 0 6px; }
-.help-page h1 { font-size: 24px; }
-.help-page label { position: relative; width: min(100%, 340px); }
-.help-page label svg { position: absolute; left: 12px; top: 10px; color: var(--muted); }
-.help-page input { padding-left: 36px; background: var(--surface); }
-.help-page .table { background: var(--surface); font-size: 14px; }
-.help-page .table th { font-size: 13px; }
-.help-page .table td:nth-child(2), .help-page .table td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.help-page .table-wrap p { margin-top: 8px; line-height: 1.5; font-size: 13px; }
-.help-page .table td { overflow-wrap: anywhere; }
 .vehicle-tips { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .vehicle-tips summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 5px 0; }
 .vehicle-tips summary:hover, .vehicle-tips details[open] summary { color: var(--accent-hover); }
 .vehicle-tips p { font-size: 13px; line-height: 1.55; color: var(--muted); }
 .vehicle-tips img { display: block; max-width: 100%; max-height: 320px; border-radius: 6px; margin-top: 10px; }
-.help-page details { border-top: 1px solid var(--border); }
-.help-page summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
-  padding: 13px 0;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.help-page summary::-webkit-details-marker { display: none; }
-.help-page summary:hover, .help-page details[open] summary { color: var(--accent-hover); }
-.help-page details[open] svg { transform: rotate(180deg); }
-.help-page details p { font-size: 14px; line-height: 1.6; max-width: 76ch; margin: 0 24px 16px 0; }
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-elevated);
-  white-space: nowrap;
-}
-
-.badge.verified {
-  background: rgba(34, 197, 94, 0.13);
-  border-color: rgba(34, 197, 94, 0.42);
-  color: #86efac;
-}
-
-.badge.compatible {
-  background: rgba(234, 179, 8, 0.13);
-  border-color: rgba(234, 179, 8, 0.42);
-  color: #fde047;
-}
-
-.badge.generic {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: #fed7aa;
-}
-
-.badge.missing {
-  background: rgba(239, 68, 68, 0.14);
-  border-color: rgba(239, 68, 68, 0.45);
-  color: #fca5a5;
-}
 
 .mono {
   font-family: var(--mono);
@@ -522,11 +435,6 @@ select:disabled {
 .muted {
   color: var(--muted);
   font-size: 12.5px;
-}
-
-.table-wrap {
-  width: 100%;
-  overflow-x: auto;
 }
 
 .table {
@@ -621,31 +529,6 @@ select:disabled {
   font-size: 12.5px;
   color: var(--text);
   cursor: pointer;
-}
-
-.log-console {
-  flex: 1;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  user-select: text;
-}
-
-.log-line {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 4px 6px;
-  border-radius: 5px;
-}
-
-.log-line:hover {
-  background: rgba(255, 255, 255, 0.03);
 }
 
 .help-box {

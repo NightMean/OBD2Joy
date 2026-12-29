@@ -1,108 +1,134 @@
+import type { Page } from "../../components/Rail";
+
 export const help = {
-  title: "Help",
-  search: "Search questions",
-  searchAdapters: "Search by adapter or connection",
-  clear: "Clear search",
-  empty: "No matches. Try “Bluetooth”, “brake” or “Hz”.",
-  adapters: "Supported OBD adapters",
-  adapter: "Adapter model",
+  search: "Search help",
+  topic: "Topic",
+  all: "All",
+  topics: { connecting: "Connecting", car: "Your car", controls: "Controls", game: "In the game", speed: "Speed", adapters: "Tested adapters" },
+  empty: "No answer found.",
+  open: {
+    dashboard: "Open Dashboard", controls: "Open Controls", vehicles: "Open Vehicles", logs: "Open Logs", settings: "Open Settings",
+  } as Partial<Record<Page, string>>,
+  adapter: "Adapter",
   connection: "Connection",
-  connections: { bluetooth: "Bluetooth (SPP)", usb: "USB" },
-  allConnections: "All connections",
-  noAdapters: "No matching adapters.",
-  reset: "Reset filters",
-  previous: "Previous",
-  next: "Next",
-  range: (first: number, last: number, total: number) => `${first}–${last} of ${total}`,
-  rate: "Reported rate",
-  rateValue: (hz: string, estimated?: boolean) => estimated ? `${hz} Hz (estimate)` : `${hz} Hz`,
+  connections: { bluetooth: "Bluetooth", usb: "USB" },
+  rate: "Updates per second",
+  rateValue: (hz: string, estimated?: boolean) => estimated ? `${hz} (estimate)` : hz,
   noRate: "Not recorded",
-  reportNote: "Update rates vary with the vehicle, profile and connection.",
-  faq: "FAQ",
-  hzTitle: "Controller update rate (Hz)",
-  hzExplanation: "Hz counts completed controller updates per second. One update can include several vehicle readings.",
-  interval: (ms: number) => `About ${ms} ms between updates at this rate.`,
-  open: "View supported OBD adapters",
+  rateNote: "The speed also depends on the car.",
 };
 
-export const questions = [
+export type Topic = keyof typeof help.topics;
+
+export interface Question {
+  topic: Topic;
+  question: string;
+  answer?: string;
+  steps?: string[];
+  note?: string;
+  /** A page of the app, or the list of tested adapters. */
+  link?: Page | "adapters";
+  /** Other words that people search for. */
+  words?: string;
+}
+
+export const questions: Question[] = [
   {
-    question: "What does the polling rate (Hz) mean?",
-    answer: `${help.hzExplanation} At 5 Hz, updates arrive about 200 ms apart. At 3 Hz, it takes about 333 ms. This can make steering feel uneven. Individual sensors may update less often. Hz alone cannot tell you the total delay in a game.`,
+    topic: "connecting", question: "Which adapters work?",
+    answer: "Use an ELM327 adapter with USB or Bluetooth Classic (SPP). Bluetooth LE and Wi-Fi adapters do not work.",
+    steps: ["Look at the tested adapters first.", "Check the exact model before you buy. The Bluetooth version alone does not tell you if it works."],
+    link: "adapters", words: "obd2 connector dongle stn wifi ble buy",
   },
   {
-    question: "Why is my update rate low or steering slow?",
-    answer: "The adapter, connection, vehicle response times and number of requests all affect the rate. Check for missing readings in preview and connection errors in Logs. Compare adapters with the same car, computer and profile. Changing a key binding leaves the vehicle requests unchanged.",
-    keywords: "lag latency delay performance slow polling hz",
+    topic: "connecting", question: "The app does not find my adapter",
+    steps: ["Check that the adapter has power.", "Pair it in the Bluetooth settings of your computer. Enter the PIN if you see a request.",
+      "Select Refresh on the Dashboard and choose the outgoing port.", "Close other apps that use the adapter."],
+    note: "On Linux, add your user to the dialout group if access is denied.",
+    link: "dashboard", words: "missing serial port com pairing busy timeout failed connect usb",
   },
   {
-    question: "Which OBD-II adapters work?",
-    answer: "See Supported OBD adapters for tested setups. Use an ELM327-compatible adapter that provides a serial port over USB or Bluetooth Classic (SPP). Check the exact model before buying. Bluetooth version alone cannot confirm support. OBD2Joy cannot connect directly to Bluetooth Low Energy (BLE) or Wi-Fi adapters.",
-    keywords: "obd2 connector dongle STN wifi",
+    topic: "connecting", question: "Does the app change anything in the car?",
+    answer: "No. The app sends only read requests to the car.",
+    note: "Use the app only while the car is parked. The app does not check this.",
+    words: "safe safety write can driving",
   },
   {
-    question: "Why is my adapter missing or unable to connect?",
-    answer: "Check adapter power. On Windows, open the pairing notification even if the adapter already appears in Dashboard. Enter the adapter PIN if asked. If the notification disappears, open Bluetooth settings and finish pairing. Select Refresh and choose the outgoing port. Close other diagnostic apps using the adapter. On Linux, add your user to the serial port group, usually dialout, if access is denied. For USB, reconnect the cable. Check Adapter speed against the manufacturer’s instructions if initialization fails.",
-    keywords: "no serial ports found pairing busy ELM327 acknowledgement timeout failed",
+    topic: "car", question: "Does my car work?",
+    steps: ["Search for your car in Vehicles.", "Connect and check each control on the Dashboard.", "If the app picked the wrong car, select the correct one in Vehicles."],
+    link: "vehicles", words: "compatible supported detect list",
   },
   {
-    question: "Is my vehicle compatible?",
-    answer: "Search Vehicles by make, model, platform or tested transmission. Check Enabled controls, then use Connect & identify on Dashboard. If detection picks the wrong model, choose Select vehicle manually. Use Test controls and check each input in preview. A response alone cannot confirm the correct mapping.",
-    keywords: "supported cars database detect",
+    topic: "car", question: "Why does only the accelerator work?",
+    answer: "The app uses the basic profile, and it reads only the accelerator. Steering and brake need a profile made for your car.",
+    link: "vehicles", words: "pedal wheel missing generic",
   },
   {
-    question: "Does OBD2Joy detect my transmission?",
-    answer: "No. Vehicles → Technical details lists the transmissions used to test a profile. For example, the Octavia Mk3 was tested with DSG. If you have a manual gearbox, check each control in preview. Your gearbox does not affect profile selection.",
-    keywords: "automatic transmission gearbox DSG manual",
+    topic: "car", question: "Does the gearbox matter?",
+    answer: "The app does not detect it. Vehicles shows the supported gearbox. If you have a different one, check each control on the Dashboard first.",
+    link: "vehicles", words: "automatic manual dsg transmission",
   },
   {
-    question: "Why does only the accelerator work?",
-    answer: "The generic OBD-II profile tries the accelerator only. Steering and brake need vehicle-specific readings. Check the selected profile in Vehicles. Unavailable means the profile lacks that enabled input. No reading means the app has no usable value for it.",
-    keywords: "pedals steering wheel missing unsupported partial",
+    topic: "car", question: "How do I add a new car?",
+    steps: ["Turn on Developer Tools in Settings, then disconnect from the car.", "Open Developer in the sidebar.", "Enter the make and model, then add the controls.",
+      "Export the profile and add it in Vehicles.", "Check every control on the Dashboard."],
+    note: "If you already have a file, open the menu with three dots in Vehicles and select Add a profile from a file.",
+    link: "settings", words: "create profile unsupported scan uds can json import",
   },
   {
-    question: "How do I add an unsupported vehicle?",
-    answer: "Disconnect first. If you have a profile, use Vehicles → Import JSON. To create one, turn on Show Developer Tools in Settings. Open Developer Tools in the sidebar. Enter the make and model. Copy AI instructions for help, or stop Live Watch to add a button or single-byte analog input. Export the file, import it in Vehicles and test in preview.",
-    keywords: "car create new profile scan CAN UDS",
+    topic: "controls", question: "Can I have different keys for each game?",
+    steps: ["Select the layout name at the top of the Dashboard.", "Add a new layout and enter the name of the game.", "Choose the keys for this game in Controls."],
+    note: "The wheel and pedal calibration stays with the car, so you do it only once.",
+    link: "dashboard", words: "layout mapping binding",
   },
   {
-    question: "Can I map Mute, A/C or another switch?",
-    answer: "Look for Additional inputs on Dashboard. If your profile defines the input, use Controls → Add Binding, select Car Input and choose Keyboard or Xbox Button. Save the preset. A switch that stays on can hold the key down.",
-    keywords: "button air conditioning climate",
+    topic: "controls", question: "Can I turn the wheel less or press less?",
+    steps: ["Select Calibrate on the Dashboard, then the wheel or the pedals.", "For the wheel, set the angle for full steering, for example 90°.", "For the pedals, press each one fully and release it."],
+    note: "The app saves this for each car. Keys have their own point in Controls.",
+    link: "dashboard", words: "calibration sensitivity range degrees rotation brake weak 100%",
   },
   {
-    question: "Can I use a clutch pedal or shifter in a game?",
-    answer: "Check Enabled controls in Vehicles. A clutch can report pedal travel or just on/off. For a gear selector, open Controls → Add Binding, choose the input and select a position. Assign a key or Xbox button for each gear. Leave neutral unmapped. The game must accept separate bindings for individual gears. Paddles use separate up and down bindings.",
-    keywords: "H pattern gearbox gear shifter pedal shift selector",
+    topic: "controls", question: "Can I use the gears and the clutch?",
+    steps: ["Open Controls and select the gear selector.", "Give each gear its own key.", "Leave neutral empty."],
+    note: "The game must support a key for each gear. Some cars report the clutch only as on or off.",
+    link: "controls", words: "h pattern shifter paddles pedal manual",
   },
   {
-    question: "Which control preset should I use?",
-    answer: "Choose Xbox 360 for gradual steering and pedals. Keyboard sends on/off key presses. Hybrid keeps steering analog and sends key presses for the pedals. Check that the game supports the selected input types.",
-    keywords: "WASD gamepad",
+    topic: "controls", question: "Can I use another switch in the car?",
+    answer: "Yes, if the profile of your car has it. Select it in Controls and press a key. The key stays held while the switch is on.",
+    link: "controls", words: "button lights wiper horn mute air conditioning",
   },
   {
-    question: "Can I turn the wheel less or press the pedals less?",
-    answer: "Yes. Select Test controls, then Calibrate on Dashboard. Enter the steering angle that gives full steering, for example 90. Press each pedal fully and release it to set its range. The app saves this for each vehicle. Keyboard keys use the threshold in Controls instead.",
-    keywords: "calibration calibrate steering range degrees rotation sensitivity brake weak",
+    topic: "controls", question: "Controller or keys?",
+    answer: "A controller gives gradual steering and pedals. A key is only on or off. You can mix both.",
+    note: "On macOS, only keys work.",
+    link: "controls", words: "xbox 360 keyboard wasd gamepad",
   },
   {
-    question: "Why is Enable game output disabled?",
-    answer: "Finish assigning keys, then check that at least one enabled binding has a reading in preview. Check Settings for missing drivers or permissions. Windows controller output needs ViGEmBus. Linux needs access to /dev/uinput. On macOS, use Keyboard and allow Accessibility access.",
-    keywords: "greyed out grayed out controller",
+    topic: "game", question: "I cannot enable game output",
+    steps: ["Give at least one control a key.", "Check on the Dashboard that this control moves.", "Check the controller driver in Settings."],
+    note: "Linux needs access to /dev/uinput. macOS needs Accessibility access.",
+    link: "settings", words: "disabled grey gray vigembus permission",
   },
   {
-    question: "Preview works. Why doesn’t the game respond?",
-    answer: "Select Enable game output, switch to the game and check its input settings. After a reconnect, test the controls and enable output again. For Parsec, select a 3s delay on Dashboard, click Tap A and focus the remote window before the countdown ends.",
-    keywords: "remote streaming disconnected controller",
+    topic: "game", question: "The game does not respond",
+    steps: ["Select Enable game output.", "Switch to the game and check its input settings.", "If the game sees no controller, select Press A in the game, then switch to the game."],
+    note: "The last step also helps with Parsec. You can change the waiting time in Settings.",
+    link: "dashboard", words: "remote streaming controller not detected",
   },
   {
-    question: "Does the app write to the car?",
-    answer: "OBD2Joy sends diagnostic read requests to the vehicle. Profiles cannot issue arbitrary commands. Preview keeps game input off. Enable game output sends the mapped inputs to your computer. Use the app only while parked. It does not check the parking state.",
-    keywords: "read only safety OBD CAN",
+    topic: "game", question: "How do I report a problem?",
+    steps: ["Copy the build information in Settings.", "Copy the logs. They contain nothing that identifies your car.", "Add the adapter model and your car, then open an issue on GitHub."],
+    link: "logs", words: "bug error support",
   },
   {
-    question: "How can I report an adapter or a problem?",
-    answer: "In preview, let the Hz reading settle and note the typical range over 30 seconds. Include the exact adapter model, connection, OS, app version, vehicle profile and enabled inputs. For errors, copy the Logs. They contain no VIN or other data that identifies the car.",
-    keywords: "troubleshooting support benchmark",
+    topic: "speed", question: "What does Hz mean?",
+    answer: "It is how often the app updates the controls each second. At 5 Hz, a new value comes about every 200 ms. At 3 Hz, it is about every 333 ms.",
+    words: "rate frequency polling",
+  },
+  {
+    topic: "speed", question: "Why is the steering slow?",
+    answer: "The adapter, the connection and the car set the speed. Your keys do not change it.",
+    steps: ["Check Logs for missing replies.", "Try a different tested adapter with the same car and computer."],
+    link: "logs", words: "lag latency delay performance hz",
   },
 ];
