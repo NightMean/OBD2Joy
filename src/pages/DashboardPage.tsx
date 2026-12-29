@@ -6,6 +6,7 @@ import { ControlIcon, type IconState } from "../components/ControlIcon";
 import { GearGate } from "../components/GearGate";
 import { KeyCap } from "../components/KeyCap";
 import { KeyPopup, type KeyRequest } from "../components/KeyPopup";
+import { Pedal } from "../components/Pedal";
 import { PedalBar } from "../components/PedalBar";
 import { WheelView } from "../components/WheelView";
 import { controlsOf, currentPosition, isAxisRule, isSent, partsOf, positionLabel, rulesFor, sharedWith, type Control } from "../controls";
@@ -141,6 +142,7 @@ export function DashboardPage(props: Props) {
           const pressed = value === undefined ? 0 : travel(profile.signals[pedal.id], value, calibration?.[pedal.id]);
           return <div key={pedal.id} className="instrument">
             <PedalBar id={pedal.id} pressed={pressed} hz={telemetry.hz}/>
+            <Pedal id={pedal.id} pressed={pressed} hz={telemetry.hz}/>
             <div className="reading">
               <strong>{value === undefined ? "–" : `${Math.round(pressed * 100)}%`}</strong>
               <span title={value === undefined ? t.noReading : undefined}>{pedal.name}</span>
