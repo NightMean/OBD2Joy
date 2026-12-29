@@ -30,6 +30,8 @@ function Row({ title, hint, children }: { title: string; hint?: ReactNode; child
   return <div className="setting-row"><div><b>{title}</b>{hint && <span>{hint}</span>}</div><div>{children}</div></div>;
 }
 
+const INTERFACE_SIZES = [80, 90, 100, 125];
+
 /** The names of the system requirements, by the ID that the backend reports. */
 const REQUIREMENTS: Record<string, { name: string; missing: string; text: string }> = {
   vigembus: { name: t.driver, missing: t.driverMissing, text: t.driverMissingText },
@@ -85,7 +87,12 @@ export function SettingsPage({ update, buildInfo, prerequisites, capabilities, p
         <Row title={t.checkOnOpen}><Toggle label={t.checkOnOpen} on={preferences.checkForUpdates} onChange={checkForUpdates => onPreferences({ checkForUpdates })}/></Row>
       </Section>
 
-      <Section title={t.startup}>
+      <Section title={t.general}>
+        <Row title={t.interfaceSize}>
+          <select aria-label={t.interfaceSize} value={startup?.interface_size ?? ""} disabled={!startup} onChange={e => changeStartup(api.setInterfaceSize(Number(e.target.value)))}>
+            {INTERFACE_SIZES.map(size => <option key={size} value={size}>{t.percent(size)}</option>)}
+          </select>
+        </Row>
         <Row title={t.signIn}><Toggle label={t.signIn} on={!!startup?.sign_in} disabled={!startup} onChange={on => changeStartup(api.setStartAtSignIn(on))}/></Row>
         <Row title={t.minimized}><Toggle label={t.minimized} on={!!startup?.minimized} disabled={!startup} onChange={on => changeStartup(api.setStartMinimized(on))}/></Row>
         <Row title={t.connect} hint={t.connectHint}><Toggle label={t.connect} on={preferences.connect} onChange={connect => onPreferences({ connect })}/></Row>

@@ -37,6 +37,7 @@ export const api = {
   getStartup: () => invoke<StartupSettings>("get_startup"),
   setStartAtSignIn: (on: boolean) => invoke<void>("set_start_at_sign_in", { on }),
   setStartMinimized: (on: boolean) => invoke<void>("set_start_minimized", { on }),
+  setInterfaceSize: (percent: number) => invoke<void>("set_interface_size", { percent }),
   getLogs: () => invoke<AppLogEntry[]>("get_logs"),
   clearLogs: () => invoke<void>("clear_logs"),
   listProfiles: () => invoke<LoadedProfile[]>("list_profiles"),

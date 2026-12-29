@@ -428,7 +428,6 @@ pub fn run() {
         })
         .on_window_event(window_fit::on_event)
         .setup(|app| {
-            window_fit::fit(app.handle());
             startup::show_window(app.handle());
             Ok(())
         })
@@ -448,6 +447,7 @@ pub fn run() {
             startup::get_startup,
             startup::set_start_at_sign_in,
             startup::set_start_minimized,
+            startup::set_interface_size,
             layouts::list_layouts,
             layouts::create_layout,
             layouts::save_layout,

@@ -195,6 +195,8 @@ export interface PrerequisiteItem {
 export interface StartupSettings {
   sign_in: boolean;
   minimized: boolean;
+  /** In percent. */
+  interface_size: number;
 }
 
 export type LogLevel = "info" | "warn" | "error";

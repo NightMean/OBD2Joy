@@ -14,13 +14,15 @@ export const settings = {
   installFailed: "The update is not complete. Restart the app and check the version before you try again.",
   checkOnOpen: "Check when the app opens",
 
-  startup: "Startup",
+  general: "General",
+  interfaceSize: "Interface size",
+  percent: (value: number) => `${value}%`,
   signIn: "Start when I sign in to the computer",
   minimized: "Start minimized",
   connect: "Connect when the app opens",
   connectHint: "Uses the last adapter and car",
-  startupFailed: (reason: string) => `The start setting did not change. ${reason}`,
-  startupUnknown: (reason: string) => `The app cannot read the start settings. ${reason}`,
+  startupFailed: (reason: string) => `The setting did not change. ${reason}`,
+  startupUnknown: (reason: string) => `The app cannot read these settings. ${reason}`,
 
   output: "Game output",
   driver: "Controller driver",
