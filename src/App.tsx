@@ -24,7 +24,8 @@ import { ControlsPage } from "./pages/ControlsPage";
 import { VehiclesPage } from "./pages/VehiclesPage";
 import { discovery } from "./locales/en/discovery";
 import { DiscoveryPage, NEW_DRAFT } from "./pages/DiscoveryPage";
-import { LogsPage } from "./pages/LogsPage";
+import { newest } from "./logs";
+import { LogsPage, SHOWN_LOGS } from "./pages/LogsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import type {
   AppBuildInfo,
@@ -57,13 +58,6 @@ const EMPTY_TELEMETRY: TelemetrySnapshot = {
     keyboard_keys: [],
   },
 };
-
-/** The page shows the newest entries. An export contains all. Many verbose entries must not push out the others. */
-function newest(logs: AppLogEntry[]) {
-  const from = (verbose: boolean) => logs.filter(l => (l.level === "verbose") === verbose).at(-300)?.id ?? 0;
-  const verbose = from(true), others = from(false);
-  return logs.filter(l => l.id >= (l.level === "verbose" ? verbose : others));
-}
 
 export default function App() {
   const [developer, setDeveloper] = useState(() => localStorage.getItem("obd2joy.developer") === "on");
@@ -159,7 +153,7 @@ export default function App() {
       if (disposed) fn(); else unlistenTelemetry = fn;
     });
     const logsReady = api.onAppLog((entry) => {
-      setLogs((prev) => newest([...prev, entry]));
+      setLogs((prev) => newest([...prev, entry], SHOWN_LOGS));
     }).then((fn) => {
       if (disposed) fn(); else unlistenLog = fn;
     });
@@ -168,7 +162,7 @@ export default function App() {
       .then(() => api.getLogs())
       .then((stored) => {
         const last = stored[stored.length - 1]?.id ?? 0;
-        if (!disposed) setLogs((prev) => newest([...stored, ...prev.filter((l) => l.id > last)]));
+        if (!disposed) setLogs((prev) => newest([...stored, ...prev.filter((l) => l.id > last)], SHOWN_LOGS));
       })
       .catch(() => {});
     return () => {

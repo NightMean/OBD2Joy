@@ -4,6 +4,11 @@ export const logs = {
   level: "Level",
   all: "All",
   levels: { verbose: "Verbose", info: "Info", warn: "Warning", error: "Error" } satisfies Record<LogLevel, string>,
+  search: "Search logs",
+  /** The page shows only the newest ones of many entries. */
+  found: (shown: number, all: number) => shown < all ? `Newest ${shown} of ${all}` : `${all} found`,
+  noMatch: "No entries match your search.",
+  onlyFiltered: (filter: string) => `Only these entries: ${filter}`,
   verboseLogging: "Verbose logging",
   copy: "Copy",
   copied: "Copied",

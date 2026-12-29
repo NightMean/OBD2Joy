@@ -1,23 +1,28 @@
-import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Download, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { Dialog } from "../components/Dialog";
+import { Highlight } from "../components/Highlight";
 import { Toast, type Notice } from "../components/Toast";
 import { Toggle } from "../components/Toggle";
 import { logs as t } from "../locales/en/logs";
+import { newest } from "../logs";
+import { fold } from "../search";
 import type { AppLogEntry, LogLevel } from "../types";
 import "./logs.css";
 
+/** The page shows this many entries. A search and an export use all entries that the app keeps. */
+export const SHOWN_LOGS = 300;
 const LEVELS = ["all", "info", "warn", "error", "verbose"] as const;
-const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const day = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 const two = (n: number, width = 2) => String(n).padStart(width, "0");
 const isoDay = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-/** The date and time for a file, with milliseconds, because an adapter can answer in a few of them. */
-const stamp = (ms: number) => {
+const time = (ms: number) => {
   const d = new Date(ms);
-  return `${isoDay(d)} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${two(d.getMilliseconds(), 3)}`;
+  return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 };
+/** The date and time for a file, with milliseconds, because an adapter can answer in a few of them. */
+const stamp = (ms: number) => `${isoDay(new Date(ms))} ${time(ms)}.${two(new Date(ms).getMilliseconds(), 3)}`;
 const levelName = (level: LogLevel | "all") => level === "all" ? t.all : t.levels[level];
 
 interface Props {
@@ -34,10 +39,44 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
   const [message, setMessage] = useState<Notice>();
+  const [query, setQuery] = useState("");
+  const [kept, setKept] = useState<AppLogEntry[]>();
+  const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
-  const ofLevel = (entries: AppLogEntry[]) => level === "all" ? entries : entries.filter(l => l.level === level);
-  const visible = ofLevel(logs);
+  const words = useMemo(() => fold(query).split(/\s+/).filter(Boolean), [query]);
+  const searching = words.length > 0;
+  /** Each word must be in the entry, in any column that the page shows. */
+  const filtered = (entries: AppLogEntry[]) => entries.filter(l => {
+    if (level !== "all" && l.level !== level) return false;
+    if (!searching) return true;
+    const text = fold(`${time(l.timestamp_ms)} ${levelName(l.level)} ${l.component} ${l.message}`);
+    return words.every(word => text.includes(word));
+  });
+  const found = useMemo(() => filtered(searching && kept ? kept : logs), [logs, kept, words, level]);
+  const visible = searching ? found.slice(-SHOWN_LOGS) : found;
+
+  // A search needs the older entries too. New entries follow while it is open.
+  useEffect(() => {
+    if (!searching) return setKept(undefined);
+    let current = true;
+    api.getLogs().then(all => { if (current) setKept(all); }, e => { if (current) setMessage({ text: String(e), error: true }); });
+    return () => { current = false; };
+  }, [searching]);
+  useEffect(() => setKept(all => {
+    if (!all || !logs.length) return all && [];
+    const last = all[all.length - 1]?.id ?? 0, added = logs.filter(l => l.id > last);
+    return added.length ? newest([...all, ...added], 500, 5000) : all;
+  }), [logs, kept === undefined]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "f") return;
+      e.preventDefault();
+      search.current?.select();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // New entries stay in view until the user scrolls back.
   useLayoutEffect(() => {
@@ -58,7 +97,7 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
     }
   };
   // The app keeps more entries than the page shows.
-  const lines = async () => ofLevel(await api.getLogs()).map(l => `[${stamp(l.timestamp_ms)}] [${l.level.toUpperCase()}] [${l.component}] ${l.message}`);
+  const lines = async () => filtered(await api.getLogs()).map(l => `[${stamp(l.timestamp_ms)}] [${l.level.toUpperCase()}] [${l.component}] ${l.message}`);
   const copy = () => run(async () => {
     await navigator.clipboard.writeText((await lines()).join("\n"));
     setCopied(true);
@@ -69,7 +108,8 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
       const day = isoDay(new Date());
       const { version, git_commit, os, arch } = await api.getBuildInfo();
       const head = `OBD2Joy ${version} (${git_commit}), ${os} ${arch}, ${day}`;
-      const path = await api.exportLogs(t.fileName(day), [head, "", ...await lines(), ""].join("\n"));
+      const filter = [level !== "all" && levelName(level), searching && `"${query.trim()}"`].filter(Boolean).join(", ");
+      const path = await api.exportLogs(t.fileName(day), [head, ...(filter ? [t.onlyFiltered(filter)] : []), "", ...await lines(), ""].join("\n"));
       if (path) setMessage({ text: t.saved(path), file: true });
     } finally {
       setSaving(false);
@@ -83,10 +123,14 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
       <div className="log-levels" role="group" aria-label={t.level}>
         {LEVELS.map(l => <button key={l} type="button" aria-pressed={level === l} onClick={() => { atEnd.current = true; setLevel(l); }}>{levelName(l)}</button>)}
       </div>
+      <input ref={search} type="search" placeholder={t.search} aria-label={t.search} value={query} onChange={e => { atEnd.current = true; setQuery(e.target.value); }}/>
+      <span role="status" className="log-count">{searching && t.found(visible.length, found.length)}</span>
       <label className="log-verbose">{t.verboseLogging}<Toggle label={t.verboseLogging} on={verbose} onChange={onVerbose}/></label>
-      <button type="button" className="btn" disabled={!visible.length} onClick={copy}>{copied ? <Check size={17}/> : <Copy size={17}/>}{copied ? t.copied : t.copy}</button>
-      <button type="button" className="btn" disabled={!visible.length || saving} onClick={save}><Download size={17}/>{t.export}</button>
-      <button type="button" className="btn" disabled={!logs.length} onClick={() => setAsking(true)}><Trash2 size={17}/>{t.clear}</button>
+      <div className="log-actions">
+        <button type="button" className="btn" disabled={!visible.length} onClick={copy}>{copied ? <Check size={17}/> : <Copy size={17}/>}{copied ? t.copied : t.copy}</button>
+        <button type="button" className="btn" disabled={!visible.length || saving} onClick={save}><Download size={17}/>{t.export}</button>
+        <button type="button" className="btn" disabled={!logs.length} onClick={() => setAsking(true)}><Trash2 size={17}/>{t.clear}</button>
+      </div>
     </header>
     <div ref={list} className="log-list" tabIndex={0} onScroll={e => {
       const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
@@ -96,10 +140,11 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
         const date = day(l.timestamp_ms), before = day(visible[i - 1]?.timestamp_ms ?? Date.now());
         return <Fragment key={l.id}>
           {date !== before && <h3>{date}</h3>}
-          <div className={l.level}><time>{time(l.timestamp_ms)}</time><b>{levelName(l.level)}</b><span>{l.component}</span><p>{l.message}</p></div>
+          <div className={l.level}><time><Highlight text={time(l.timestamp_ms)} words={words}/></time><b><Highlight text={levelName(l.level)} words={words}/></b>
+            <span><Highlight text={l.component} words={words}/></span><p><Highlight text={l.message} words={words}/></p></div>
         </Fragment>;
       })}
-      {!visible.length && <p className="muted">{level === "all" ? t.empty : t.emptyLevel[level]}</p>}
+      {!visible.length && <p className="muted">{searching ? t.noMatch : level === "all" ? t.empty : t.emptyLevel[level]}</p>}
     </div>
   </section>
   {asking && <Dialog label={t.clearTitle} onClose={() => setAsking(false)}><form onSubmit={e => { e.preventDefault(); setAsking(false); void run(onClear); }}>
