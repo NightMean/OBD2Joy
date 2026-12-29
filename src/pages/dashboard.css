@@ -137,7 +137,7 @@ button.cap.none:hover { color: var(--accent); }
 .key-actions .btn { padding: 0 10px; }
 .key-actions .close { margin-left: auto; }
 
-.calibrate { position: absolute; z-index: 10; bottom: 16px; width: 360px; display: grid; gap: 14px; padding: 18px; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface-hover); box-shadow: 0 16px 44px rgb(0 0 0 / 80%); }
+.calibrate { position: absolute; z-index: 10; bottom: 16px; width: 400px; display: grid; gap: 14px; padding: 18px; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface-hover); box-shadow: 0 16px 44px rgb(0 0 0 / 80%); }
 .calibrate.right { right: 16px; }
 .calibrate.left { left: 16px; }
 .calibrate p { line-height: 1.5; }
@@ -150,7 +150,7 @@ button.cap.none:hover { color: var(--accent); }
 .calibrate-step.done .number { background: var(--green); border-color: var(--green); color: #06210f; }
 .calibrate-bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bg); }
 .calibrate-bar i { display: block; height: 100%; }
-.calibrate-actions { display: flex; gap: 8px; }
+.calibrate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .calibrate-actions .btn-primary { margin-left: auto; }
 
 @media (max-width: 1040px), (max-height: 680px) {
