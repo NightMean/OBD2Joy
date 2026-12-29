@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { api } from "./api";
 import { useAppUpdate } from "./appUpdate";
-import { lastSetup, outputIssue, previewIssue, rememberSetup } from "./setup";
+import { useLayouts } from "./layouts";
+import { LayoutMenu } from "./components/LayoutControls";
+import { layouts as layoutText } from "./locales/en/layouts";
+import { lastSetup, previewIssue, rememberSetup } from "./setup";
 import { calibrated, loadCalibrations, saveCalibrations, type Calibration } from "./calibration";
 import { frame } from "./locales/en/frame";
 import { connection } from "./locales/en/connection";
@@ -65,8 +68,8 @@ export default function App() {
 
   const [profiles, setProfiles] = useState<LoadedProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState("");
-  const [presets, setPresets] = useState<BindingPreset[]>([]);
-  const [selectedPresetId, setSelectedPresetId] = useState("");
+  const layouts = useLayouts();
+  const { current: activePreset, load: loadLayouts } = layouts;
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>(EMPTY_TELEMETRY);
   const [detection, setDetection] = useState<DetectionReport | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -117,16 +120,10 @@ export default function App() {
     api.getBuildInfo().then(setBuildInfo).catch(() => {});
     const profilesLoaded = loadProfiles();
     refreshPorts();
-    const setupLoaded = Promise.all([api.listPresets(), api.getPlatformCapabilities(), api.getPrerequisites()])
-      .then(([list, caps, required]) => {
+    const setupLoaded = Promise.all([loadLayouts(), api.getPlatformCapabilities(), api.getPrerequisites()])
+      .then(([, caps, required]) => {
         setCapabilities(caps);
         setPrerequisites(required);
-        setPresets(list);
-        const saved = lastSetup()?.preset;
-        const preferred = [saved, "xbox360_default", "keyboard_wasd"];
-        const usable = preferred.find(id => !outputIssue(list.find(p => p.id === id), caps, required));
-        const fallback = list.find(p => p.id === (caps.supports_gamepad ? "xbox360_default" : "keyboard_wasd"));
-        setSelectedPresetId(cur => cur || usable || fallback?.id || list[0]?.id || "");
       }).catch(e => setTelemetry(prev => ({ ...prev, error: String(e) })));
 
     let unlistenTelemetry: (() => void) | undefined;
@@ -155,7 +152,7 @@ export default function App() {
       unlistenTelemetry?.();
       unlistenLog?.();
     };
-  }, [loadProfiles, refreshPorts, refreshPrereqs]);
+  }, [loadProfiles, loadLayouts, refreshPorts, refreshPrereqs]);
 
   // A driver can be installed while the app is open, also during a preview.
   useEffect(() => {
@@ -172,14 +169,13 @@ export default function App() {
   }, [connecting, detection, telemetry.running, refreshPorts]);
 
   useEffect(() => {
-    if (telemetry.connected && selectedProfileId && selectedPresetId) {
-      rememberSetup(selectedPort, baudRate, selectedProfileId, selectedPresetId);
+    if (telemetry.connected && selectedProfileId) {
+      rememberSetup(selectedPort, baudRate, selectedProfileId);
     }
-  }, [telemetry.connected, selectedPort, baudRate, selectedProfileId, selectedPresetId]);
+  }, [telemetry.connected, selectedPort, baudRate, selectedProfileId]);
 
   const activeProfile =
     profiles.find((p) => p.profile.id === selectedProfileId)?.profile ?? null;
-  const activePreset = presets.find((p) => p.id === selectedPresetId) ?? null;
   const calibration = calibrations[selectedProfileId];
   const blocked = telemetry.running && !telemetry.live
     ? previewIssue(activePreset, activeProfile, telemetry, capabilities, prerequisites)
@@ -189,7 +185,7 @@ export default function App() {
   const startPreview = async (profileId: string) => {
     const prof = profiles.find(p => p.profile.id === profileId)?.profile;
     const pres = activePreset;
-    if (!prof || !pres) throw new Error("Select an available vehicle and control preset.");
+    if (!prof || !pres) throw new Error("Select a vehicle. If the layouts did not load, restart the app.");
     session.current = { preset: pres, calibration: calibrations[profileId] };
     await api.startSession({
       port_name: selectedPort || null,
@@ -217,8 +213,7 @@ export default function App() {
       setSelectedProfileId(recommended);
 
       const saved = lastSetup();
-      if (saved && saved.port === selectedPort && saved.baud === baudRate && saved.profile === recommended &&
-          saved.preset === selectedPresetId && report.matches[0]?.tier === "verified") {
+      if (saved && saved.port === selectedPort && saved.baud === baudRate && saved.profile === recommended && activePreset && report.matches[0]?.tier === "verified") {
         starting = true;
         await handleConfirmAndStart(recommended);
         return;
@@ -237,7 +232,7 @@ export default function App() {
   };
 
   const handleConfirmAndStart = async (profileId: string) => {
-    if (!profileId || !selectedPresetId) return;
+    if (!profileId || !activePreset) return;
     setConnecting(true);
     setTelemetry((prev) => ({ ...prev, error: undefined, status: "Starting preview…" }));
     try {
@@ -285,19 +280,11 @@ export default function App() {
     setSelectedProfileId(nextId);
   });
 
-  const handleChangePreset = (next: BindingPreset) => {
-    setPresets((prev) => prev.map((p) => (p.id === next.id ? next : p)));
-  };
-
   const handleCalibrate = (next: Calibration | undefined) => {
     const { [selectedProfileId]: _, ...others } = calibrations;
     const all = next ? { ...others, [selectedProfileId]: next } : others;
     saveCalibrations(all);
     setCalibrations(all);
-  };
-
-  const handleSavePreset = async (preset: BindingPreset) => {
-    await api.saveUserPreset(preset);
   };
 
   const handleSyncProfiles = async () => {
@@ -338,11 +325,16 @@ export default function App() {
           telemetry={telemetry} canEnable={!blocked && !capturing}
           onEnable={() => runCommand(() => api.setSessionDryRun(false))}
           onStop={() => runCommand(() => api.setSessionDryRun(true))}
-          onDisconnect={handleDisconnect}/>
+          onDisconnect={handleDisconnect}>
+          {tab === "dashboard" && (telemetry.running || (detection && activeProfile)) && <LayoutMenu layouts={layouts}/>}
+        </TopBar>
 
         <main className="page-scroll">
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
           {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
+          {layouts.saveFailed && <div role="alert" className="alert err">{layoutText.saveFailed}
+            <button type="button" className="btn btn-sm" onClick={layouts.retrySave}>{layoutText.retry}</button>
+          </div>}
           {blocked && <div role="status" className="alert warn">{blocked}</div>}
           {tab === "dashboard" && (
             <DrivePage
@@ -353,9 +345,7 @@ export default function App() {
               setBaudRate={setBaudRate}
               profiles={profiles}
               selectedProfileId={selectedProfileId}
-              presets={presets}
-              selectedPresetId={selectedPresetId}
-              onSelectPreset={setSelectedPresetId}
+              preset={activePreset}
               telemetry={telemetry}
               detection={detection}
               connecting={connecting}
@@ -383,12 +373,8 @@ export default function App() {
               capabilities={capabilities}
               connected={telemetry.running}
               telemetry={telemetry}
-              presets={presets}
-              preset={activePreset}
+              layouts={layouts}
               profile={activeProfile}
-              onSelectPreset={setSelectedPresetId}
-              onChangePreset={handleChangePreset}
-              onSavePreset={handleSavePreset}
               onCaptureChange={setCapturing}
               onGoToDrive={() => setTab("dashboard")}
               onOpenVehicles={() => setTab("vehicles")}

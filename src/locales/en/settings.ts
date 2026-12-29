@@ -1,10 +1,6 @@
 export const settings = {
   stopToCapture: "Stop output to capture a key or button.",
   captureHint: "Click keycap to rebind",
-  presetFailed: "Could not save this preset. Your edits are still open. Check free space and write access, then try again.",
-  presetSaving: "Saving…",
-  presetSaved: "Saved",
-  savePreset: "Save Preset",
   developer: "Show Developer Tools",
   developerInfo: "Add a sidebar shortcut to inspect live readings and create vehicle profiles.",
   unsupportedKey: (key: string) => `This system cannot send ${key || "that key"}. Choose a different key in Controls.`,

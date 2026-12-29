@@ -36,8 +36,11 @@ export const api = {
   getLogs: () => invoke<AppLogEntry[]>("get_logs"),
   clearLogs: () => invoke<void>("clear_logs"),
   listProfiles: () => invoke<LoadedProfile[]>("list_profiles"),
-  listPresets: () => invoke<BindingPreset[]>("list_presets"),
-  saveUserPreset: (preset: BindingPreset) => invoke<void>("save_user_preset", { preset }),
+  listLayouts: () => invoke<BindingPreset[]>("list_layouts"),
+  createLayout: (name: string, source?: BindingPreset) =>
+    invoke<BindingPreset>("create_layout", { name, source: source ?? null }),
+  saveLayout: (layout: BindingPreset) => invoke<void>("save_layout", { layout }),
+  deleteLayout: (id: string) => invoke<void>("delete_layout", { id }),
   exportVehicleProfile: (profile: VehicleProfile) => invoke<string>("export_vehicle_profile", { profile }),
   importUserProfileJson: (rawJson: string) =>
     invoke<string>("import_user_profile_json", { rawJson }),

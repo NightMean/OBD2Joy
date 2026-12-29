@@ -389,9 +389,12 @@ mod tests {
     }
 
     #[test]
-    fn evaluates_hybrid_preset_with_analog_wheel_and_keyboard_pedals() {
+    fn mixes_an_analog_wheel_with_keyboard_pedals() {
         let profile = load_octavia();
-        let preset = load_preset("hybrid_sim");
+        let mut preset = load_preset("controller");
+        preset.bindings.retain(|r| r.signal == "steering_angle");
+        let pedals = load_preset("keyboard").bindings.into_iter().filter(|r| r.signal != "steering_angle");
+        preset.bindings.extend(pedals);
         let mut engine = MappingEngine::new(preset);
 
         let mut vals = BTreeMap::new();
@@ -408,7 +411,7 @@ mod tests {
     #[test]
     fn hysteresis_prevents_wasd_key_chatter() {
         let profile = load_octavia();
-        let preset = load_preset("keyboard_wasd");
+        let preset = load_preset("keyboard");
         let mut engine = MappingEngine::new(preset);
         let now = Instant::now();
 
@@ -435,7 +438,7 @@ mod tests {
         assert!(!engine.evaluate(&vals, &profile, now).keyboard_keys.contains("KeyD"));
 
         // A light threshold near the resting pedal (14.1 %) must still release the key.
-        let mut preset = load_preset("keyboard_wasd");
+        let mut preset = load_preset("keyboard");
         preset.bindings.iter_mut().find(|r| r.id == "gas_w").unwrap().threshold = Some(16.0);
         engine.set_preset(preset);
         for (pedal, pressed) in [(14.1176, false), (20.0, true), (15.5, true), (14.1176, false)] {
@@ -553,7 +556,7 @@ mod tests {
     #[test]
     fn tap_a_claims_controller_temporarily() {
         let profile = load_octavia();
-        let preset = load_preset("xbox360_default");
+        let preset = load_preset("controller");
         let mut engine = MappingEngine::new(preset);
         let now = Instant::now();
         engine.trigger_tap_a(200);

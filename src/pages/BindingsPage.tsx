@@ -3,10 +3,11 @@ import { bindingAvailable, defaultThreshold, effectiveDeadzone, effectiveThresho
 import { vehicles } from "../locales/en/vehicles";
 import { AXES, BUTTONS, formatKeyLabel, formatTargetBadge, friendlySignalName } from "../controlLabels";
 import { settings } from "../locales/en/settings";
-import { presetName, unsupportedKey } from "../setup";
+import { LayoutHeader } from "../components/LayoutControls";
+import type { Layouts } from "../layouts";
+import { unsupportedKey } from "../setup";
 import { useEffect, useState } from "react";
-import { Plus, Save, Trash2, Keyboard, ArrowRight, AlertTriangle } from "lucide-react";
-import { HelpPopover } from "../components/HelpPopover";
+import { Plus, Trash2, Keyboard, ArrowRight, AlertTriangle } from "lucide-react";
 import { NumberField } from "../components/NumberField";
 import type {
   BindingMode,
@@ -136,12 +137,8 @@ interface Props {
   capabilities: PlatformCapabilities | null;
   connected: boolean;
   telemetry: TelemetrySnapshot;
-  presets: BindingPreset[];
-  preset: BindingPreset | null;
+  layouts: Layouts;
   profile: VehicleProfile | null;
-  onSelectPreset: (id: string) => void;
-  onChangePreset: (next: BindingPreset) => void;
-  onSavePreset: (preset: BindingPreset) => Promise<void>;
   onCaptureChange: (capturing: boolean) => void;
   onGoToDrive: () => void;
   onOpenVehicles: () => void;
@@ -151,27 +148,16 @@ export function BindingsPage({
   capabilities,
   connected,
   telemetry,
-  presets,
-  preset,
+  layouts,
   profile,
-  onSelectPreset,
-  onChangePreset,
-  onSavePreset,
   onCaptureChange,
   onGoToDrive,
   onOpenVehicles,
 }: Props) {
+  const { current: preset, change: onChangePreset } = layouts;
   const [selectedRuleId, setSelectedRuleId] = useState<string>("");
   const [capturingRuleId, setCapturingRuleId] = useState<string | null>(null);
   const [captureIssue, setCaptureIssue] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saveResult, setSaveResult] = useState<{ preset: BindingPreset; ok: boolean } | null>(null);
-  useEffect(() => {
-    if (!saveResult?.ok) return;
-    const timeout = window.setTimeout(() => setSaveResult(null), 2000);
-    return () => window.clearTimeout(timeout);
-  }, [saveResult]);
-
   useEffect(() => setCaptureIssue(""), [preset]);
 
   const applyCapturedTarget = (ruleId: string, target: BindingTarget) => {
@@ -291,7 +277,7 @@ export function BindingsPage({
   }
 
   if (!preset) {
-    return <div className="card muted">Loading control presets...</div>;
+    return <div className="card muted">Loading layouts…</div>;
   }
 
   const signalEntries = Object.entries(profile.signals).filter(([, s]) => s.enabled);
@@ -416,21 +402,6 @@ export function BindingsPage({
     if (selectedRuleId === id) setSelectedRuleId("");
   };
 
-  const handleSave = async () => {
-    if (saving || hasOutputConflicts || keyIssue) return;
-    setSaving(true);
-    setSaveResult(null);
-    try {
-      await onSavePreset(preset);
-      setSaveResult({ preset, ok: true });
-    } catch (error) {
-      console.error("Could not save preset", error);
-      setSaveResult({ preset, ok: false });
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const getLivePct = (rule: BindingRule): number => {
     if (!connected) return 0;
     const sig = rule.signal;
@@ -460,56 +431,20 @@ export function BindingsPage({
   return (
     <>
       <div className="catalog-toolbar">
-        <div className="catalog-toolbar-filters">
-          <span className="muted" style={{ fontWeight: 600 }}>
-            Preset:
-          </span>
-          <select
-            style={{ width: 250 }}
-            aria-label="Control preset"
-            value={preset.id}
-            onChange={(e) => onSelectPreset(e.target.value)}
-          >
-            {presets.map((pr) => (
-              <option key={pr.id} value={pr.id}>
-                {presetName(pr)}
-              </option>
-            ))}
-          </select>
-          <HelpPopover
-            title="Binding Rules"
-            align="left"
-            body="One car input can drive multiple different outputs (for example, Steering Left to A and Steering Right to D, or RPM to both a key and a button). However, two enabled bindings cannot share the same output key or controller button."
-          />
-        </div>
-
+        <LayoutHeader layouts={layouts}/>
         <div className="catalog-toolbar-actions">
           <button className="btn" disabled={!signalEntries.length} onClick={addRule}>
             <Plus size={14} /> Add Binding
           </button>
-          <button
-            className="btn btn-primary"
-            disabled={saving || hasOutputConflicts || !!keyIssue}
-            title={
-              keyIssue ?? (hasOutputConflicts
-                ? "Resolve duplicate output bindings before saving"
-                : "Save this control preset")
-            }
-            onClick={handleSave}
-          >
-            <Save size={14} /> {saving ? settings.presetSaving : saveResult?.preset === preset && saveResult.ok ? settings.presetSaved : settings.savePreset}
-          </button>
         </div>
       </div>
 
-      {saveResult?.preset === preset && !saveResult.ok &&
-        <div role="alert" className="alert err">{settings.presetFailed}</div>}
       {(captureIssue || keyIssue) && <div role="alert" className="alert err">{captureIssue || keyIssue}</div>}
       {hasOutputConflicts && (
         <div className="alert err">
           <span className="row" style={{ gap: 8 }}>
             <AlertTriangle size={15} />
-            Duplicate output conflict: two or more enabled bindings share the same key or controller button. Rebind or disable one before saving.
+            Duplicate output conflict: two or more enabled bindings share the same key or controller button. Change or turn off one of them.
           </span>
         </div>
       )}
@@ -650,7 +585,7 @@ export function BindingsPage({
                 <div className="alert err">
                   <span className="row" style={{ gap: 6 }}>
                     <AlertTriangle size={14} />
-                    This output is already used by another enabled binding. Change it before saving.
+                    This output is already used by another enabled binding. Change one of them.
                   </span>
                 </div>
               )}

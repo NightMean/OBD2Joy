@@ -6,7 +6,7 @@ import { vehicles } from "../locales/en/vehicles";
 import { AdditionalInputs } from "./AdditionalInputs";
 import { api } from "../api";
 import type { BindingPreset, DetectionReport, PlatformCapabilities, PrerequisiteItem, SerialPortInfo, VehicleProfile } from "../types";
-import { baudRates, outputIssue, presetExplanation, presetName } from "../setup";
+import { baudRates, outputIssue } from "../setup";
 
 interface Props {
   ports: SerialPortInfo[];
@@ -18,11 +18,9 @@ interface Props {
   error?: string;
   detection: DetectionReport | null;
   profile: VehicleProfile | null;
-  presets: BindingPreset[];
-  selectedPresetId: string;
+  preset: BindingPreset | null;
   prerequisites: PrerequisiteItem[];
   capabilities: PlatformCapabilities | null;
-  onSelectPreset: (id: string) => void;
   onRefreshPorts: () => void;
   onRefreshPrereqs: () => void;
   onScanVehicle: () => void;
@@ -36,7 +34,7 @@ interface Props {
 export function VehicleSetup(p: Props) {
   const [settingsError, setSettingsError] = useState("");
   const { profile, detection, connecting, selectedPort } = p;
-  const preset = p.presets.find(pr => pr.id === p.selectedPresetId);
+  const preset = p.preset ?? undefined;
   const issue = outputIssue(preset, p.capabilities, p.prerequisites, profile);
   const match = detection?.matches.find(m => m.profile_id === profile?.id);
   const [delayed, setDelayed] = useState(false);
@@ -154,14 +152,7 @@ export function VehicleSetup(p: Props) {
           })}
         </div>
         <AdditionalInputs profile={profile} preset={preset} probes={match?.live_probes}/>
-        <div className="field">
-          <label htmlFor="preset">Control preset</label>
-          <select id="preset" disabled={connecting} value={p.selectedPresetId} onChange={e => p.onSelectPreset(e.target.value)}>
-            {p.presets.map(pr => <option key={pr.id} value={pr.id}>{presetName(pr)}</option>)}
-          </select>
-          <p>{preset ? presetExplanation(preset) : "No presets available. Check the installation."}</p>
-          {missed && <p>{connection.partial}</p>}
-        </div>
+        {missed && <p>{connection.partial}</p>}
         {issue && <div className="alert warn">{issue}
           <button className="btn btn-sm" onClick={p.onRefreshPrereqs}>Re-check</button>
         </div>}

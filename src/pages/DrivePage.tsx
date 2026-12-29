@@ -2,7 +2,6 @@ import { bindingAvailable } from "../bindings";
 import { useEffect, useRef, useState } from "react";
 import { Gamepad2, Ruler, Sliders } from "lucide-react";
 import { formatKeyLabel, targetLabels } from "../controlLabels";
-import { presetName } from "../setup";
 import { vehicles } from "../locales/en/vehicles";
 import { calibration as calibrationText } from "../locales/en/calibration";
 import { CalibrationPanel } from "../components/CalibrationPanel";
@@ -29,9 +28,7 @@ interface Props {
   setBaudRate: (b: number) => void;
   profiles: LoadedProfile[];
   selectedProfileId: string;
-  presets: BindingPreset[];
-  selectedPresetId: string;
-  onSelectPreset: (id: string) => void;
+  preset: BindingPreset | null;
   telemetry: TelemetrySnapshot;
   detection: DetectionReport | null;
   connecting: boolean;
@@ -59,9 +56,7 @@ export function DrivePage(props: Props) {
   const {
     profiles,
     selectedProfileId,
-    presets,
-    selectedPresetId,
-    onSelectPreset,
+    preset: layout,
     telemetry,
     calibration,
     onCalibrate,
@@ -87,7 +82,7 @@ export function DrivePage(props: Props) {
   useEffect(() => {
     setTapCountdown(null);
     return clearTapTimer;
-  }, [telemetry.live, telemetry.connected, selectedPresetId]);
+  }, [telemetry.live, telemetry.connected, layout?.id]);
 
   const handleTapA = () => {
     if (tapCountdown !== null) return;
@@ -119,7 +114,7 @@ export function DrivePage(props: Props) {
     return <VehicleSetup {...props} profile={activeProfile} error={telemetry.error} />;
   }
 
-  const preset = presets.find(p => p.id === selectedPresetId);
+  const preset = layout ?? undefined;
   const bindings = preset?.bindings.filter(b => b.enabled && activeProfile && bindingAvailable(activeProfile, b)) ?? [];
   const gamepad = bindings.some(b => b.target.type !== "keyboard_key");
   const missing = (key: string) => activeProfile?.signals[key]?.enabled ? "No reading" : "Unavailable";
@@ -143,10 +138,6 @@ export function DrivePage(props: Props) {
       <div className="row setup-actions">
         <h1>{activeProfile ? `${activeProfile.meta.make} ${activeProfile.meta.model}` : "Vehicle"}</h1>
         <div className="row">
-          <select aria-label="Control preset" className="select-sm" value={selectedPresetId}
-            onChange={e => onSelectPreset(e.target.value)}>
-            {presets.map(pr => <option key={pr.id} value={pr.id}>{presetName(pr)}</option>)}
-          </select>
           <button type="button" className="btn btn-sm" aria-expanded={calibrating} disabled={telemetry.live}
             title={telemetry.live ? calibrationText.stopFirst : undefined} onClick={() => setCalibrating(!calibrating)}>
             <Ruler size={14}/> {calibrationText.open}

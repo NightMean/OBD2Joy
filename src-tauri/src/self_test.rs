@@ -77,9 +77,9 @@ fn bundled_files(app: &AppHandle) -> Result<(usize, usize), String> {
         }
     }
     let profiles = crate::load_all_profiles(app)?.len();
-    let presets = crate::list_presets(app.clone())?.len();
-    if profiles == 0 || presets == 0 {
-        return Err(format!("Found {profiles} vehicle profiles and {presets} presets."));
+    let presets = crate::layouts::check_starters(app)?;
+    if profiles == 0 {
+        return Err("Found no vehicle profiles.".into());
     }
     Ok((profiles, presets))
 }

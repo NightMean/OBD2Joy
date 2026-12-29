@@ -2,6 +2,7 @@ pub mod discovery;
 pub mod engine;
 pub mod mapping;
 pub mod output;
+mod layouts;
 mod self_test;
 mod storage;
 pub mod sync;
@@ -122,59 +123,6 @@ fn list_profiles(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<Loade
             Err(err)
         }
     }
-}
-
-#[tauri::command]
-fn list_presets(app: AppHandle) -> Result<Vec<BindingPreset>, String> {
-    let mut map = std::collections::BTreeMap::new();
-    let dirs = [
-        Some(resolve_resource_dir(&app, "presets")),
-        app.path().app_data_dir().ok().map(|d| d.join("user_presets")),
-    ];
-    for dir in dirs.into_iter().flatten() {
-        if !dir.exists() {
-            continue;
-        }
-        let entries = fs::read_dir(&dir).map_err(|e| e.to_string())?;
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("json") {
-                let preset = fs::read_to_string(&path)
-                    .map_err(|e| e.to_string())
-                    .and_then(|text| serde_json::from_str::<BindingPreset>(&text).map_err(|e| e.to_string()));
-                match preset {
-                    Ok(preset) => {
-                        map.insert(preset.id.clone(), preset);
-                    }
-                    Err(e) => {
-                        let name = entry.file_name();
-                        record(&app, LogLevel::Warn, "presets",
-                            format!("Skipped control preset file {}. {e}", name.to_string_lossy()));
-                    }
-                }
-            }
-        }
-    }
-    Ok(map.into_values().collect())
-}
-
-#[tauri::command]
-fn save_user_preset(app: AppHandle, preset: BindingPreset) -> Result<(), String> {
-    let safe_id: String = preset
-        .id
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
-        .collect();
-    if safe_id.is_empty() {
-        return Err("Preset ID must contain alphanumeric characters.".to_string());
-    }
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("user_presets");
-    let json = serde_json::to_vec_pretty(&preset).map_err(|e| e.to_string())?;
-    storage::atomic_write(&dir.join(format!("{safe_id}.json")), &json)
 }
 
 fn save_user_profile(app: AppHandle, profile: VehicleProfile) -> Result<String, String> {
@@ -488,8 +436,10 @@ pub fn run() {
             get_logs,
             clear_logs,
             list_profiles,
-            list_presets,
-            save_user_preset,
+            layouts::list_layouts,
+            layouts::create_layout,
+            layouts::save_layout,
+            layouts::delete_layout,
             import_user_profile_json,
             remove_user_profile,
             export_vehicle_profile,

@@ -1,7 +1,7 @@
 {
-  "id": "xbox360_default",
-  "name": "Xbox 360 Controller (Analog)",
-  "description": "Full analog steering (Left Stick X), accelerator (Right Trigger), and brake (Left Trigger).",
+  "id": "controller",
+  "name": "Controller",
+  "description": "Steering on the left stick, brake and accelerator on the triggers.",
   "bindings": [
     {
       "id": "steer_lx",
