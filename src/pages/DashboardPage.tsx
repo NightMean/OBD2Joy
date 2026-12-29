@@ -6,6 +6,7 @@ import { ControlIcon, type IconState } from "../components/ControlIcon";
 import { GearGate } from "../components/GearGate";
 import { KeyCap } from "../components/KeyCap";
 import { KeyPopup, type KeyRequest } from "../components/KeyPopup";
+import { PedalBar } from "../components/PedalBar";
 import { WheelView } from "../components/WheelView";
 import { controlsOf, currentPosition, isAxisRule, isSent, partsOf, positionLabel, rulesFor, sharedWith, type Control } from "../controls";
 import { controls as t } from "../locales/en/controls";
@@ -124,7 +125,7 @@ export function DashboardPage(props: Props) {
 
     <div className="instruments" style={{ gridTemplateColumns: columns }}>
       {steering && <div className="instrument">
-        <div className="drawing"><WheelView angle={angle} steering={turned}
+        <div className="drawing"><WheelView angle={angle} steering={turned} hz={telemetry.hz}
           horn={horn && !!telemetry.digital_signals[horn.id]}
           blinkers={arrows && { left: arrows.left ?? /left/.test(direction), right: arrows.right ?? /right/.test(direction) }}/></div>
         <div className="reading">
@@ -139,7 +140,7 @@ export function DashboardPage(props: Props) {
           const value = telemetry.signals[pedal.id];
           const pressed = value === undefined ? 0 : travel(profile.signals[pedal.id], value, calibration?.[pedal.id]);
           return <div key={pedal.id} className="instrument">
-            <div className="pedal-bar"><i className={`pedal-${pedal.id}`} style={{ height: `${pressed * 100}%` }}/></div>
+            <PedalBar id={pedal.id} pressed={pressed} hz={telemetry.hz}/>
             <div className="reading">
               <strong>{value === undefined ? "–" : `${Math.round(pressed * 100)}%`}</strong>
               <span title={value === undefined ? t.noReading : undefined}>{pedal.name}</span>
