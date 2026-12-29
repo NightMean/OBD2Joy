@@ -32,6 +32,7 @@ export const controls = {
   buttons: "Controller button",
   keysOnOff: "Keys, on or off",
   twoKeys: (left: string, right: string) => `${left} and ${right}`,
+  keyFor: (part: string) => `Key for ${part}`,
   record: "Click to record a key",
   recordAgain: "Click to change",
   pressKey: "Press a key",

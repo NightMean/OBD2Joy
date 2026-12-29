@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Ruler, Trash2 } from "lucide-react";
 import { targetKey, useCapture } from "../capture";
 import { assign, isAxisRule, isSent, partsOf, rulesFor, sharedWith, steerWithKeys, steerWithStick, type Control, type Part } from "../controls";
-import { BUTTON_LABELS, keyLabel, targetLabel } from "../keyLabels";
+import { BUTTON_LABELS, keyLabel, targetLabel, targetTitle } from "../keyLabels";
 import { calibration as calibrationText } from "../locales/en/calibration";
 import { controls as t } from "../locales/en/controls";
 import type { BindingPreset, BindingTarget, GamepadAxis, GamepadButton, PlatformCapabilities, TelemetrySnapshot, VehicleProfile } from "../types";
@@ -13,7 +13,7 @@ const TRIGGERS: GamepadAxis[] = ["left_trigger", "right_trigger"];
 
 export interface KeyRequest {
   control: Control;
-  /** Without a part, the pop-up lists all parts of the control. */
+  /** Without a part, the window lists all parts of the control and starts with the first. */
   part?: string;
   /** 0 for the first key of the part, 1 for the second. */
   index: number;
@@ -39,15 +39,14 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
   const parts = partsOf(profile, control, layout);
   // The steering gets two parts when it switches from a stick to keys. Then both are listed.
   const list = parts.length > 1 && !parts.some(p => p.key === request.part);
-  const [chosen, setChosen] = useState<{ part: string; index: number } | undefined>(
-    list ? undefined : { part: request.part ?? parts[0].key, index: request.index });
+  const [chosen, setChosen] = useState({ part: request.part ?? parts[0].key, index: request.index });
   const [issue, setIssue] = useState("");
   const [recording, setRecording] = useState(false);
   const box = useRef<HTMLElement>(null);
 
   // The parts of the steering change when it switches between a stick and keys.
-  const part: Part | undefined = chosen && (parts.find(p => p.key === chosen.part) ?? parts[0]);
-  const rule = part && rulesFor(layout, part)[chosen!.index];
+  const part: Part | undefined = parts.find(p => p.key === chosen.part) ?? parts[0];
+  const rule = part && rulesFor(layout, part)[chosen.index];
   const steering = control.kind === "steering";
   const analog = profile.signals[control.signals[0]].kind === "analog";
   const gamepad = !!capabilities?.supports_gamepad;
@@ -57,14 +56,14 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
   const finish = (next: BindingPreset) => {
     onChange(next);
     setRecording(false);
-    const changed = part && rulesFor(next, part)[chosen!.index];
+    const changed = part && rulesFor(next, part)[chosen.index];
     const shared = changed ? sharedWith(profile, controls, next, changed) : [];
     setIssue(shared.length ? t.alsoUsedBy(shared) : "");
   };
   const choose = (target: BindingTarget | null) => {
     if (!part) return;
     if (steering && target?.type === "gamepad_axis") finish(steerWithStick(layout, profile, part.signal, target));
-    else finish(assign(layout, profile, part, chosen!.index, target));
+    else finish(assign(layout, profile, part, chosen.index, target));
   };
 
   useCapture({
@@ -115,36 +114,43 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
     onClick={() => { setIssue(""); setRecording(!recording); }}>
     <span role="status">{telemetry.live ? t.stopToRecord : listening ? t.pressKey : key ? <><kbd className="cap">{key}</kbd>{t.recordAgain}</> : t.record}</span>
   </button>;
-  const buttons = gamepad && <div className="cap-grid">
-    {(Object.keys(BUTTON_LABELS) as GamepadButton[]).map(button => cap({ type: "gamepad_button", button }, BUTTON_LABELS[button].replace("D-pad ", "")))}
-  </div>;
-
   const title = part && parts.length > 1 && !list && !steering ? `${control.name}, ${part.label}` : control.name;
   return (
-    <section ref={box} className="key-popup" role="dialog" aria-label={title}>
+    <section ref={box} className={`key-popup${list ? " wide" : ""}`} role="dialog" aria-label={title}>
       <h2>{title}</h2>
-      {list && <ul className="key-list">
-        {parts.map(p => {
-          const first = rulesFor(layout, p)[0];
-          return <li key={p.key}>
-            <span>{p.label}</span>
-            <KeyCap rule={first} name={`${control.name} ${p.label}`} open={part?.key === p.key} sent={!!first && isSent(profile, telemetry, first)}
-              onClick={() => { setIssue(""); setRecording(false); setChosen({ part: p.key, index: 0 }); }}/>
-          </li>;
-        })}
-      </ul>}
-      {part && analog && gamepad && <div className="key-group">
-        <span>{steering ? t.followsWheel : t.followsPedal}</span>
-        <div className="cap-pairs">{axes.map(axis => cap({ type: "gamepad_axis", axis }, targetLabel({ type: "gamepad_axis", axis })))}</div>
-      </div>}
-      {part && (steering && !usesKeys
-        ? <div className="key-group"><span>{t.keysOnOff}</span>
-          <button type="button" className="cap" onClick={() => {
-            onChange(steerWithKeys(layout, profile, part.signal, "KeyA", "KeyD"));
-            setChosen({ part: `${part.signal}:left`, index: 0 });
-          }}>{t.twoKeys("A", "D")}</button></div>
-        : <div className="key-group">{analog && <span>{t.keysOnOff}</span>}{recorder}{buttons}</div>)}
-      {issue && <p role="alert" className="key-issue">{issue}</p>}
+      <div className="key-columns">
+        {list && <ul className="key-list">
+          {parts.map(p => {
+            const first = rulesFor(layout, p)[0];
+            return <li key={p.key}>
+              <button type="button" aria-pressed={part === p} aria-label={t.changeKey(`${control.name} ${p.label}`, first ? targetTitle(first.target) : t.noKey)}
+                onClick={() => { setIssue(""); setRecording(false); setChosen({ part: p.key, index: 0 }); }}>
+                <span>{p.label}</span>
+                <KeyCap rule={first} name={p.label} short sent={!!first && isSent(profile, telemetry, first)}/>
+              </button>
+            </li>;
+          })}
+        </ul>}
+        {part && <div className="key-choice">
+          {steering && !usesKeys ? <div className="key-group"><span>{t.keysOnOff}</span>
+            <button type="button" className="cap" onClick={() => {
+              onChange(steerWithKeys(layout, profile, part.signal, "KeyA", "KeyD"));
+              setChosen({ part: `${part.signal}:left`, index: 0 });
+            }}>{t.twoKeys("A", "D")}</button></div>
+            : <div className="key-group">{list && !steering && <span>{t.keyFor(part.label)}</span>}{recorder}</div>}
+          {issue && <p role="alert" className="key-issue">{issue}</p>}
+          {analog && gamepad && <div className="key-group">
+            <span>{steering ? t.followsWheel : t.followsPedal}</span>
+            <div className="cap-pairs">{axes.map(axis => cap({ type: "gamepad_axis", axis }, targetLabel({ type: "gamepad_axis", axis })))}</div>
+          </div>}
+          {gamepad && (!steering || usesKeys) && <div className="key-group">
+            <span>{t.buttons}</span>
+            <div className="cap-grid">
+              {(Object.keys(BUTTON_LABELS) as GamepadButton[]).map(button => cap({ type: "gamepad_button", button }, BUTTON_LABELS[button].replace("D-pad ", "")))}
+            </div>
+          </div>}
+        </div>}
+      </div>
       <div className="key-actions">
         {part && rule && <button type="button" className="btn btn-sm" onClick={() => choose(null)}><Trash2 size={15}/>{t.clear}</button>}
         {onCalibrate && rule && isAxisRule(rule) && !telemetry.live &&
