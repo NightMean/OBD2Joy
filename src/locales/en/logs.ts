@@ -15,4 +15,7 @@ export const logs = {
   clearText: "You cannot get them back. Export them first if you want to report a problem.",
   cancel: "Cancel",
   empty: "No entries.",
+  emptyLevel: {
+    verbose: "No verbose entries. Turn on Verbose logging to record them.", info: "No info entries.", warn: "No warnings.", error: "No errors.",
+  } satisfies Record<LogLevel, string>,
 };

@@ -26,6 +26,7 @@ use sync::github_profiles::{
 };
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 use transport::elm327::Elm327Transport;
 use transport::simulator::SimulatorTransport;
 use transport::{ObdTransport, SerialPortInfo};
@@ -39,6 +40,8 @@ pub struct AppState {
     active_sessions: Arc<()>,
     pub sniffer: Mutex<Option<SnifferHandle>>,
     pub logs: AppLogStore,
+    /// The file that the user saved last.
+    saved: Mutex<Option<PathBuf>>,
     catalog: Mutex<()>,
     /// The report file when the app was started with `--self-test`.
     self_test: Option<PathBuf>,
@@ -155,7 +158,23 @@ fn ask_and_save(window: &WebviewWindow, name: &str, (kind, ending): (&str, &str)
     };
     let path = chosen.into_path().map_err(|e| e.to_string())?;
     storage::atomic_write(&path, body.as_bytes())?;
-    Ok(Some(path.display().to_string()))
+    let shown = path.display().to_string();
+    *window.state::<AppState>().saved.lock().map_err(|e| e.to_string())? = Some(path);
+    Ok(Some(shown))
+}
+
+/// Opens the file that the user saved last. The page cannot choose another path.
+#[tauri::command]
+async fn open_saved_file(app: AppHandle, folder: bool) -> Result<(), String> {
+    let path = app.state::<AppState>().saved.lock().map_err(|e| e.to_string())?.clone();
+    let path = path.filter(|p| p.is_file()).ok_or("The file is no longer in this folder.")?;
+    let opener = app.opener();
+    if folder {
+        opener.reveal_item_in_dir(&path)
+    } else {
+        opener.open_path(path.display().to_string(), None::<&str>)
+    }
+    .map_err(|e| format!("Could not open the file. {e}"))
 }
 
 #[tauri::command]
@@ -447,6 +466,7 @@ pub fn run() {
             active_sessions: Arc::new(()),
             sniffer: Mutex::new(None),
             logs,
+            saved: Mutex::new(None),
             catalog: Mutex::new(()),
             self_test,
         })
@@ -487,6 +507,7 @@ pub fn run() {
             remove_user_profile,
             export_vehicle_profile,
             export_logs,
+            open_saved_file,
             list_serial_ports,
             open_bluetooth_settings,
             detect_connected_vehicle,

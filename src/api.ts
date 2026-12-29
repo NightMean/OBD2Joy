@@ -47,6 +47,8 @@ export const api = {
   saveLayout: (layout: BindingPreset) => invoke<void>("save_layout", { layout }),
   deleteLayout: (id: string) => invoke<void>("delete_layout", { id }),
   setVerboseLogging: (on: boolean) => invoke<void>("set_verbose_logging", { on }),
+  /** Open the file that the app saved last, or show it in its folder. */
+  openSavedFile: (folder: boolean) => invoke<void>("open_saved_file", { folder }),
   exportLogs: (name: string, text: string) => invoke<string | null>("export_logs", { name, text }),
   exportVehicleProfile: (profile: VehicleProfile) => invoke<string | null>("export_vehicle_profile", { profile }),
   importUserProfileJson: (rawJson: string) =>

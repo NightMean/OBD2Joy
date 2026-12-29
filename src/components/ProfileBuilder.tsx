@@ -2,6 +2,7 @@ import { TipEditor } from "./TipEditor";
 import { useState } from "react";
 import { Copy, Download, Plus } from "lucide-react";
 import { api } from "../api";
+import { Toast, type Notice } from "./Toast";
 import { discovery as t } from "../locales/en/discovery";
 import type { SignalDefinition, SnifferDiffEvent, VehicleTip, VehicleProfile } from "../types";
 import guide from "../../docs/LLM-MAPPING-PROMPT.md?raw";
@@ -54,7 +55,7 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
   const [low, setLow] = useState(false);
   const [min, setMin] = useState("0");
   const [max, setMax] = useState("255");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<Notice>();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const ids = [...new Set(readings.map(r => r.source_id))];
@@ -63,7 +64,7 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
   const mixed = entries.some(([,s]) => (s.source.type === "passive_can") !== passive);
 
   function add() {
-    setError(""); setMessage("");
+    setError(""); setMessage(undefined);
     const key = slug(label);
     const id = sample?.source_id.split("0x")[1];
     if (!key || Object.hasOwn(signals, key) || !id || !byte || !Number.isInteger(+byte) ||
@@ -88,7 +89,7 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
   }
 
   async function share(copy: boolean) {
-    setError(""); setMessage("");
+    setError(""); setMessage(undefined);
     if (!slug(make) || !slug(model)) return setError(t.name);
     // Eight-digit addresses need the 29-bit protocol. Before an input is added, use the entered address.
     const read = entries[0]?.[1].source;
@@ -110,10 +111,10 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
         const prompt = guide.split("```text")[1].split("```")[0]
           .replace("<INSERT MAKE, MODEL, YEAR, ENGINE/TRIM>", make.trim() + " " + model.trim());
         await navigator.clipboard.writeText(prompt + "\nMy current profile draft:\n" + JSON.stringify(draft, null, 2));
-        setMessage(t.copied);
+        setMessage({ text: t.copied });
       } else {
         const path = await api.exportVehicleProfile(draft);
-        if (path) setMessage(t.exported(path));
+        if (path) setMessage({ text: t.exported(path), file: true });
       }
     } catch (e) { setError(copy ? t.clipboard : String(e)); }
     finally { setSaving(false); }
@@ -165,6 +166,6 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
       </button>
     </div>
     {error && <div role="alert" className="alert err">{error}</div>}
-    {message && <div role="status" className="alert" style={{ overflowWrap: "anywhere" }}>{message}</div>}
+    <Toast notice={message} onChange={setMessage}/>
   </section>;
 }

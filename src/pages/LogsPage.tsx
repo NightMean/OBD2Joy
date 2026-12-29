@@ -2,12 +2,13 @@ import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from "re
 import { Check, Copy, Download, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { Dialog } from "../components/Dialog";
+import { Toast, type Notice } from "../components/Toast";
 import { Toggle } from "../components/Toggle";
 import { logs as t } from "../locales/en/logs";
 import type { AppLogEntry, LogLevel } from "../types";
 import "./logs.css";
 
-const LEVELS = ["all", "info", "warn", "error"] as const;
+const LEVELS = ["all", "info", "warn", "error", "verbose"] as const;
 const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const day = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 const two = (n: number, width = 2) => String(n).padStart(width, "0");
@@ -32,7 +33,7 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const [message, setMessage] = useState<Notice>();
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const ofLevel = (entries: AppLogEntry[]) => level === "all" ? entries : entries.filter(l => l.level === level);
@@ -69,14 +70,14 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
       const { version, git_commit, os, arch } = await api.getBuildInfo();
       const head = `OBD2Joy ${version} (${git_commit}), ${os} ${arch}, ${day}`;
       const path = await api.exportLogs(t.fileName(day), [head, "", ...await lines(), ""].join("\n"));
-      if (path) setMessage({ text: t.saved(path) });
+      if (path) setMessage({ text: t.saved(path), file: true });
     } finally {
       setSaving(false);
     }
   });
 
   return <>
-  {message && <div role={message.error ? "alert" : "status"} className={`alert${message.error ? " err" : ""}`}><span>{message.text}</span></div>}
+  <Toast notice={message} onChange={setMessage}/>
   <section className="card logs">
     <header>
       <div className="log-levels" role="group" aria-label={t.level}>
@@ -98,7 +99,7 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
           <div className={l.level}><time>{time(l.timestamp_ms)}</time><b>{levelName(l.level)}</b><span>{l.component}</span><p>{l.message}</p></div>
         </Fragment>;
       })}
-      {!visible.length && <p className="muted">{t.empty}</p>}
+      {!visible.length && <p className="muted">{level === "all" ? t.empty : t.emptyLevel[level]}</p>}
     </div>
   </section>
   {asking && <Dialog label={t.clearTitle} onClose={() => setAsking(false)}><form onSubmit={e => { e.preventDefault(); setAsking(false); void run(onClear); }}>

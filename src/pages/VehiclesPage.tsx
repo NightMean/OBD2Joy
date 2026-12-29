@@ -5,6 +5,7 @@ import { AddYourCar } from "../components/AddYourCar";
 import { ControlIcon } from "../components/ControlIcon";
 import { Dialog } from "../components/Dialog";
 import { Menu } from "../components/Menu";
+import { Toast, type Notice } from "../components/Toast";
 import { TipPicture, VehicleTips } from "../components/VehicleTips";
 import { controlsOf, type Control } from "../controls";
 import { controls as controlText } from "../locales/en/controls";
@@ -76,13 +77,13 @@ type Question = { kind: "replace"; name: string; json: string; own: boolean } | 
 export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUpdate, onAdd, onRemove }: Props) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState(selectedProfileId);
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const [message, setMessage] = useState<Notice>();
   const [question, setQuestion] = useState<Question>();
   const [busy, setBusy] = useState<"update" | "other">();
   const file = useRef<HTMLInputElement>(null);
   const row = useRef<HTMLButtonElement>(null);
-  // An imported car can be below the visible part of the list. A message makes the list shorter.
-  useEffect(() => { void row.current?.scrollIntoView({ block: "nearest" }); }, [openId, profiles, message]);
+  // An imported car can be below the visible part of the list.
+  useEffect(() => { void row.current?.scrollIntoView({ block: "nearest" }); }, [openId, profiles]);
 
   const found = useMemo(() => {
     const matches = searchTerms(query);
@@ -95,13 +96,13 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
   const missing = REQUIRED.filter(([id]) => !controls.some(c => c.signals.includes(id))).map(([, name]) => name);
 
   /** Only one action runs at a time. Its result replaces the previous message. A cancelled action has no result. */
-  const run = async (action: () => Promise<string | undefined>, kind: "update" | "other" = "other") => {
+  const run = async (action: () => Promise<string | Notice | undefined>, kind: "update" | "other" = "other") => {
     setMessage(undefined);
     setQuestion(undefined);
     setBusy(kind);
     try {
-      const text = await action();
-      if (text) setMessage({ text });
+      const result = await action();
+      if (result) setMessage(typeof result === "string" ? { text: result } : result);
     } catch (e) {
       setMessage({ text: String(e), error: true });
     } finally {
@@ -145,7 +146,7 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
   const meta = car?.profile.meta;
 
   return <>
-    {message && <div role={message.error ? "alert" : "status"} className={`alert${message.error ? " err" : ""}`}><span>{message.text}</span></div>}
+    <Toast notice={message} onChange={setMessage}/>
     <input ref={file} type="file" accept=".json,application/json" hidden onChange={chooseFile}/>
     <div className="split">
       <section className="card split-list">
@@ -174,7 +175,7 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
               <Menu label={t.more} align="end" button={<MoreVertical size={17}/>}>{close => <>
                 <button type="button" role="menuitem" disabled={!!busy} onClick={() => { close(); void run(async () => {
                   const path = await api.exportVehicleProfile(car.profile);
-                  return path ? t.saved(path) : undefined;
+                  return path ? { text: t.saved(path), file: true } : undefined;
                 }); }}><Download size={17}/>{t.saveFile}</button>
                 {car.layer === "user" && <button type="button" role="menuitem" className="separate" disabled={!!busy} onClick={() => { close(); setQuestion({ kind: "remove", car }); }}>
                   {car.overrides_catalog ? <><RotateCcw size={17}/>{t.reset}</> : <><Trash2 size={17}/>{t.remove}</>}</button>}

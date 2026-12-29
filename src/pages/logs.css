@@ -16,4 +16,5 @@
 .log-list > .muted { padding: 10px 16px; }
 .log-list .verbose p { color: var(--muted); font-family: var(--mono); font-size: 13px; }
 .log-list .warn b { color: #fbbf24; }
-.log-list .error b, .log-list .error p { color: #f87171; }
+.log-list .error b { color: #f87171; }
+.log-list .info b { color: var(--text); }
