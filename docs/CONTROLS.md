@@ -10,6 +10,17 @@
 
 The app restores the last preset that you used. Select **Customize controls** to change it.
 
+## Calibrate the steering and pedals
+
+Select **Test controls**, then **Calibrate** on the Dashboard. The game output must be off.
+
+- **Steering range:** Enter the angle that gives full steering in the game. The default is 180° to each side for most cars. With 90, a quarter turn is enough. You can also hold the wheel at an angle and select **Use current angle**. A smaller angle needs less turning but makes the steering more sensitive.
+- **Pedals:** Press each pedal fully, hold it for one second and release it. The app uses this travel as 0 to 100%. A pedal that you do not press fully keeps its range.
+
+The app saves the calibration for each vehicle and uses it with every preset. **Reset to default** removes it. Keyboard keys do not use these ranges. They have their own threshold in **Controls**.
+
+The **Deadzone** in **Controls** is a different setting. It is the small movement around the center, or at the start of a pedal, that the game ignores.
+
 ## Map a switch or button
 
 1. Open **Controls → Add Binding** and select the **Car Input**.

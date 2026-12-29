@@ -11,7 +11,7 @@ Tested on a 5E with the EA288 TDI engine, a DSG gearbox and a Vgate iCar Pro Blu
 | --- | --- | --- |
 | Steering wheel | Angle, −180° to 180° by default | Every cycle |
 | Accelerator | Pedal travel | Every cycle |
-| Brake | Brake pressure, 35 bar at full travel | Every cycle |
+| Brake | Brake pressure, 35 bar at full travel by default | Every cycle |
 | Gear selector | `P`, `R`, `N`, `D`, `S`, `M`, `+`, `−` | Every cycle |
 | Light switch | Off, Auto, Parking lights, Dipped headlights | Every fifth cycle |
 | Fog lights | Off, Front fog, Front + rear fog | Every fifth cycle |
@@ -30,5 +30,5 @@ See [Map and test controls](../CONTROLS.md) to assign a key or button to an inpu
 - **Quick changes can be missed** on inputs that are checked every fifth cycle.
 - **Sequential shifting:** Map **Shift up (+)** and **Shift down (−)** on **Gear selector**.
 - **Brake and adapter:** The brake reading has more than one part. The adapter must support ISO-TP flow control with a custom address.
-- **Engine off:** The steering wheel is heavier. The brake pedal becomes stiff after a few presses and reaches about 15–20 bar, so the gauge stays below 100%. If the brake is too weak in the game, increase the brake sensitivity in the game settings.
+- **Engine off:** The steering wheel is heavier. The brake pedal becomes stiff after a few presses and reaches about 15–20 bar, so the gauge stays below 100%. Use [Calibrate](../CONTROLS.md#calibrate-the-steering-and-pedals) with the engine off to get 100% at the pressure that you can reach, and to need less steering.
 - **Battery:** A long session with the ignition on and the engine off drains the 12 V battery. Turn off the lights and the climate control.

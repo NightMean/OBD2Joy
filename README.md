@@ -20,6 +20,7 @@
 
 ## Features
 
+- **Calibration** sets how far you turn the wheel and press the pedals for 100% in the game.
 - **Vehicle detection** uses the VIN, a limited set of ECU identifiers and live signal checks to recommend a vehicle profile.
 - **Vehicle profiles** are JSON files that anyone can add. They are separate from the game controls, so you can use the same preset with different cars.
 - **Gamepad, Keyboard, and Hybrid Bindings:** Map any vehicle signal to virtual Xbox 360 axes and buttons, keyboard keys (with interactive click-to-capture binding), or both simultaneously — with per-binding deadzone, curve, invert, and hysteresis thresholds.

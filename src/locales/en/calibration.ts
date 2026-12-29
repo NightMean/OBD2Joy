@@ -1,0 +1,16 @@
+export const calibration = {
+  open: "Calibrate",
+  stopFirst: "Stop the game output before you calibrate.",
+  title: "Calibrate the controls",
+  steering: (unit: string) => `Full steering at (${unit} to each side)`,
+  useAngle: "Use current angle",
+  steeringHint: "Enter 90 for full steering at a quarter turn. You can also hold the wheel at that angle and select Use current angle.",
+  pedals: "Release the pedals. Then press each pedal fully, hold it for one second and release it.",
+  release: "Release the pedal.",
+  waiting: "Not pressed fully. The range stays the same.",
+  range: (min: number, max: number, unit: string) => `${min.toFixed(1)} to ${max.toFixed(1)} ${unit}`,
+  keys: "Keyboard keys do not use these ranges. Change their threshold in Controls.",
+  save: "Save",
+  cancel: "Cancel",
+  reset: "Reset to default",
+};

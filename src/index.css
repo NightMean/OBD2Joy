@@ -1140,6 +1140,16 @@ select:disabled {
 .cockpit { display: grid; gap: 16px; margin: auto 0; }
 .cockpit h1 { font-size: 20px; letter-spacing: -.025em; }
 .cockpit h2 { font-size: 15px; }
+.calibration { display: grid; gap: 14px; font-size: 14px; }
+.calibration > .row, .calibration > div > .row { align-items: flex-end; flex-wrap: wrap; }
+.calibration p { line-height: 1.45; }
+.calibration .row + p { margin-top: 8px; }
+.calibration .field + .btn { margin-bottom: 3px; }
+.calibration dl { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 8px; }
+.calibration dl > div { display: flex; gap: 8px; }
+.calibration dt { font-weight: 600; }
+.calibration dd { margin: 0; }
+.calibration .responded { color: var(--green); }
 .cockpit .select-sm { width: auto; max-width: 205px; }
 .cockpit .instruments { border-block: 1px solid var(--border); background: var(--surface); padding: 20px 0; }
 .instruments section { display: grid; grid-template-rows: auto 1fr auto; place-items: center; gap: 12px; }

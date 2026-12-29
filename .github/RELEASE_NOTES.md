@@ -8,6 +8,7 @@ First beta of OBD2Joy. It turns the steering wheel, pedals and cabin buttons of 
 
 - Vehicle detection, live preview and output as Xbox 360 controller, keyboard or both.
 - Vehicle profile for the [Škoda Octavia Mk3](https://github.com/NightMean/OBD2Joy/blob/main/docs/vehicles/SKODA-OCTAVIA-MK3.md). Steering and pedals may also work in other VW Group cars on the MQB platform, but this is not tested. In all other cars only the accelerator can work until somebody adds a profile.
+- Calibration of the steering range and the pedals. For example, 90° can give full steering.
 - Developer Tools to find the signals of a new car.
 
 ## Before you install

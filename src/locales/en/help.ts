@@ -81,6 +81,11 @@ export const questions = [
     keywords: "WASD gamepad",
   },
   {
+    question: "Can I turn the wheel less or press the pedals less?",
+    answer: "Yes. Select Test controls, then Calibrate on Dashboard. Enter the steering angle that gives full steering, for example 90. Press each pedal fully and release it to set its range. The app saves this for each vehicle. Keyboard keys use the threshold in Controls instead.",
+    keywords: "calibration calibrate steering range degrees rotation sensitivity brake weak",
+  },
+  {
     question: "Why is Enable game output disabled?",
     answer: "Finish assigning keys, then check that at least one enabled binding has a reading in preview. Check Settings for missing drivers or permissions. Windows controller output needs ViGEmBus. Linux needs access to /dev/uinput. On macOS, use Keyboard and allow Accessibility access.",
     keywords: "greyed out grayed out controller",

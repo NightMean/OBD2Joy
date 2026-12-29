@@ -1,9 +1,12 @@
 import { bindingAvailable } from "../bindings";
 import { useEffect, useRef, useState } from "react";
-import { Gamepad2, Sliders } from "lucide-react";
+import { Gamepad2, Ruler, Sliders } from "lucide-react";
 import { formatKeyLabel, targetLabels } from "../controlLabels";
 import { presetName } from "../setup";
 import { vehicles } from "../locales/en/vehicles";
+import { calibration as calibrationText } from "../locales/en/calibration";
+import { CalibrationPanel } from "../components/CalibrationPanel";
+import type { Calibration } from "../calibration";
 import { AdditionalInputs } from "../components/AdditionalInputs";
 import { VehicleSetup } from "../components/VehicleSetup";
 import { SteeringWheelSvg } from "../components/SteeringWheelSvg";
@@ -39,6 +42,8 @@ interface Props {
   onScanVehicle: () => void;
   onConfirmAndStart: () => void;
   onCancelDetection: () => void;
+  calibration: Calibration | undefined;
+  onCalibrate: (calibration: Calibration | undefined) => void;
   onTapA: () => void;
   onOpenControls: () => void;
   onOpenVehicles: () => void;
@@ -58,10 +63,13 @@ export function DrivePage(props: Props) {
     selectedPresetId,
     onSelectPreset,
     telemetry,
+    calibration,
+    onCalibrate,
     onTapA,
     onOpenControls,
   } = props;
 
+  const [calibrating, setCalibrating] = useState(false);
   const [tapDelaySec, setTapDelaySec] = useState<number>(3);
   const [tapCountdown, setTapCountdown] = useState<number | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -72,6 +80,9 @@ export function DrivePage(props: Props) {
       timerRef.current = null;
     }
   };
+
+  // Output can be enabled while the panel is open, and a session can end.
+  useEffect(() => setCalibrating(false), [telemetry.live, telemetry.running]);
 
   useEffect(() => {
     setTapCountdown(null);
@@ -136,11 +147,17 @@ export function DrivePage(props: Props) {
             onChange={e => onSelectPreset(e.target.value)}>
             {presets.map(pr => <option key={pr.id} value={pr.id}>{presetName(pr)}</option>)}
           </select>
+          <button type="button" className="btn btn-sm" aria-expanded={calibrating} disabled={telemetry.live}
+            title={telemetry.live ? calibrationText.stopFirst : undefined} onClick={() => setCalibrating(!calibrating)}>
+            <Ruler size={14}/> {calibrationText.open}
+          </button>
           <button type="button" className="btn btn-sm" onClick={onOpenControls}>
             <Sliders size={14}/> Edit controls
           </button>
         </div>
       </div>
+      {calibrating && activeProfile && <CalibrationPanel profile={activeProfile} preset={preset} signals={telemetry.signals}
+        pedals={pedals} saved={calibration} onSave={onCalibrate} onClose={() => setCalibrating(false)}/>}
       <div className="grid-2 instruments">
         <section>
           <h2>Steering</h2>
@@ -153,7 +170,7 @@ export function DrivePage(props: Props) {
           <div className="pedal-wrap">
             {pedals.map(({ key, label, color }) => {
               const val = telemetry.signals[key];
-              const range = activeProfile?.signals[key]?.range;
+              const range = calibration?.[key] ?? activeProfile?.signals[key]?.range;
               const pct = val === undefined ? undefined : normalizePercent(val, range?.min ?? 0, range?.max ?? 100);
               return <div key={key} className="pedal-col">
                 <strong>{label}</strong>

@@ -4,6 +4,7 @@ import appIcon from "../assets/icon.svg";
 import { api } from "./api";
 import { useAppUpdate } from "./appUpdate";
 import { lastSetup, outputIssue, previewIssue, rememberSetup } from "./setup";
+import { calibrated, loadCalibrations, saveCalibrations, type Calibration } from "./calibration";
 import { help } from "./locales/en/help";
 import { connection } from "./locales/en/connection";
 import { HelpPage, type HelpSection } from "./pages/HelpPage";
@@ -72,8 +73,9 @@ export default function App() {
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>(EMPTY_TELEMETRY);
   const [detection, setDetection] = useState<DetectionReport | null>(null);
   const [connecting, setConnecting] = useState(false);
-  // The preset the running session uses. The selection can change while the adapter connects.
-  const sessionPreset = useRef<BindingPreset | null>(null);
+  const [calibrations, setCalibrations] = useState(loadCalibrations);
+  // The controls the running session uses. The selection can change while the adapter connects.
+  const session = useRef<{ preset?: BindingPreset; calibration?: Calibration }>({});
 
   const loadProfiles = useCallback(async () => {
     try {
@@ -176,6 +178,7 @@ export default function App() {
   const activeProfile =
     profiles.find((p) => p.profile.id === selectedProfileId)?.profile ?? null;
   const activePreset = presets.find((p) => p.id === selectedPresetId) ?? null;
+  const calibration = calibrations[selectedProfileId];
   const blocked = telemetry.running && !telemetry.live
     ? previewIssue(activePreset, activeProfile, telemetry, capabilities, prerequisites)
     : null;
@@ -186,7 +189,7 @@ export default function App() {
     const prof = profiles.find(p => p.profile.id === profileId)?.profile;
     const pres = activePreset;
     if (!prof || !pres) throw new Error("Select an available vehicle and control preset.");
-    sessionPreset.current = pres;
+    session.current = { preset: pres, calibration: calibrations[profileId] };
     await api.startSession({
       port_name: selectedPort || null,
       baud_rate: baudRate,
@@ -194,7 +197,7 @@ export default function App() {
       simulate: false,
       dry_run: true,
       profile: prof,
-      preset: pres,
+      preset: calibrated(pres, calibrations[profileId]),
     });
   };
 
@@ -254,10 +257,11 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!telemetry.running || !activePreset || activePreset === sessionPreset.current) return;
-    sessionPreset.current = activePreset;
-    void runCommand(() => api.updateActivePreset(activePreset));
-  }, [telemetry.running, activePreset]);
+    if (!telemetry.running || !activePreset ||
+        (activePreset === session.current.preset && calibration === session.current.calibration)) return;
+    session.current = { preset: activePreset, calibration };
+    void runCommand(() => api.updateActivePreset(calibrated(activePreset, calibration)));
+  }, [telemetry.running, activePreset, calibration]);
 
   // A message such as "wait for the connection" is obsolete when an attempt starts or ends.
   useEffect(() => setCommandError(""), [connecting]);
@@ -282,6 +286,13 @@ export default function App() {
 
   const handleChangePreset = (next: BindingPreset) => {
     setPresets((prev) => prev.map((p) => (p.id === next.id ? next : p)));
+  };
+
+  const handleCalibrate = (next: Calibration | undefined) => {
+    const { [selectedProfileId]: _, ...others } = calibrations;
+    const all = next ? { ...others, [selectedProfileId]: next } : others;
+    saveCalibrations(all);
+    setCalibrations(all);
   };
 
   const handleSavePreset = async (preset: BindingPreset) => {
@@ -427,6 +438,8 @@ export default function App() {
                 setDetection(null);
                 setTelemetry(EMPTY_TELEMETRY);
               }}
+              calibration={calibration}
+              onCalibrate={handleCalibrate}
               onTapA={() => runCommand(api.triggerTapA)}
               onOpenControls={() => setTab("bindings")}
             />
