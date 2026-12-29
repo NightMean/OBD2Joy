@@ -15,8 +15,10 @@
         "title": "OBD2Joy",
         "width": 1120,
         "height": 740,
-        "minWidth": 900,
-        "minHeight": 620,
+        "minWidth": 640,
+        "minHeight": 420,
+        "center": true,
+        "preventOverflow": true,
         "resizable": true,
         "visible": false
       }

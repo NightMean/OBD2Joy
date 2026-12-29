@@ -6,6 +6,7 @@ mod layouts;
 mod self_test;
 mod startup;
 mod storage;
+mod window_fit;
 pub mod sync;
 pub mod transport;
 pub mod vehicle;
@@ -425,7 +426,9 @@ pub fn run() {
             catalog: Mutex::new(()),
             self_test,
         })
+        .on_window_event(window_fit::on_event)
         .setup(|app| {
+            window_fit::fit(app.handle());
             startup::show_window(app.handle());
             Ok(())
         })
