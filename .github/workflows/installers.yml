@@ -130,6 +130,31 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The MSI reuses the folder of an installed setup program, so it needs its own new machine.
+  start-test-msi:
+    needs: build
+    if: ${{ inputs.signed && (inputs.system == 'all' || inputs.system == 'windows') }}
+    name: start test (MSI)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: installers-windows
+      - name: Windows MSI
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Test-App($exe) {
+            $report = Join-Path $env:RUNNER_TEMP 'report.json'
+            Remove-Item $report -ErrorAction SilentlyContinue
+            $app = Start-Process $exe -ArgumentList '--self-test', $report -Wait -PassThru
+            if (Test-Path $report) { Get-Content $report }
+            if ($app.ExitCode -ne 0) { throw "$exe failed with exit code $($app.ExitCode)" }
+          }
+          $msi = Start-Process msiexec -ArgumentList '/i', (Get-Item *.msi).FullName, '/qn' -Wait -PassThru
+          if ($msi.ExitCode -ne 0) { throw "The MSI failed with exit code $($msi.ExitCode)" }
+          Test-App "$env:ProgramFiles\OBD2Joy\obd2joy.exe"
+
   # A new machine without the source code or build tools shows files and libraries that a package lacks.
   start-test:
     needs: build
@@ -145,7 +170,7 @@ jobs:
         with:
           pattern: ${{ inputs.signed && 'installers-*' || '*_test-*' }}
           merge-multiple: true
-      - name: Windows setup program and MSI
+      - name: Windows setup program
         if: runner.os == 'Windows'
         run: |
           $ErrorActionPreference = 'Stop'
@@ -159,11 +184,6 @@ jobs:
           $setup = Start-Process (Get-Item *.exe).FullName -ArgumentList '/S' -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "The setup program failed with exit code $($setup.ExitCode)" }
           Test-App "$env:LOCALAPPDATA\OBD2Joy\obd2joy.exe"
-          # A test build has no MSI.
-          if (-not (Test-Path *.msi)) { exit 0 }
-          $msi = Start-Process msiexec -ArgumentList '/i', (Get-Item *.msi).FullName, '/qn' -Wait -PassThru
-          if ($msi.ExitCode -ne 0) { throw "The MSI failed with exit code $($msi.ExitCode)" }
-          Test-App "$env:ProgramFiles\OBD2Joy\obd2joy.exe"
       - name: Ubuntu package and AppImage
         if: runner.os == 'Linux'
         run: |
