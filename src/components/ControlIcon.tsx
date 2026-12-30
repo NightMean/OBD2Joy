@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import {
-  ChevronLeft, ChevronRight, CircleParking, Gauge, Heater, Mic, PackageOpen, Phone, RefreshCw, Route, SkipBack, SkipForward,
+  ChevronLeft, ChevronRight, CircleParking, Droplets, Gauge, Heater, Mic, PackageOpen, Phone, RefreshCw, Route, SkipBack, SkipForward,
   Snowflake, Volume1, Volume2, type LucideIcon,
 } from "lucide-react";
 import type { SelectorPosition } from "../types";
@@ -107,6 +107,7 @@ const door = (mirrored: boolean) => simple("var(--red)", <g transform={mirrored 
 
 const RULES: [RegExp, Draw][] = [
   [/horn/, state => <svg viewBox="-30 -1 92 38" className={lit(!state || state.on)} style={{ color: "var(--amber)" }}><HornShape on={!!state?.on}/></svg>],
+  [/washer/, symbol(Droplets)],
   [/wiper/, state => <Wipers state={state}/>],
   [/fog/, state => {
     const name = text(state?.position);

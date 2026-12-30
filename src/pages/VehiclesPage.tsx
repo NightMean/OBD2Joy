@@ -34,7 +34,7 @@ const GROUPS: [string, RegExp][] = [
   [t.groups.car, /belt|park_sensor|parking_sensor/],
   [t.groups.lights, /light|fog|beam|blinker|turn_signal|indicator|hazard/],
   [t.groups.driving, /steering|clutch|brake|accelerator|gear|paddle|shift|cruise|sport|drive_mode|traction|stability|esc|lane|rpm|speed/],
-  [t.groups.comfort, /wiper|heat|hvac|climate|recirc|condition|volume|mute|track|media|phone|call|voice|window|seat/],
+  [t.groups.comfort, /wiper|washer|heat|hvac|climate|recirc|condition|volume|mute|track|media|phone|call|voice|window|seat/],
 ];
 const ORDER = [t.groups.driving, t.groups.lights, t.groups.comfort, t.groups.car];
 

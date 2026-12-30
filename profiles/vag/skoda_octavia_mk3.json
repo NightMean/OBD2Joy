@@ -30,9 +30,19 @@
         "answer": "The light dial still switches the fog lights of the car. Each position has its own key."
       },
       {
+        "signal": "front_washer",
+        "question": "How does the front spray work in the game?",
+        "answer": "Pull the wiper lever and hold it for about one second. It sprays water in the car, and the wipers also start."
+      },
+      {
         "signal": "gear_selector",
         "question": "Is it safe to move the DSG gear selector while playing?",
         "answer": "Move the lever out of P only with the engine off, the ignition on and the parking brake firmly on, on level ground. Return it to P when you finish."
+      },
+      {
+        "signal": "high_beam",
+        "question": "How does the high beam work in the game?",
+        "answer": "Push the lever away for the high beam, or pull it to flash. Both count as on. Hold a flash for about one second, because the app can miss a shorter one."
       },
       {
         "signal": "light_switch",
@@ -40,9 +50,19 @@
         "answer": "The dial still switches the lights of the car. Each position has its own key."
       },
       {
+        "signal": "rear_washer",
+        "question": "How does the rear spray work in the game?",
+        "answer": "Push the wiper lever away to the spray position and hold it for about one second. It sprays water on the rear window."
+      },
+      {
         "signal": "turn_signals",
         "question": "How do the turn signals work in the game?",
         "answer": "The lever and the hazard button still switch the lamps of the car. The app presses the key once when the lamps start to flash, and not at each flash."
+      },
+      {
+        "signal": "wipers",
+        "question": "How do the wipers work in the game?",
+        "answer": "The app follows the front wipers, not the lever. On means that they move. At the interval position, each wipe counts as on. Use water, because dry glass wears the wipers."
       }
     ]
   },
@@ -60,7 +80,8 @@
     "requests": [
       ["brake", "steering_angle", "accelerator"],
       ["gear_selector", "blinker_left", "blinker_right"],
-      ["central_lock", "engine_auto_stop", "light_switch"]
+      ["central_lock", "engine_auto_stop", "light_switch"],
+      ["high_beam", "wipers", "front_washer"]
     ]
   },
   "signals": {
@@ -198,6 +219,26 @@
         ]
       }
     },
+    "front_washer": {
+      "label": "Front spray",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "70E",
+        "rx": "778",
+        "service": "22",
+        "id": "1942",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 0,
+        "bit_mask": 1,
+        "active_low": false
+      }
+    },
     "gear_selector": {
       "label": "Gear selector",
       "enabled": true,
@@ -227,6 +268,26 @@
         ]
       }
     },
+    "high_beam": {
+      "label": "High beam",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "70E",
+        "rx": "778",
+        "service": "22",
+        "id": "1952",
+        "expected_frames": 2
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 4,
+        "bit_mask": 1,
+        "active_low": false
+      }
+    },
     "light_switch": {
       "label": "Light switch",
       "enabled": true,
@@ -253,6 +314,26 @@
         ]
       }
     },
+    "rear_washer": {
+      "label": "Rear spray",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "70E",
+        "rx": "778",
+        "service": "22",
+        "id": "1942",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 0,
+        "bit_mask": 16,
+        "active_low": false
+      }
+    },
     "turn_signals": {
       "label": "Turn signals",
       "enabled": true,
@@ -273,6 +354,26 @@
           { "id": "right", "label": "Right", "value": 2 },
           { "id": "hazard", "label": "Hazard lights", "value": 3 }
         ]
+      }
+    },
+    "wipers": {
+      "label": "Wipers",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "70E",
+        "rx": "778",
+        "service": "22",
+        "id": "1918",
+        "expected_frames": 2
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 0,
+        "bit_mask": 113,
+        "active_low": false
       }
     }
   }
