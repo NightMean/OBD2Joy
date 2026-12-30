@@ -12,6 +12,8 @@ export interface Part {
   /** The binding modes that belong to this part. */
   modes: BindingMode[];
   position?: string;
+  /** The direction of the steering. A trigger moves only one way, so it belongs to one side. */
+  side?: "both" | "left" | "right";
 }
 
 /** What the driver sees as one control. The turn signals are two inputs but one control. */
@@ -48,8 +50,15 @@ export function controlsOf(profile: VehicleProfile): Control[] {
 
 const AXIS: BindingMode[] = ["bipolar_axis", "unipolar_axis"];
 export const isAxisRule = (rule: BindingRule) => AXIS.includes(rule.mode);
-const belongs = (rule: BindingRule, part: Part) =>
-  rule.signal === part.signal && part.modes.includes(rule.mode) && (!part.position || rule.position === part.position);
+const isTrigger = (target: BindingTarget) =>
+  target.type === "gamepad_axis" && (target.axis === "left_trigger" || target.axis === "right_trigger");
+/** One direction of the steering on a trigger. The engine reverses the reading for the left side. */
+export const isSideTrigger = (rule: BindingRule) => rule.mode === "bipolar_axis" && isTrigger(rule.target);
+function belongs(rule: BindingRule, part: Part) {
+  if (rule.signal !== part.signal || (part.position && rule.position !== part.position)) return false;
+  if (part.side && isSideTrigger(rule)) return part.side === (rule.invert ? "left" : "right");
+  return part.modes.includes(rule.mode);
+}
 
 export function rulesFor(layout: BindingPreset, part: Part) {
   return layout.bindings.filter(rule => belongs(rule, part));
@@ -71,7 +80,7 @@ export function positionLabel(control: Control, position: SelectorPosition) {
   return symbol === "+" || symbol === "−" ? t.manual(symbol) : symbol;
 }
 
-/** Steering has one part for the controller, and one for each direction with keys. */
+/** Steering has one part for a stick, and one for each direction with keys or triggers. */
 export function partsOf(profile: VehicleProfile, control: Control, layout: BindingPreset): Part[] {
   return control.signals.flatMap((signal): Part[] => {
     const definition = profile.signals[signal];
@@ -87,10 +96,11 @@ export function partsOf(profile: VehicleProfile, control: Control, layout: Bindi
     }
     if ((definition.range?.min ?? 0) >= 0) return [part("press", control.name, [...AXIS, "threshold_high", "threshold_low"])];
     const rules = layout.bindings.filter(r => r.signal === signal);
-    const axis = part("axis", control.name, AXIS);
-    const sides = [part("left", t.steerLeft, ["threshold_low"]), part("right", t.steerRight, ["threshold_high"])];
-    if (!rules.some(r => !isAxisRule(r))) return [axis];
-    return rules.some(isAxisRule) ? [axis, ...sides] : sides;
+    const axis: Part = { ...part("axis", control.name, AXIS), side: "both" };
+    const sides: Part[] = [{ ...part("left", t.steerLeft, ["threshold_low"]), side: "left" }, { ...part("right", t.steerRight, ["threshold_high"]), side: "right" }];
+    const onStick = (r: BindingRule) => isAxisRule(r) && !isSideTrigger(r);
+    if (rules.every(onStick)) return [axis];
+    return rules.some(onStick) ? [axis, ...sides] : sides;
   });
 }
 
@@ -117,6 +127,10 @@ export function assign(layout: BindingPreset, profile: VehicleProfile, part: Par
   const current = rulesFor(layout, part)[index];
   if (target && rulesFor(layout, part).some((r, i) => i !== index && targetKey(r.target) === targetKey(target))) return layout;
   if (!target) return { ...layout, bindings: layout.bindings.filter(r => r !== current) };
+  if (part.side && isTrigger(target)) {
+    const next = sideTrigger(layout, profile, part.signal, target, part.side === "left");
+    return { ...layout, bindings: current ? layout.bindings.map(r => r === current ? next : r) : [...layout.bindings, next] };
+  }
   if (!current) return { ...layout, bindings: [...layout.bindings, newRule(profile, part, target)] };
   const wasAxis = isAxisRule(current), axis = target.type === "gamepad_axis";
   // An axis and a key use different settings, so a change of the type starts with the defaults.
@@ -125,17 +139,29 @@ export function assign(layout: BindingPreset, profile: VehicleProfile, part: Par
   return { ...layout, bindings: layout.bindings.map(r => r === current ? next : r) };
 }
 
-/** Steering is either one stick or one key for each side. */
-export function steerWithStick(layout: BindingPreset, profile: VehicleProfile, signal: string, target: BindingTarget): BindingPreset {
-  const axis: Part = { key: "axis", signal, label: "", modes: AXIS };
-  const others = { ...layout, bindings: layout.bindings.filter(r => r.signal !== signal || isAxisRule(r)) };
-  return assign(others, profile, axis, 0, target);
+/** A steering axis with the range, the dead zone and the response that the steering already has. */
+function steeringAxis(layout: BindingPreset, profile: VehicleProfile, signal: string, target: BindingTarget): BindingRule {
+  const own = layout.bindings.find(r => r.signal === signal && isAxisRule(r));
+  const fresh = newRule(profile, { key: "axis", signal, label: "", modes: AXIS }, target);
+  return own ? { ...own, id: fresh.id, target, mode: fresh.mode, enabled: true, invert: !isSideTrigger(own) && own.invert } : fresh;
 }
+const sideTrigger = (layout: BindingPreset, profile: VehicleProfile, signal: string, target: BindingTarget, left: boolean) =>
+  ({ ...steeringAxis(layout, profile, signal, target), invert: left });
+const withSteering = (layout: BindingPreset, signal: string, rules: BindingRule[]): BindingPreset =>
+  ({ ...layout, bindings: [...layout.bindings.filter(r => r.signal !== signal), ...rules] });
+
+/** Steering is either one stick, or one key, button or trigger for each side. */
+export const steerWithStick = (layout: BindingPreset, profile: VehicleProfile, signal: string, target: BindingTarget) =>
+  withSteering(layout, signal, [steeringAxis(layout, profile, signal, target)]);
+
+export const steerWithTriggers = (layout: BindingPreset, profile: VehicleProfile, signal: string) =>
+  withSteering(layout, signal, (["left_trigger", "right_trigger"] as const).map((axis, i) =>
+    sideTrigger(layout, profile, signal, { type: "gamepad_axis", axis }, i === 0)));
 
 export function steerWithKeys(layout: BindingPreset, profile: VehicleProfile, signal: string, left: string, right: string): BindingPreset {
   const rule = (mode: BindingMode, key: string) =>
     newRule(profile, { key: mode, signal, label: "", modes: [mode] }, { type: "keyboard_key", key });
-  return { ...layout, bindings: [...layout.bindings.filter(r => r.signal !== signal), rule("threshold_low", left), rule("threshold_high", right)] };
+  return withSteering(layout, signal, [rule("threshold_low", left), rule("threshold_high", right)]);
 }
 
 function sends(output: OutputFrame, target: BindingTarget) {
@@ -157,6 +183,7 @@ export function isSent(profile: VehicleProfile, telemetry: TelemetrySnapshot, ru
   if (!rule.enabled || !bindingAvailable(profile, rule) || !sends(telemetry.output, rule.target)) return false;
   if (rule.mode === "selector_hold") return currentPosition(profile, telemetry, rule.signal)?.id === rule.position;
   if (rule.mode === "digital_hold") return telemetry.digital_signals[rule.signal] !== rule.invert;
+  if (isSideTrigger(rule) && (profile.signals[rule.signal].range?.min ?? 0) < 0) return telemetry.signals[rule.signal] < 0 === rule.invert;
   return true;
 }
 

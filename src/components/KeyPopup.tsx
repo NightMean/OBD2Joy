@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { Ruler, Trash2 } from "lucide-react";
 import { targetKey, useCapture } from "../capture";
-import { assign, isAxisRule, isSent, mappedTo, onlyFor, partsOf, rulesFor, sharedWith, steerWithKeys, steerWithStick, turnOn, type Control, type Part } from "../controls";
+import { assign, isAxisRule, isSent, mappedTo, onlyFor, partsOf, rulesFor, sharedWith, steerWithKeys, steerWithStick, steerWithTriggers, turnOn, type Control, type Part } from "../controls";
 import { BUTTON_LABELS, keyLabel, targetLabel, targetTitle } from "../keyLabels";
 import { calibration as calibrationText } from "../locales/en/calibration";
 import { controls as t } from "../locales/en/controls";
@@ -68,7 +68,7 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
   const choose = (target: BindingTarget | null) => {
     if (!part) return;
     if (target) setSource(target.type === "keyboard_key" ? "keyboard" : "controller");
-    if (steering && target?.type === "gamepad_axis") finish(steerWithStick(layout, profile, part.signal, target));
+    if (steering && target?.type === "gamepad_axis" && !TRIGGERS.includes(target.axis)) finish(steerWithStick(layout, profile, part.signal, target));
     else finish(assign(layout, profile, part, chosen.index, target));
   };
 
@@ -124,8 +124,12 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
       aria-pressed={current} aria-label={targetLabel(target)} aria-description={text} onClick={() => choose(target)}
       onMouseEnter={showTip} onMouseLeave={hide} onFocus={showTip} onBlur={hide}>{label}</button>;
   };
-  const axes = steering ? STICKS : [...TRIGGERS, ...STICKS];
-  const usesKeys = steering && !part?.modes.includes("bipolar_axis");
+  // With a stick, one choice covers both sides. With keys or triggers, each side has its own.
+  const wholeWheel = part?.side === "both";
+  const chooseBoth = (next: BindingPreset) => {
+    finish(next);
+    setChosen({ part: `${part.signal}:left`, index: 0 });
+  };
   const recorder = <button type="button" className={`key-record${listening ? " on" : ""}`} aria-pressed={listening} disabled={telemetry.live}
     onClick={() => { setIssue(""); setRecording(!recording); }}>
     <span role="status">{telemetry.live ? t.stopToRecord : listening ? t.pressKey : t.record}</span>
@@ -173,17 +177,18 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
           </div>}
           {source === "keyboard" || !gamepad ? <div className="key-group">
             {analog && <Heading name={t.key} hint={t.pressedOrNot}/>}
-            {steering && !usesKeys ? <button type="button" className="cap" onClick={() => {
-              finish(steerWithKeys(layout, profile, part.signal, "KeyA", "KeyD"));
-              setChosen({ part: `${part.signal}:left`, index: 0 });
-            }}>{t.twoKeys("A", "D")}</button> : recorder}
+            {wholeWheel ? <button type="button" className="cap" onClick={() => chooseBoth(steerWithKeys(layout, profile, part.signal, "KeyA", "KeyD"))}>
+              {t.twoKeys("A", "D")}</button> : recorder}
             {issue && <p role="alert" className="key-issue">{issue}</p>}
           </div> : <>
             {analog && <div className="key-group">
-              <Heading name={steering ? t.stick : t.stickOrTrigger} hint={steering ? t.asFarAsWheel : t.asFarAsPedal}/>
-              <div className="cap-pairs">{axes.map(axis => cap({ type: "gamepad_axis", axis }, <><ControllerIcon part={axis}/>{targetLabel({ type: "gamepad_axis", axis }).replace(/ [↔↕]$/, "")}</>))}</div>
+              <Heading name={t.stickOrTrigger} hint={steering ? t.asFarAsWheel : t.asFarAsPedal}/>
+              <div className="cap-pairs">
+                {wholeWheel && <button type="button" className="cap both" onClick={() => chooseBoth(steerWithTriggers(layout, profile, part.signal))}>
+                  <ControllerIcon part="left_trigger"/>{t.bothTriggers}<ControllerIcon part="right_trigger"/></button>}
+                {(wholeWheel ? STICKS : [...TRIGGERS, ...STICKS]).map(axis => cap({ type: "gamepad_axis", axis }, <><ControllerIcon part={axis}/>{targetLabel({ type: "gamepad_axis", axis }).replace(/ [↔↕]$/, "")}</>))}</div>
             </div>}
-            {(!steering || usesKeys) && <div className="key-group">
+            {!wholeWheel && <div className="key-group">
               {analog && <Heading name={t.button} hint={t.pressedOrNot}/>}
               <div className="cap-grid">
                 {(Object.keys(BUTTON_LABELS) as GamepadButton[]).map(button => cap({ type: "gamepad_button", button }, hasIcon(button) ? <ControllerIcon part={button}/> : BUTTON_LABELS[button]))}

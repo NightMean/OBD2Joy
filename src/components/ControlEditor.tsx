@@ -2,7 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { Ruler } from "lucide-react";
 import { effectiveDeadzone, effectiveThreshold, bindingAvailable } from "../bindings";
 import { calibrated, fullPress, steeringLimit, type Calibration } from "../calibration";
-import { currentPosition, isAxisRule, isSent, partsOf, rulesFor, sharedWith, type Control, type Part } from "../controls";
+import { currentPosition, isAxisRule, isSent, isSideTrigger, partsOf, rulesFor, sharedWith, type Control, type Part } from "../controls";
 import { targetLabel } from "../keyLabels";
 import { calibration as calibrationText } from "../locales/en/calibration";
 import { controls as t } from "../locales/en/controls";
@@ -87,7 +87,8 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
   // The engine gets the calibrated ranges, so the graph and the limits use them too.
   const ranged = calibrated(layout, calibration).bindings;
   const inUse = (rule: BindingRule) => ranged[layout.bindings.indexOf(rule)];
-  const axis = rules.find(isAxisRule), keys = rules.filter(r => !isAxisRule(r));
+  // The two triggers of the steering share their settings.
+  const axes = rules.filter(isAxisRule), axis = axes.at(0), keys = rules.filter(r => !isAxisRule(r));
   const saved = calibration?.[control.id];
   const base = span(axis ? inUse(axis) : { ...(keys[0] ?? {}), min_override: saved?.min, max_override: saved?.max } as BindingRule, signal);
   const unit = unitOf(signal.range?.unit), length = base.full - base.rest;
@@ -106,12 +107,13 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
         : control.kind === "pedal" && <Row name={t.fullPress}><strong>{fullPress(signal, saved)}</strong>{calibrate}</Row>}
       <Row name={t.deadzone} hint={t.deadzoneHint}>
         <Stepper label={t.deadzone} unit={unit} step={0.5} min={0} max={Math.round(length / 2)} value={effectiveDeadzone(axis, signal)}
-          onChange={deadzone => patch([axis], () => ({ deadzone }))}/>
+          onChange={deadzone => patch(axes, () => ({ deadzone }))}/>
       </Row>
       <Row name={t.response} hint={curve > 1 ? t.softer : curve < 1 ? t.stronger : t.even}>
-        <Stepper label={t.response} step={0.1} min={0.2} max={4} value={curve} onChange={value => patch([axis], () => ({ curve: value }))}/>
+        <Stepper label={t.response} step={0.1} min={0.2} max={4} value={curve} onChange={value => patch(axes, () => ({ curve: value }))}/>
       </Row>
-      <Row name={t.reverse}><Toggle label={t.reverse} on={axis.invert} onChange={invert => patch([axis], () => ({ invert }))}/></Row>
+      {!(base.centered && axes.some(isSideTrigger)) &&
+        <Row name={t.reverse}><Toggle label={t.reverse} on={axis.invert} onChange={invert => patch(axes, () => ({ invert }))}/></Row>}
     </>}
     {groups.map(group => {
       const [rule] = group, low = rule.mode === "threshold_low" && !base.centered;

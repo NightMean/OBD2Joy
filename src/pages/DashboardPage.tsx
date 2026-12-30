@@ -135,7 +135,7 @@ export function DashboardPage(props: Props) {
           <strong>{angle === undefined ? "–" : `${Math.round(Math.abs(turned) * 100)}%`}</strong>
           <span>{angle === undefined ? t.noReading : dashboard.degrees(angle)}</span>
           {followsTravel(profile, layout, steering) && <span>{dashboard.fullAt(`${Math.round(limit!)}°`)}</span>}
-          <div>{partCaps(steering, false)}</div>
+          <div>{partCaps(steering, sides.length > 1)}</div>
         </div>
       </div>}
 
