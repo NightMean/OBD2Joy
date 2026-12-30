@@ -13,12 +13,13 @@ Tested on a 5E with the EA288 TDI engine, a DSG gearbox and a Vgate iCar Pro Blu
 | Accelerator | Pedal travel | Every cycle |
 | Brake | Brake pressure, 35 bar at full travel by default | Every cycle |
 | Gear selector | `P`, `R`, `N`, `D`, `S`, `M`, `+`, `−` | Every cycle |
+| Turn signals | Off, Left, Right, Hazard lights | Every cycle |
 | Light switch | Off, Auto, Parking lights, Dipped headlights | Every fifth cycle |
 | Fog lights | Off, Front fog, Front + rear fog | Every fifth cycle |
 | Central lock | On when the car is locked | Every fifth cycle |
 | Auto Stop | On when the amber light on the button is lit | Every fifth cycle |
 
-The profile also contains engine speed and vehicle speed, which are off by default. It has no clutch, steering wheel buttons, turn signals or climate controls.
+The profile also contains engine speed and vehicle speed, which are off by default. It has no clutch, steering wheel buttons or climate controls.
 
 See [Map and test controls](../CONTROLS.md) to assign a key or button to an input.
 
@@ -26,8 +27,9 @@ See [Map and test controls](../CONTROLS.md) to assign a key or button to an inpu
 
 - **The controls still work in the car.** The light dial switches the real lights, the central lock button locks the doors, and the Auto Stop button changes the Start-Stop system.
 - **Central lock and Auto Stop stay on.** They act as on/off switches in the car. For the same key at each press of the button, set a key for **Each change**.
+- **Turn signals:** The app presses the key once when the lamps start to flash, and not at each flash. The hazard lights have their own key and do not press the keys for left and right. It needs up to one second to notice that the flashing stopped. The app reads the lamps from the control units of the two front doors, not the lever or the hazard button. If the car flashes both sides for another reason, the app can also show the hazard lights.
 - **Lights and fog lights:** Each position has its own key or button. The reading shows the position of the dial. It does not show high beam or whether a lamp is lit. Pull the dial out one or two steps for the fog lights.
-- **One request for steering and pedals:** The app asks for the steering wheel, accelerator and brake together, and for the gear selector separately. All control units of the car receive these read-only requests. If an answer is missing, the app asks that control unit again.
+- **One request for steering and pedals:** The app asks for the steering wheel, accelerator and brake together, and for the gear selector and the turn signals together. All control units of the car receive these read-only requests. If an answer is missing, the app asks that control unit again.
 - **Quick changes can be missed** on inputs that are checked every fifth cycle.
 - **Sequential shifting:** Map **Shift up (+)** and **Shift down (−)** on **Gear selector**.
 - **Brake and adapter:** The brake reading has more than one part. The adapter must support ISO-TP flow control with a custom address.

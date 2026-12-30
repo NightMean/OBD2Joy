@@ -125,7 +125,7 @@ export function DashboardPage(props: Props) {
         <button type="button" className="drawing" aria-label={t.changeKeys(steering.name)} onClick={open(steering, sides.length > 1 ? undefined : sides[0]?.key)}>
           <WheelView angle={angle} steering={turned} hz={telemetry.hz}
             horn={horn && !!telemetry.digital_signals[horn.id]}
-            blinkers={arrows && { left: arrows.left ?? /left/.test(direction), right: arrows.right ?? /right/.test(direction) }}/>
+            blinkers={arrows && { left: arrows.left ?? /left|hazard/.test(direction), right: arrows.right ?? /right|hazard/.test(direction) }}/>
         </button>
         <div className="reading">
           <strong>{angle === undefined ? "–" : `${Math.round(Math.abs(turned) * 100)}%`}</strong>

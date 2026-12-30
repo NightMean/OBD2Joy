@@ -32,11 +32,17 @@ const NAMES: Record<string, string> = {
   steering_angle: t.steering, clutch: t.clutch, brake: t.brake, accelerator: t.accelerator,
 };
 
+/** The inputs that only feed another control, such as the lamp of each turn signal. */
+function lampsOf(profile: VehicleProfile) {
+  return Object.values(profile.signals).flatMap(s => s.enabled && s.source.type === "lamps" ? s.source.signals : []);
+}
+
 export function controlsOf(profile: VehicleProfile): Control[] {
   const list: Control[] = [];
   const add = (kind: Control["kind"], id: string, name = NAMES[id] ?? friendlySignalName(profile, id), signals = [id]) =>
     list.push({ id, name, kind, signals });
-  const enabled = Object.keys(profile.signals).filter(id => profile.signals[id].enabled);
+  const lamps = lampsOf(profile);
+  const enabled = Object.keys(profile.signals).filter(id => profile.signals[id].enabled && !lamps.includes(id));
   const analog = (id: string) => profile.signals[id]?.enabled && profile.signals[id].kind === "analog";
   if (analog("steering_angle")) add("steering", "steering_angle");
   for (const id of PEDALS) if (analog(id)) add("pedal", id);

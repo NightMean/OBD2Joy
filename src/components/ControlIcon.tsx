@@ -131,7 +131,7 @@ const RULES: [RegExp, Draw][] = [
   [/blinker|turn_signal|indicator/, state => {
     const name = text(state?.position);
     return <svg viewBox="0 0 64 30">
-      <Arrow on={!state || (state.left ?? /left/.test(name))}/><Arrow flip on={!state || (state.right ?? /right/.test(name))}/>
+      <Arrow on={!state || (state.left ?? /left|hazard/.test(name))}/><Arrow flip on={!state || (state.right ?? /right|hazard/.test(name))}/>
     </svg>;
   }],
   [/belt/, simple("var(--red)", <>

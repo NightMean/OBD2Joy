@@ -370,7 +370,7 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
                 ))
             }
         }
-        if signal.enabled {
+        if signal.enabled && !matches!(signal.source, SignalSource::Lamps { .. }) {
             if let Some(mode) = mode {
                 let passive = matches!(signal.source, SignalSource::PassiveCan { .. });
                 if passive != (mode == TransportMode::PassiveCan) {
@@ -406,6 +406,23 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
                     return Err(format!("{name}: expected a valid 3-digit (11-bit) or 8-digit (29-bit <= 1FFFFFFF) CAN ID."));
                 }
             }
+            SignalSource::Lamps { signals, off_after_ms } => {
+                let unique: std::collections::HashSet<_> = signals.iter().collect();
+                if !(1..=4).contains(&signals.len()) || unique.len() != signals.len() || !(100..=5000).contains(off_after_ms) {
+                    return Err(format!("{name}: expected 1–4 different lamps and off_after_ms from 100 to 5000."));
+                }
+                if !matches!(signal.decode, SignalDecode::Selector { byte_index: 0, byte_length: 1, .. }) {
+                    return Err(format!("{name}: lamps need a selector decoder for byte 0."));
+                }
+                for lamp in signals {
+                    match p.signals.get(lamp) {
+                        Some(s) if s.kind == SignalKind::Digital && (s.enabled || !signal.enabled) => {}
+                        // The parent can define it. The loader checks the merged profile.
+                        None if p.extends.is_some() => {}
+                        _ => return Err(format!("{name}: expected an enabled digital input for the lamp {lamp}.")),
+                    }
+                }
+            }
         }
     }
     Ok(())
@@ -435,8 +452,10 @@ mod tests {
         let accelerator = read("7E0", "7E8", "F449", 1);
         let gear = read("7E1", "7E9", "3809", 1);
         let old_steering = read("712", "77C", "180B", 1);
+        let (left, right) = (read("74A", "7B4", "1813", 1), read("74B", "7B5", "1813", 1));
         assert!(combined("700", &[brake.clone(), steering.clone(), accelerator.clone()]).is_ok());
         assert!(combined("700", &[steering.clone(), old_steering.clone()]).is_ok());
+        assert!(combined("700", &[gear.clone(), left, right]).is_ok(), "one ID can come from two modules");
         for (tx, reads) in [
             ("7DF", vec![steering.clone()]),
             ("123", vec![steering.clone()]),

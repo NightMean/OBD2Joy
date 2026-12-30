@@ -78,7 +78,7 @@ impl Answers {
         }
         if !self.complete && self.controls.len() == total && states().all(|s| s.seen) {
             self.complete = true;
-            entries.push((LogLevel::Info, format!("All {total} controls answer.")));
+            entries.push((LogLevel::Info, "All controls answer.".into()));
         }
         entries
     }
@@ -97,7 +97,7 @@ mod tests {
             answers.add("Brake", brake, now);
             answers.report(2).into_iter().map(|(_, text)| text).collect::<Vec<_>>()
         };
-        assert_eq!(round(0, Reading::Value), ["All 2 controls answer."]);
+        assert_eq!(round(0, Reading::Value), ["All controls answer."]);
         // One missed reply is normal, also when the next round is late.
         assert!(round(4000, Reading::Missing).is_empty());
         assert!(round(4100, Reading::Missing).is_empty());

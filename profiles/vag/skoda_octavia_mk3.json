@@ -38,6 +38,11 @@
         "signal": "light_switch",
         "question": "What does the light switch control in the game?",
         "answer": "The dial still switches the lights of the car. Each position has its own key."
+      },
+      {
+        "signal": "turn_signals",
+        "question": "How do the turn signals work in the game?",
+        "answer": "The lever and the hazard button still switch the lamps of the car. The app presses the key once when the lamps start to flash, and not at each flash."
       }
     ]
   },
@@ -54,7 +59,7 @@
     "tx": "700",
     "requests": [
       ["brake", "steering_angle", "accelerator"],
-      ["gear_selector"],
+      ["gear_selector", "blinker_left", "blinker_right"],
       ["central_lock", "engine_auto_stop", "light_switch"]
     ]
   },
@@ -87,6 +92,46 @@
         "rest": 14.1,
         "deadzone": 2.0,
         "unit": "%"
+      }
+    },
+    "blinker_left": {
+      "label": "Left turn signal",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "high",
+      "source": {
+        "type": "uds",
+        "tx": "74A",
+        "rx": "7B4",
+        "service": "22",
+        "id": "1813",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 0,
+        "bit_mask": 1,
+        "active_low": false
+      }
+    },
+    "blinker_right": {
+      "label": "Right turn signal",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "high",
+      "source": {
+        "type": "uds",
+        "tx": "74B",
+        "rx": "7B5",
+        "service": "22",
+        "id": "1813",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 0,
+        "bit_mask": 1,
+        "active_low": false
       }
     },
     "central_lock": {
@@ -205,6 +250,28 @@
           { "id": "auto", "label": "Auto", "value": 1 },
           { "id": "parking_lights", "label": "Parking lights", "value": 4096 },
           { "id": "dipped_headlights", "label": "Dipped headlights", "value": 16 }
+        ]
+      }
+    },
+    "turn_signals": {
+      "label": "Turn signals",
+      "enabled": true,
+      "kind": "selector",
+      "priority": "high",
+      "source": {
+        "type": "lamps",
+        "signals": ["blinker_left", "blinker_right"],
+        "off_after_ms": 1000
+      },
+      "decode": {
+        "type": "selector",
+        "byte_index": 0,
+        "bit_mask": 3,
+        "positions": [
+          { "id": "off", "label": "Off", "value": 0 },
+          { "id": "left", "label": "Left", "value": 1 },
+          { "id": "right", "label": "Right", "value": 2 },
+          { "id": "hazard", "label": "Hazard lights", "value": 3 }
         ]
       }
     }

@@ -265,6 +265,12 @@ pub enum SignalSource {
     PassiveCan {
         can_id: String,
     },
+    /// Lamps that flash, such as the two turn signals. The app reads one byte from them, with a bit
+    /// for each input in this order. A lamp counts as off when it is dark for `off_after_ms`.
+    Lamps {
+        signals: Vec<String>,
+        off_after_ms: u64,
+    },
 }
 
 fn default_expected_frames() -> u8 {

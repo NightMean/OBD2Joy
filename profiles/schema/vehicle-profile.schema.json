@@ -175,6 +175,17 @@
                 "type": { "const": "passive_can" },
                 "can_id": { "type": "string", "pattern": "^[0-9A-Fa-f]{3,8}$" }
               }
+            },
+            {
+              "type": "object",
+              "description": "Lamps that flash, such as the two turn signals. A selector decodes one byte with a bit for each input in this order.",
+              "required": ["type", "signals", "off_after_ms"],
+              "additionalProperties": false,
+              "properties": {
+                "type": { "const": "lamps" },
+                "signals": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "type": "string" } },
+                "off_after_ms": { "type": "integer", "minimum": 100, "maximum": 5000, "description": "A lamp counts as off when it is dark for this time. It must be longer than the dark part of a flash." }
+              }
             }
           ]
         },

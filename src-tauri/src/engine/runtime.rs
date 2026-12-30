@@ -1,5 +1,6 @@
 use super::answers::{Answers, Reading};
 use super::first_gear::{FirstGear, GEAR};
+use super::flashing::Flashing;
 use super::game_output::GameOutput;
 use super::logs::LogLevel;
 use crate::mapping::engine::{MappingEngine, OutputFrame};
@@ -196,7 +197,7 @@ impl ControllerRuntime {
                     .filter(|s| s.enabled && !passive_mode)
                     .filter_map(|s| match &s.source {
                         SignalSource::Uds { tx, rx, .. } => Some((tx.clone(), rx.clone())),
-                        SignalSource::PassiveCan { .. } => None,
+                        SignalSource::PassiveCan { .. } | SignalSource::Lamps { .. } => None,
                     })
                     .collect();
                 if let Err(err) = transport.initialize(&adapter_config).and_then(|_| transport.share_filter(&routes)) {
@@ -255,7 +256,9 @@ impl ControllerRuntime {
                 let mut last_input = Instant::now();
                 let mut answers = Answers::default();
                 let mut first_gear = FirstGear::default();
-                let controls = cfg.profile.signals.values().filter(|s| s.enabled).count();
+                let mut flashing: BTreeMap<String, Flashing> = BTreeMap::new();
+                let controls = cfg.profile.signals.values()
+                    .filter(|s| s.enabled && !matches!(s.source, SignalSource::Lamps { .. })).count();
                 let mut was_live = false;
                 let mut last_speed = Instant::now();
                 let combined = combined_reads(&cfg.profile);
@@ -420,12 +423,32 @@ impl ControllerRuntime {
                         record(&app, LogLevel::Info, "connection", "Connected again.");
                         answers = Answers::default();
                         first_gear = FirstGear::default();
+                        flashing.clear();
                         dry_run_clone.store(true, Ordering::Relaxed);
                         continue;
                     }
 
+                    for (name, signal) in cfg.profile.signals.iter().filter(|(_, s)| s.enabled) {
+                        let SignalSource::Lamps { signals, off_after_ms } = &signal.source else { continue };
+                        let lamps = signals.iter().enumerate().try_fold(0u8, |code, (bit, lamp)| match decoded.get(lamp) {
+                            Some(DecodedValue::Digital(on)) => Some(code | u8::from(*on) << bit),
+                            _ => None,
+                        });
+                        let value = lamps.and_then(|lamps| {
+                            let state = flashing.entry(name.clone()).or_default();
+                            let code = state.check(lamps, Duration::from_millis(*off_after_ms), Instant::now());
+                            decode_signal(&[code], &signal.decode)
+                        });
+                        match value {
+                            Some(value) => decoded.insert(name.clone(), value),
+                            None => decoded.remove(name),
+                        };
+                    }
+
                     if passive_mode {
-                        for (name, signal) in cfg.profile.signals.iter().filter(|(_, s)| s.enabled) {
+                        for (name, signal) in cfg.profile.signals.iter()
+                            .filter(|(_, s)| s.enabled && !matches!(s.source, SignalSource::Lamps { .. }))
+                        {
                             let reading = if decoded.contains_key(name) { Reading::Value } else { Reading::Missing };
                             answers.add(signal.label.as_deref().unwrap_or(name), reading, now);
                         }

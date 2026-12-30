@@ -66,7 +66,8 @@ export interface SignalDefinition {
   priority: "high" | "low";
   source:
     | { type: "uds"; tx: string; rx: string; service: string; id: string; expected_frames: number }
-    | { type: "passive_can"; can_id: string };
+    | { type: "passive_can"; can_id: string }
+    | { type: "lamps"; signals: string[]; off_after_ms: number };
   decode:
     | {
         type: "numeric";

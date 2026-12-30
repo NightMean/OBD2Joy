@@ -68,20 +68,22 @@ struct HeaderState {
     shared: Vec<String>,
 }
 
+/// Each free bit of the mask doubles the accepted addresses, so this limits them to 64 of 2048.
+const MAX_FREE_BITS: u32 = 6;
+
 /// One filter and mask that accept every reply address, for 11-bit addresses only. `None` if the
-/// filter would also accept a request address, because it is then too wide to be useful.
+/// filter would be too wide to be useful.
 fn shared_filter(routes: &[(String, String)]) -> Option<(String, String)> {
     let address = |text: &String| {
         let text = text.trim();
         u16::from_str_radix(text, 16).ok().filter(|_| text.len() == 3)
     };
-    let requests: Vec<u16> = routes.iter().map(|(tx, _)| address(tx)).collect::<Option<_>>()?;
     let replies: Vec<u16> = routes.iter().map(|(_, rx)| address(rx)).collect::<Option<_>>()?;
     let ones = replies.iter().copied().reduce(|a, b| a & b)?;
     let any = replies.iter().fold(0, |a, b| a | b);
     let mask = 0x7FF & !(ones ^ any);
     let filter = ones & mask;
-    (!requests.iter().any(|tx| tx & mask == filter)).then(|| (format!("{filter:03X}"), format!("{mask:03X}")))
+    ((!mask & 0x7FF).count_ones() <= MAX_FREE_BITS).then(|| (format!("{filter:03X}"), format!("{mask:03X}")))
 }
 
 impl HeaderState {
@@ -607,7 +609,14 @@ impl ObdTransport for Elm327Transport {
         if self.monitoring || !reads.iter().all(|r| self.headers.shared.contains(&r.rx)) {
             return Ok(missing);
         }
-        let ids: String = reads.iter().map(|r| r.id.as_str()).collect();
+        // Two modules can have the same ID, such as the left and the right door.
+        let mut unique: Vec<&str> = Vec::new();
+        for r in reads {
+            if !unique.contains(&r.id.as_str()) {
+                unique.push(&r.id);
+            }
+        }
+        let ids = unique.concat();
         let known = self.combined.entry(ids.clone()).or_default();
         if known.paused_until.is_some_and(|until| Instant::now() < until) {
             return Ok(missing);
@@ -770,6 +779,8 @@ mod tests {
         };
         let octavia = routes(&[("712", "77C"), ("7E0", "7e8"), ("713", "77D"), ("7E1", "7E9"), ("70E", "778")]);
         assert_eq!(shared_filter(&octavia), Some(("768".into(), "76A".into())));
+        let doors = [octavia.clone(), routes(&[("74A", "7B4"), ("74B", "7B5")])].concat();
+        assert_eq!(shared_filter(&doors), Some(("720".into(), "722".into())));
         // Too wide, 29-bit, mixed and empty sets keep a filter for each module.
         for list in [
             &[("712", "77C"), ("7E0", "7E8"), ("700", "703")][..],

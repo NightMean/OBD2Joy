@@ -65,11 +65,15 @@ The decoder reads one byte at the zero-based index by default. Set `byte_length`
 
 Use unique masked values and stable lowercase IDs across profiles even when the raw codes differ. Include neutral if the vehicle reports it. An unknown code or a short payload clears the previous reading. The existing passive CAN timeout also applies. A control that only reports neutral cannot identify individual gears.
 
+## Turn signals
+
+If the car reports each flash of the lamps, add a digital input for each lamp and one selector with the source `lamps`. The app then shows only the selector and presses a key once, not at each flash. Bit 0 of the value is the first lamp and bit 1 is the second, so `3` means the hazard lights. Set `off_after_ms` longer than the dark part of a flash. See `turn_signals` in the [Octavia example](profiles/vag/skoda_octavia_mk3.json).
+
 ## Read-only checks
 
 Use OBD service `01` (two-digit PID on `7E0/7E8` or 29-bit `xxDA<ecu>F1`/`xxDAF1<ecu>`), OEM/KWP service `21` (two-digit local ID), or UDS `22` (four-digit DID) on any distinct 11-bit (`700–7FF`, excluding `7DF`) or 29-bit physical ISO 15765-2 (`xxDAxxxx`, e.g. `18DA10F1`/`18DAF110`) diagnostic TX/RX pair, as enforced in the [Rust read policy](src-tauri/src/vehicle/policy.rs). Write services, routines, and arbitrary adapter commands are blocked in Rust, and frame counts are bounded to `0–15`. Adding a new vehicle, module, or read ID does not require a Rust change or app rebuild. Confirm each state and return to the starting state on hardware before submitting a profile.
 
-To make a car faster, `combined_reads` can name up to three inputs that one UDS `22` request reads. This works only if all their modules listen to the same address `tx`. The inputs of a request must come from different modules, or all from one module. For different modules, only one input can have a reply of more than one frame, and if a module knows more than one of the IDs, put its own input first. Name only one of the inputs that share an ID, because the others get the same reply. The app uses a separate read for each input that does not answer. See the [Octavia example](profiles/vag/skoda_octavia_mk3.json), and test it in the car.
+To make a car faster, `combined_reads` can name up to three inputs that one UDS `22` request reads. This works only if all their modules listen to the same address `tx`. The inputs of a request must come from different modules, or all from one module. Different modules can have the same ID, such as the left and the right door. For different modules, only one input can have a reply of more than one frame, and if a module knows more than one of the IDs, put its own input first. Name only one of the inputs that share an ID, because the others get the same reply. The app uses a separate read for each input that does not answer. See the [Octavia example](profiles/vag/skoda_octavia_mk3.json), and test it in the car.
 
 Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repository root. CI uses the same Rust loader and read policy as the app, including inherited and disabled signals. Passing this check does not verify a physical sensor or a vehicle model.
 

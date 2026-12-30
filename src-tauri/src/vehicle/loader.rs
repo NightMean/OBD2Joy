@@ -1,4 +1,4 @@
-use super::{policy, schema::VehicleProfile};
+use super::{policy, schema::{SignalSource, VehicleProfile}};
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -255,6 +255,16 @@ impl ProfileRepository {
             });
         }
 
+        for (name, signal) in &merged.signals {
+            let SignalSource::Lamps { signals, .. } = &signal.source else { continue };
+            if let Some(lamp) = signals.iter().find(|lamp| !merged.signals.contains_key(*lamp)) {
+                return Err(ProfileError::Invalid {
+                    id: id.into(),
+                    reason: format!("{name} refers to missing input {lamp}"),
+                });
+            }
+        }
+
         // Inherit ECU fingerprints if child did not specify any
         if merged.identification.ecu_fingerprints.is_empty() {
             merged.identification.ecu_fingerprints = parent.profile.identification.ecu_fingerprints;
@@ -313,7 +323,7 @@ mod tests {
 
     #[test]
     fn rejects_unusable_inputs_after_transport_inheritance() {
-        use super::super::schema::{SignalKind, SignalSource, TransportMode};
+        use super::super::schema::{SignalKind, TransportMode};
         let mut repo = ProfileRepository::new();
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles");
         repo.load_dir(&dir, ProfileLayer::Bundled).unwrap();
