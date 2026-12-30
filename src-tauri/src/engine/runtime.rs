@@ -21,6 +21,34 @@ use tauri::{AppHandle, Emitter};
 /// How long game output stays on while no mapped input responds.
 const INPUT_GRACE: Duration = Duration::from_secs(2);
 
+/// The wait before each new attempt after a lost connection. A Bluetooth adapter can need some time.
+const RECONNECT_WAITS: [Duration; 5] =
+    [Duration::from_secs(1), Duration::from_secs(2), Duration::from_secs(4), Duration::from_secs(8), Duration::from_secs(15)];
+
+/// Try again until one attempt works or `stop` is set. The last error explains why all failed.
+fn reconnect(
+    stop: &AtomicBool,
+    waits: &[Duration],
+    mut attempt: impl FnMut() -> Result<(), TransportError>,
+) -> Result<(), TransportError> {
+    let mut result = Err(TransportError::NotConnected);
+    for wait in waits {
+        let end = Instant::now() + *wait;
+        while Instant::now() < end && !stop.load(Ordering::Relaxed) {
+            thread::sleep(Duration::from_millis(50).min(*wait));
+        }
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
+        result = attempt();
+        match &result {
+            Ok(()) => break,
+            Err(e) => debug!("Reconnect attempt failed. {e}"),
+        }
+    }
+    result
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct SessionConfig {
     pub port_name: Option<String>,
@@ -288,17 +316,25 @@ impl ControllerRuntime {
                             },
                         );
                         transport.close();
-                        thread::sleep(Duration::from_secs(1));
-                        let retry = transport.initialize(&adapter_config).and_then(|_| {
-                            if passive_mode {
-                                transport.start_passive_monitor(
-                                    &adapter_config.passive_can_filter,
-                                    &adapter_config.passive_can_mask,
-                                )
-                            } else {
-                                Ok(())
+                        let retry = reconnect(&stop_clone, &RECONNECT_WAITS, || {
+                            let result = transport.initialize(&adapter_config).and_then(|_| {
+                                if passive_mode {
+                                    transport.start_passive_monitor(
+                                        &adapter_config.passive_can_filter,
+                                        &adapter_config.passive_can_mask,
+                                    )
+                                } else {
+                                    Ok(())
+                                }
+                            });
+                            if result.is_err() {
+                                transport.close();
                             }
+                            result
                         });
+                        if stop_clone.load(Ordering::Relaxed) {
+                            break;
+                        }
                         if let Err(e) = retry {
                             let message = format!("Reconnect failed. Check the adapter and try again. {e}");
                             record(&app, LogLevel::Error, "connection", message.as_str());
@@ -490,5 +526,28 @@ pub fn wait_until_idle(active: &Arc<()>, limit: Duration) {
 impl Drop for ControllerRuntime {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reconnect_tries_again_until_it_works_or_the_user_stops() {
+        let (stop, waits) = (AtomicBool::new(false), [Duration::from_millis(1); 5]);
+        let mut attempts = 0;
+        let mut fail_until = |last: u32, stop_at: u32| {
+            attempts = 0;
+            let result = reconnect(&stop, &waits, || {
+                attempts += 1;
+                stop.store(attempts == stop_at, Ordering::Relaxed);
+                if attempts < last { Err(TransportError::NotConnected) } else { Ok(()) }
+            });
+            (result.is_ok(), attempts)
+        };
+        assert_eq!(fail_until(4, 0), (true, 4));
+        assert_eq!(fail_until(9, 0), (false, 5));
+        assert_eq!(fail_until(9, 2), (false, 2));
     }
 }
