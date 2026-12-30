@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 const SILENCE: Duration = Duration::from_secs(3);
 /// A slow adapter can need seconds for one round, and a healthy car can miss a reply.
-const MISSES: u32 = 3;
+pub(super) const MISSES: u32 = 3;
 /// A loose cable can change this many times per minute. The log keeps only the first changes.
 const MAX_CHANGES: u32 = 6;
 

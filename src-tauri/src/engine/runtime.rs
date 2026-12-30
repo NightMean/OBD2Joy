@@ -1,4 +1,5 @@
 use super::answers::{Answers, Reading};
+use super::first_gear::{FirstGear, GEAR};
 use super::game_output::GameOutput;
 use super::logs::LogLevel;
 use crate::mapping::engine::{MappingEngine, OutputFrame};
@@ -204,6 +205,7 @@ impl ControllerRuntime {
                 let mut last_emit = Instant::now();
                 let mut last_input = Instant::now();
                 let mut answers = Answers::default();
+                let mut first_gear = FirstGear::default();
                 let controls = cfg.profile.signals.values().filter(|s| s.enabled).count();
                 let mut was_live = false;
                 let mut last_speed = Instant::now();
@@ -277,13 +279,17 @@ impl ControllerRuntime {
                                     }
                                 };
                                 decoded.remove(sig_name);
-                                let mut reading = Reading::Missing;
-                                if let Some(bytes) = payload {
-                                    reading = Reading::Unknown;
-                                    if let Some(val) = decode_signal(&bytes, &sig_def.decode) {
-                                        decoded.insert(sig_name.clone(), val);
-                                        reading = Reading::Value;
-                                    }
+                                let mut value = payload.as_deref().and_then(|bytes| decode_signal(bytes, &sig_def.decode));
+                                let reading = match (&payload, value) {
+                                    (None, _) => Reading::Missing,
+                                    (_, None) => Reading::Unknown,
+                                    _ => Reading::Value,
+                                };
+                                if sig_name == GEAR {
+                                    value = first_gear.check(value);
+                                }
+                                if let Some(value) = value {
+                                    decoded.insert(sig_name.clone(), value);
                                 }
                                 answers.add(sig_def.label.as_deref().unwrap_or(sig_name), reading, Instant::now());
                             }
@@ -343,6 +349,7 @@ impl ControllerRuntime {
                         }
                         record(&app, LogLevel::Info, "connection", "Connected again.");
                         answers = Answers::default();
+                        first_gear = FirstGear::default();
                         dry_run_clone.store(true, Ordering::Relaxed);
                         continue;
                     }
