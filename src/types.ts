@@ -160,6 +160,8 @@ export interface BindingRule {
   threshold?: number;
   hysteresis?: number;
   pulse_ms?: number;
+  /** A short press when the state starts. Otherwise the key is held. */
+  brief?: boolean;
 }
 
 export interface BindingPreset {

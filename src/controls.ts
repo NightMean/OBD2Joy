@@ -12,6 +12,8 @@ export interface Part {
   /** The binding modes that belong to this part. */
   modes: BindingMode[];
   position?: string;
+  /** The off state of a switch. */
+  invert?: boolean;
   /** The direction of the steering. A trigger moves only one way, so it belongs to one side. */
   side?: "both" | "left" | "right";
 }
@@ -55,7 +57,8 @@ const isTrigger = (target: BindingTarget) =>
 /** One direction of the steering on a trigger. The engine reverses the reading for the left side. */
 export const isSideTrigger = (rule: BindingRule) => rule.mode === "bipolar_axis" && isTrigger(rule.target);
 function belongs(rule: BindingRule, part: Part) {
-  if (rule.signal !== part.signal || (part.position && rule.position !== part.position)) return false;
+  if (rule.signal !== part.signal || (part.position && rule.position !== part.position)
+    || (part.invert !== undefined && rule.invert !== part.invert)) return false;
   if (part.side && isSideTrigger(rule)) return part.side === (rule.invert ? "left" : "right");
   return part.modes.includes(rule.mode);
 }
@@ -74,6 +77,11 @@ export function gearSymbol({ id, label }: SelectorPosition) {
   return /^([1-7])(st|nd|rd|th)?$/i.exec(text)?.[1] ?? text;
 }
 
+/** The names of the two states of a switch: on and off. */
+export const stateNames = (id: string): [string, string] =>
+  /lock/.test(id) ? [t.locked, t.unlocked] : /handbrake|parking_brake/.test(id) ? [t.pulled, t.released] :
+  /door|boot|trunk|tailgate/.test(id) ? [t.doorOpen, t.doorClosed] : [t.on, t.off];
+
 export function positionLabel(control: Control, position: SelectorPosition) {
   if (control.kind !== "gear") return position.label;
   const symbol = gearSymbol(position);
@@ -91,8 +99,12 @@ export function partsOf(profile: VehicleProfile, control: Control, layout: Bindi
         return [...positions(definition).map(p => part(p.id, positionLabel(control, p), ["selector_hold"], p.id)), part("change", t.eachChange, ["on_change"])];
       case "rotary":
         return [part("down", t.turnDown, ["rotary_dec"]), part("up", t.turnUp, ["rotary_inc"])];
-      case "digital":
-        return [part("on", control.signals.length < 2 ? control.name : signal.endsWith("left") ? t.left : t.right, ["digital_hold", "on_change"])];
+      case "digital": {
+        const [on, off] = stateNames(signal), side = signal.endsWith("left") ? t.left : t.right;
+        const label = (state: string) => control.signals.length < 2 ? state : `${side}: ${state}`;
+        return [{ ...part("on", label(on), ["digital_hold"]), invert: false }, { ...part("off", label(off), ["digital_hold"]), invert: true },
+          part("change", label(t.eachChange), ["on_change"])];
+      }
     }
     if ((definition.range?.min ?? 0) >= 0) return [part("press", control.name, [...AXIS, "threshold_high", "threshold_low"])];
     const rules = layout.bindings.filter(r => r.signal === signal);
@@ -116,7 +128,7 @@ function newRule(profile: VehicleProfile, part: Part, target: BindingTarget): Bi
   const mode = modeFor(profile, part, target);
   const threshold = mode === "threshold_high" || mode === "threshold_low";
   return {
-    id: newId(), signal: part.signal, enabled: true, target, mode, position: part.position, invert: false, curve: 1,
+    id: newId(), signal: part.signal, enabled: true, target, mode, position: part.position, invert: part.invert ?? false, curve: 1,
     threshold: threshold ? defaultThreshold(profile.signals[part.signal], mode) : undefined,
     hysteresis: threshold ? 2 : undefined,
   };
@@ -132,10 +144,10 @@ export function assign(layout: BindingPreset, profile: VehicleProfile, part: Par
     return { ...layout, bindings: current ? layout.bindings.map(r => r === current ? next : r) : [...layout.bindings, next] };
   }
   if (!current) {
-    const next = newRule(profile, part, target), first = rulesFor(layout, part).at(0);
-    // Both keys of a switch work in the same way.
-    const same = first && profile.signals[part.signal].kind === "digital" ? { mode: first.mode, invert: first.invert } : {};
-    return { ...layout, bindings: [...layout.bindings, { ...next, ...same }] };
+    const next = newRule(profile, part, target);
+    // All states of a control press their keys in the same way.
+    const brief = isStateRule(next) && layout.bindings.some(r => r.signal === part.signal && r.brief);
+    return { ...layout, bindings: [...layout.bindings, brief ? { ...next, brief } : next] };
   }
   const wasAxis = isAxisRule(current), axis = target.type === "gamepad_axis";
   // An axis and a key use different settings, so a change of the type starts with the defaults.
@@ -234,6 +246,27 @@ export function onlyFor(profile: VehicleProfile, own: Control, layout: BindingPr
 /** Uses all keys of a control again. */
 export const turnOn = (layout: BindingPreset, control: Control): BindingPreset =>
   ({ ...layout, bindings: layout.bindings.map(r => control.signals.includes(r.signal) ? { ...r, enabled: true } : r) });
+
+/** The keys of the states of a control. The key for each change is always a short press. */
+const isStateRule = (rule: BindingRule) => rule.mode === "digital_hold" || rule.mode === "selector_hold";
+const stateRules = (layout: BindingPreset, control: Control) => layout.bindings.filter(r => control.signals.includes(r.signal) && isStateRule(r));
+export const hasStateKeys = (layout: BindingPreset, control: Control) => stateRules(layout, control).length > 0;
+export const pressesBriefly = (layout: BindingPreset, control: Control) => stateRules(layout, control).some(r => r.brief);
+export function pressBriefly(layout: BindingPreset, control: Control, brief: boolean): BindingPreset {
+  const keys = stateRules(layout, control);
+  return { ...layout, bindings: layout.bindings.map(r => keys.includes(r) ? { ...r, brief } : r) };
+}
+
+/** A state of a switch has one key. An older layout can have more, and the user could not see or remove them. */
+export function oneKeyForEachState(layout: BindingPreset): BindingPreset {
+  const seen = new Set<string>();
+  const bindings = layout.bindings.filter(r => {
+    if (r.mode !== "digital_hold" && r.mode !== "on_change") return true;
+    const state = `${r.signal} ${r.mode} ${r.mode === "digital_hold" && r.invert}`;
+    return !seen.has(state) && !!seen.add(state);
+  });
+  return bindings.length === layout.bindings.length ? layout : { ...layout, bindings };
+}
 
 /** Whether a stick or a trigger follows the full travel of the control. Keys use no calibration. */
 export const followsTravel = (profile: VehicleProfile, layout: BindingPreset, control: Control) =>

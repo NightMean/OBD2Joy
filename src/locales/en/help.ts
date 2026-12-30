@@ -89,7 +89,7 @@ export const questions: Question[] = [
   },
   {
     topic: "controls", question: "Can I use another switch in the car?",
-    answer: "Yes, if the profile of your car has it. Select it in Controls and record a key. The key stays held while the switch is on.",
+    answer: "Yes, if the profile of your car has it. Select it in Controls and record a key for each state that you need. For a key that switches something on and off in the game, use Each change.",
     link: "controls", words: "button lights wiper horn mute air conditioning",
   },
   {

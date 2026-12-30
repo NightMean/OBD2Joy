@@ -9,7 +9,7 @@ import { KeyPopup, type KeyRequest } from "../components/KeyPopup";
 import { Pedal } from "../components/Pedal";
 import { PedalBar } from "../components/PedalBar";
 import { WheelView } from "../components/WheelView";
-import { controlsOf, currentPosition, followsTravel, isSent, partsOf, positionLabel, rulesFor, sharedWith, type Control } from "../controls";
+import { controlsOf, currentPosition, followsTravel, isSent, partsOf, positionLabel, rulesFor, sharedWith, stateNames, type Control } from "../controls";
 import { controls as t } from "../locales/en/controls";
 import { dashboard } from "../locales/en/dashboard";
 import type { BindingPreset, PlatformCapabilities, TelemetrySnapshot, VehicleProfile } from "../types";
@@ -28,10 +28,6 @@ interface Props {
   onCapture: (active: boolean) => void;
 }
 
-const digitalWords = (id: string): [string, string] =>
-  /lock/.test(id) ? [t.locked, t.unlocked] : /handbrake|parking_brake/.test(id) ? [t.pulled, t.released] :
-  /door|boot|trunk|tailgate/.test(id) ? [t.doorOpen, t.doorClosed] : [t.on, t.off];
-
 /** The state of a control as text and for its icon. */
 function read(control: Control, profile: VehicleProfile, telemetry: TelemetrySnapshot): { text: string; icon: IconState } {
   const [id, second] = control.signals, signal = profile.signals[id];
@@ -42,7 +38,7 @@ function read(control: Control, profile: VehicleProfile, telemetry: TelemetrySna
   }
   if (signal.kind === "digital") {
     const on = telemetry.digital_signals[id];
-    return { text: on === undefined ? t.noReading : digitalWords(id)[on ? 0 : 1], icon: { on: !!on } };
+    return { text: on === undefined ? t.noReading : stateNames(id)[on ? 0 : 1], icon: { on: !!on } };
   }
   const value = telemetry.signals[id];
   if (value === undefined) return { text: t.noReading, icon: { on: false } };

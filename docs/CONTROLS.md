@@ -15,11 +15,14 @@ A yellow border shows that a button already has a control. Move the mouse over i
 
 The app cannot record Escape, the Windows key and media keys. On Windows, it also cannot record Enter on the number pad.
 
+A pedal can send two keys at the same time, for example a trigger and a key. Set the first key, then use **Second key** in **Controls**.
+
 The app saves each change immediately. The mark **Another control uses the same key** shows a key that is used twice.
 
 - **Steering and pedals** can follow a controller stick or trigger, or press keys. A controller gives gradual movement. A stick covers both directions of the steering. With triggers, one is for the left side and one for the right side. A key is only on or off, and **Pressed from** sets the point where it is pressed.
-- **A switch** holds its key while it is on. Use **Hold the key while it is off** for the opposite. If one key switches something on and off in the game, use **Press the key at each change**. The app then presses the key briefly each time the switch changes.
-- **A gear lever or light switch** has one key for each position. The key is held until the position changes. Leave neutral or Off empty to release it. If the game has one key that goes to the next position, set it for **Each change** and leave the positions empty. A fast turn over more than one position can count as one change. The game must support a key for each gear.
+- **A switch, a dial or a gear lever** has one key for each state or position, for example **Locked** and **Open**. The key is held until the state changes. Leave a state empty if it needs no key. The game must support a key for each state.
+  - **Press briefly instead of holding** presses the key only when the state starts. Use it if the game has different keys for two states, for example to lock and to unlock.
+  - **Each change** presses one key briefly for every new state. Use it if one key in the game switches something on and off, or goes to the next position. A fast turn over more than one position can count as one change.
 
 The [page of your car](VEHICLES.md) and the text below a control explain special behavior, for example a button that also locks the doors.
 

@@ -2,7 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { effectiveDeadzone, effectiveThreshold, bindingAvailable } from "../bindings";
 import { calibrated, fullPress, steeringLimits, type Calibration } from "../calibration";
-import { currentPosition, isAxisRule, isSent, isSideTrigger, partsOf, rulesFor, sharedWith, type Control, type Part } from "../controls";
+import { currentPosition, isAxisRule, isSent, isSideTrigger, hasStateKeys, partsOf, pressBriefly, pressesBriefly, rulesFor, sharedWith, type Control, type Part } from "../controls";
 import { targetLabel } from "../keyLabels";
 import { calibration as calibrationText } from "../locales/en/calibration";
 import { dashboard } from "../locales/en/dashboard";
@@ -50,11 +50,18 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
       shared={shared.length ? t.alsoUsedBy(shared) : undefined}
       onClick={(e: MouseEvent<HTMLButtonElement>) => onKey(part, index, e.currentTarget)}/>;
   };
-  /** Steering has one key for each side. Other controls can send two. */
-  const caps = (part: Part) => {
+  /** The first button stays the same element when it gets a key, because the open window is placed beside it. */
+  const ownCaps = (part: Part) => {
     const own = rulesFor(layout, part);
-    if (!own.length) return cap(part, 0);
-    return <>{own.map((rule, i) => cap(part, i, rule))}{own.length < 2 && !steering && cap(part, 1)}</>;
+    return (own.length ? own : [undefined]).map((rule, i) => cap(part, i, rule));
+  };
+  /** A control with one part can send a second key. */
+  const sendRows = () => {
+    const [part] = parts, [first, ...more] = rulesFor(layout, part);
+    return <>
+      <Row name={t.sends}>{cap(part, 0, first)}</Row>
+      {first && !steering && (more.length ? more : [undefined]).map((rule, i) => <Row key={i} name={t.second}>{cap(part, i + 1, rule)}</Row>)}
+    </>;
   };
   const shared = [...new Set(rules.flatMap(rule => sharedWith(profile, controls, layout, rule)))];
 
@@ -68,22 +75,17 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
   </>;
 
   if (!analog) {
-    const off = signal.kind === "digital" && rules.some(r => r.invert);
-    const change = signal.kind === "digital" && rules.some(r => r.mode === "on_change");
-    const hint = signal.kind === "selector" ? t.holdPosition : signal.kind === "rotary" ? t.eachStep : change ? t.pressChange : off ? t.holdOff : t.holdOn;
-    const now = signal.kind === "selector" ? currentPosition(profile, telemetry, control.id)?.id : undefined;
+    const brief = pressesBriefly(layout, control), rotary = signal.kind === "rotary";
+    const isNow = (part: Part) => part.position ? part.position === currentPosition(profile, telemetry, part.signal)?.id
+      : part.invert !== undefined && telemetry.digital_signals[part.signal] === !part.invert;
     return <section className="card control-editor">
       {heading}
-      {parts.length === 1 ? <Row name={t.sends} hint={hint}>{caps(parts[0])}</Row> : <>
-        <ul className="part-list">{parts.map(part => <li key={part.key} className={part.position && part.position === now ? "now" : undefined}>
-          <span>{part.label}</span><div>{rulesFor(layout, part).map((rule, i) => cap(part, i, rule))}{!rulesFor(layout, part).length && cap(part, 0)}</div>
-        </li>)}</ul>
-        <p className="muted">{hint}</p>
-      </>}
-      {signal.kind === "digital" && rules.length > 0 &&
-        <Row name={t.onChange}><Toggle label={t.onChange} on={change} onChange={on => patch(rules, () => ({ mode: on ? "on_change" : "digital_hold" }))}/></Row>}
-      {signal.kind === "digital" && rules.length > 0 && !change &&
-        <Row name={t.whenOff}><Toggle label={t.whenOff} on={off} onChange={invert => patch(rules, () => ({ invert }))}/></Row>}
+      <ul className="part-list">{parts.map(part => <li key={part.key} className={isNow(part) ? "now" : undefined}>
+        <span>{part.label}</span><div>{ownCaps(part)}</div>
+      </li>)}</ul>
+      <p className="muted">{rotary ? t.eachStep : brief ? t.pressState : t.holdState}</p>
+      {!rotary && <Row name={t.brief}><Toggle label={t.brief} on={brief} disabled={!hasStateKeys(layout, control)}
+        onChange={on => onChange(pressBriefly(layout, control, on))}/></Row>}
       {notes}
     </section>;
   }
@@ -108,7 +110,7 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
 
   return <section className="card control-editor">
     {heading}
-    {parts.length > 1 ? parts.map(part => <Row key={part.key} name={part.label}>{caps(part)}</Row>) : <Row name={t.sends}>{caps(parts[0])}</Row>}
+    {parts.length > 1 ? parts.map(part => <Row key={part.key} name={part.label}>{ownCaps(part)}</Row>) : sendRows()}
     {axis && <>
       {limits
         ? <Row name={t.fullSteering} hint={whyNot}>{editable(dashboard.sides(limits.left, limits.right))}</Row>

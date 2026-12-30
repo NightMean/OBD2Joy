@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { Ruler, Trash2 } from "lucide-react";
 import { targetKey, useCapture } from "../capture";
-import { assign, isAxisRule, isSent, mappedTo, onlyFor, partsOf, rulesFor, sharedWith, steeringSides, steerSide, steerWithKeys, steerWithStick, stickOf, turnOn, type Control, type Part } from "../controls";
+import { assign, isAxisRule, isSent, mappedTo, onlyFor, hasStateKeys, partsOf, pressBriefly, pressesBriefly, rulesFor, sharedWith, steeringSides, steerSide, steerWithKeys, steerWithStick, stickOf, turnOn, type Control, type Part } from "../controls";
 import { BUTTON_LABELS, keyLabel, targetLabel, targetTitle } from "../keyLabels";
 import { calibration as calibrationText } from "../locales/en/calibration";
 import { controls as t } from "../locales/en/controls";
 import type { BindingPreset, BindingRule, BindingTarget, GamepadAxis, GamepadButton, PlatformCapabilities, TelemetrySnapshot, VehicleProfile } from "../types";
 import { ControllerIcon, hasIcon } from "./ControllerIcon";
 import { KeyCap } from "./KeyCap";
+import { Toggle } from "./Toggle";
 
 const STICKS: GamepadAxis[] = ["left_stick_x", "right_stick_x", "left_stick_y", "right_stick_y"];
 const TRIGGERS: GamepadAxis[] = ["left_trigger", "right_trigger"];
@@ -48,13 +49,14 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
   const [recording, setRecording] = useState(false);
   const [tip, setTip] = useState<{ text: string; left: number; top: number }>();
   const box = useRef<HTMLElement>(null);
-  const tallest = useRef(0);
+  const tallest = useRef(0), place = useRef<DOMRect>(undefined);
 
   const stick = steering ? stickOf(layout, control.id) : undefined;
   const ruleOf = (p: Part, index = 0) => rulesFor(layout, p)[index] ?? stick;
   // The steering has no side with the key of its stick.
   const part: Part | undefined = parts.find(p => p.key === chosen.part) ?? parts[0];
   const rule = part && ruleOf(part, chosen.index);
+  const own = part ? rulesFor(layout, part) : [];
   const analog = profile.signals[control.signals[0]].kind === "analog";
   const gamepad = !!capabilities?.supports_gamepad;
   const [source, setSource] = useState<"keyboard" | "controller">(
@@ -71,10 +73,20 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
   const choose = (target: BindingTarget | null) => {
     if (!part) return;
     if (target) setSource(target.type === "keyboard_key" ? "keyboard" : "controller");
+    if (target && own.some((r, i) => i !== chosen.index && targetKey(r.target) === targetKey(target))) {
+      setRecording(false);
+      return setIssue(t.sameKey);
+    }
     if (steering && target?.type === "gamepad_axis" && STICKS.includes(target.axis)) finish(steerWithStick(layout, profile, part.signal, target));
     else if (steering && target) finish(steerSide(layout, profile, part, target));
     else if (rule === stick && stick) finish({ ...layout, bindings: layout.bindings.filter(r => r !== stick) });
     else finish(assign(layout, profile, part, chosen.index, target));
+  };
+
+  const clear = () => {
+    choose(null);
+    // The other key would take this place, and the window would then show a different key.
+    if (own.length > 1) onClose();
   };
 
   useCapture({
@@ -103,7 +115,9 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
 
   // Below the key or above it. A tall control has it on the right, or in the middle if there is no space. Always inside the window.
   useLayoutEffect(() => {
-    const element = box.current!, a = anchor.getBoundingClientRect(), { offsetWidth: w, offsetHeight: h } = element;
+    // A change of the steering can remove the key. The window then stays where it is.
+    if (anchor.isConnected || !place.current) place.current = anchor.getBoundingClientRect();
+    const element = box.current!, a = place.current, { offsetWidth: w, offsetHeight: h } = element;
     // The top stays in place when a tab with less content opens.
     tallest.current = Math.max(tallest.current, h);
     const inside = (value: number, max: number) => Math.max(10, Math.min(max - 10, value));
@@ -159,7 +173,8 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
   </>;
   const why = whyNot && <p id="why-not" className="key-why">{whyNot}</p>;
 
-  const title = part && parts.length > 1 && !list ? `${control.name}, ${part.label}` : control.name;
+  const name = part && parts.length > 1 && !list ? `${control.name}, ${part.label}` : control.name;
+  const title = chosen.index && own.length < 2 ? t.secondKey(name) : name;
   return (
     <section ref={box} className={`key-popup${list ? " wide" : ""}${steering ? " both-sides" : ""}`} role="dialog" aria-label={title}>
       <h2>{title}</h2>
@@ -184,6 +199,12 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
         {part && <div className="key-choice">
           {!steering && <div className="key-group">
             {list && <span>{t.keyFor(part.label)}</span>}
+            {own.length > 1 && <div className="key-tabs">
+              {own.map((r, i) => <button key={r.id} type="button" aria-pressed={i === chosen.index} onClick={() => {
+                show(r.target.type === "keyboard_key" ? "keyboard" : "controller");
+                setChosen({ part: part.key, index: i });
+              }}>{i ? t.second : t.first}</button>)}
+            </div>}
             <div className={`key-now${shared.length ? " twice" : ""}`} role="status">
               {rule ? <><kbd className={`cap ${rule.enabled ? "chosen" : "unused"}${shared.length ? " twice" : ""}`}>{targetLabel(rule.target)}</kbd>
                 <p>{rule.target.type === "keyboard_key" ? t.keyboard : t.controller}{shared.length > 0 && <em>{t.alsoUsedBy(shared)}</em>}{!rule.enabled && <em>{t.turnedOff}</em>}</p></>
@@ -198,7 +219,6 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
             {analog && <Heading name={t.key} hint={t.pressedOrNot}/>}
             {recorder}
             {steering && <button type="button" className="cap" onClick={() => finish(steerWithKeys(layout, profile, control.id, "KeyA", "KeyD"))}>{t.twoKeys("A", "D")}</button>}
-            {issue && <p role="alert" className="key-issue">{issue}</p>}
           </div> : <>
             {analog && !steering && <div className="key-group">
               <Heading name={t.stickOrTrigger} hint={t.asFarAsPedal}/>
@@ -215,10 +235,14 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
               </div>
             </div>
           </>}
+          {issue && <p role="alert" className="key-issue">{issue}</p>}
+          {["digital", "selector"].includes(profile.signals[part.signal].kind) && <label className="switch-row">{t.brief}
+            <Toggle label={t.brief} on={pressesBriefly(layout, control)} disabled={!hasStateKeys(layout, control)}
+              onChange={on => finish(pressBriefly(layout, control, on))}/></label>}
         </div>}
       </div>
       <div className="key-actions">
-        {part && rule && <button type="button" className="btn btn-sm" onClick={() => choose(null)}><Trash2 size={15}/>{t.clear}</button>}
+        {part && rule && <button type="button" className="btn btn-sm" onClick={clear}><Trash2 size={15}/>{t.clear}</button>}
         {canCalibrate &&
           <button type="button" className="btn btn-sm" disabled={!!whyNot} aria-describedby={whyNot && "why-not"} onClick={() => onCalibrate!(control)}><Ruler size={15}/>{calibrationText.open}</button>}
         {steering && why}

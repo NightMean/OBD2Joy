@@ -119,7 +119,7 @@ function CalibrateWheel({ profile, layout, signals, saved, onSave, onClose }: Pr
     <p id="calibrate-limits" className={usable ? "muted" : "key-issue"}>{!usable ? t.enter(min, max, "°")
       : angle === undefined ? "" : `${Math.round(Math.min(1, Math.abs(angle) / (angle < 0 ? left : right)) * 100)}%, ${dashboard.degrees(angle)}`}</p>
     {/* Both sides start with the angle that is in the window now. */}
-    <label className="calibrate-split">{t.split}<Toggle label={t.split} on={split} onChange={on => { restart(usable ? result : base); setSplit(on); }}/></label>
+    <label className="switch-row">{t.split}<Toggle label={t.split} on={split} onChange={on => { restart(usable ? result : base); setSplit(on); }}/></label>
     <div className="calibrate-actions">
       <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
       <button type="button" className="btn" onClick={() => {

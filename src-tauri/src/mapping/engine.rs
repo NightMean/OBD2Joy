@@ -203,35 +203,31 @@ impl MappingEngine {
                         }
                     }
                 }
-                BindingMode::SelectorHold => {
-                    if let DecodedValue::Selector(code) = *val {
-                        if rule.selector_value(profile) == Some(code) {
-                            apply_digital_target(&mut frame, &rule.target);
-                        }
-                    }
-                }
-                BindingMode::DigitalHold => {
-                    if let DecodedValue::Digital(active) = *val {
-                        let pressed = if rule.invert { !active } else { active };
-                        if pressed {
-                            apply_digital_target(&mut frame, &rule.target);
-                        }
-                    }
-                }
-                BindingMode::OnChange => {
+                BindingMode::SelectorHold | BindingMode::DigitalHold | BindingMode::OnChange => {
                     let state = match *val {
                         DecodedValue::Digital(on) => u16::from(on),
                         DecodedValue::Selector(code) => code,
                         _ => continue,
                     };
-                    let before = self.last_state.insert(rule.id.clone(), (state, now));
-                    if before.is_some_and(|(old, seen)| old != state && now.duration_since(seen) <= SHORT_GAP) {
-                        let ms = rule.pulse_ms.unwrap_or(PRESS_MS);
-                        if let Some(end) = now.checked_add(Duration::from_millis(ms)) {
-                            self.pulse_until.insert(rule.id.clone(), end);
+                    let active = match rule.mode {
+                        BindingMode::SelectorHold => rule.selector_value(profile) == Some(state),
+                        BindingMode::DigitalHold => (state == 1) != rule.invert,
+                        _ => true,
+                    };
+                    let pressed = if rule.brief || rule.mode == BindingMode::OnChange {
+                        let before = self.last_state.insert(rule.id.clone(), (state, now));
+                        let changed = before.is_some_and(|(old, seen)| old != state && now.duration_since(seen) <= SHORT_GAP);
+                        if changed && active {
+                            let ms = rule.pulse_ms.unwrap_or(PRESS_MS);
+                            if let Some(end) = now.checked_add(Duration::from_millis(ms)) {
+                                self.pulse_until.insert(rule.id.clone(), end);
+                            }
                         }
-                    }
-                    if still_pressed(&mut self.pulse_until, &rule.id, now) {
+                        still_pressed(&mut self.pulse_until, &rule.id, now)
+                    } else {
+                        active
+                    };
+                    if pressed {
                         apply_digital_target(&mut frame, &rule.target);
                     }
                 }
@@ -653,29 +649,31 @@ mod tests {
     }
 
     #[test]
-    fn a_key_on_change_is_pressed_for_every_new_state() {
+    fn short_presses_come_once_for_each_new_state() {
         let profile = load_octavia();
         let mut engine = MappingEngine::new(serde_json::from_str(
-            r#"{"id":"test","name":"Changes","bindings":[
+            r#"{"id":"test","name":"Short","bindings":[
             {"id":"lock","signal":"central_lock","mode":"on_change","target":{"type":"keyboard_key","key":"KeyF"}},
-            {"id":"lights","signal":"light_switch","mode":"on_change","target":{"type":"keyboard_key","key":"KeyL"}}
+            {"id":"lights","signal":"light_switch","mode":"on_change","target":{"type":"keyboard_key","key":"KeyL"}},
+            {"id":"open","signal":"central_lock","mode":"digital_hold","invert":true,"brief":true,"target":{"type":"keyboard_key","key":"KeyO"}},
+            {"id":"dip","signal":"light_switch","mode":"selector_hold","position":"dipped_headlights","brief":true,"target":{"type":"keyboard_key","key":"KeyD"}}
         ]}"#,
         ).unwrap());
         let start = Instant::now();
         for (ms, locked, lights, expected) in [
             // The state at the start is not a change.
-            (0, Some(true), Some(1), &[][..]),
-            (400, Some(false), Some(1), &["KeyF"]),
-            (500, Some(false), Some(1), &["KeyF"]),
-            (530, Some(false), Some(1), &[]),
-            (900, Some(true), Some(2), &["KeyF", "KeyL"]),
-            (1300, Some(true), Some(3), &["KeyL"]),
+            (0, Some(false), Some(16), &[][..]),
+            (400, Some(true), Some(16), &["KeyF"]),
+            (500, Some(true), Some(16), &["KeyF"]),
+            (530, Some(true), Some(16), &[]),
+            (900, Some(false), Some(1), &["KeyF", "KeyL", "KeyO"]),
+            (1300, Some(false), Some(4096), &["KeyL"]),
             // A missed reply does not hide a change.
-            (1700, Some(true), None, &[]),
-            (2100, Some(true), Some(4), &["KeyL"]),
+            (1700, Some(false), None, &[]),
+            (2100, Some(false), Some(16), &["KeyD", "KeyL"]),
             // The state after a long time without the ignition is not a change.
             (2500, None, None, &[]),
-            (9000, Some(false), Some(1), &[]),
+            (9000, Some(true), Some(1), &[]),
         ] {
             let values = [
                 locked.map(|on| ("central_lock".to_string(), DecodedValue::Digital(on))),

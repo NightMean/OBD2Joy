@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { api } from "./api";
+import { oneKeyForEachState } from "./controls";
 import { layouts as t } from "./locales/en/layouts";
 import type { BindingPreset } from "./types";
 
@@ -66,7 +67,7 @@ export function useLayouts(): Layouts {
   const load = useCallback(async () => {
     const stored = await api.listLayouts();
     // A change that is not saved must stay on the screen.
-    setAll(stored.map(l => waiting.current.get(l.id) ?? l));
+    setAll(stored.map(l => waiting.current.get(l.id) ?? oneKeyForEachState(l)));
   }, []);
 
   const change = (next: BindingPreset) => {

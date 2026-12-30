@@ -194,7 +194,7 @@ button.cap.none:hover { color: var(--accent); }
 .calibrate p { line-height: 1.5; }
 .calibrate-angles { display: flex; justify-content: center; gap: 24px; }
 .calibrate-angles > div { display: grid; gap: 6px; justify-items: center; }
-.calibrate-split { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
 .calibrate-angle { position: relative; font-size: 34px; font-weight: 600; line-height: 1; }
 .calibrate-angle input[type="text"] { width: 150px; height: 58px; padding: 0 24px; font: inherit; text-align: center; font-variant-numeric: tabular-nums; }
 .calibrate-angle span { position: absolute; top: 12px; right: 14px; color: var(--muted); pointer-events: none; }
