@@ -1,4 +1,4 @@
-use crate::transport::isotp::{parse_isotp_uds_response, parse_raw_can_line, parse_vin_payload};
+use crate::transport::isotp::{parse_isotp_uds_response, parse_raw_can_line, parse_vin_payload, split_values};
 use crate::transport::trace::Trace;
 use crate::transport::{list_serial_ports, ObdTransport, TransportError};
 use crate::vehicle::policy;
@@ -137,6 +137,12 @@ impl FlowControl {
             return Ok(());
         }
         if self.enabled && self.header.as_deref() != header {
+            if let Some(tx) = header {
+                if send(&format!("ATFCSH{tx}"))? {
+                    self.header = Some(tx.to_owned());
+                    return Ok(());
+                }
+            }
             if !send("ATFCSM0")? {
                 return Err(TransportError::Other(
                     "Could not restore automatic flow control. Reconnect the adapter.".into(),
@@ -608,11 +614,20 @@ impl ObdTransport for Elm327Transport {
         }
         let count = known.frames.map(|n| format!("{n:X}")).unwrap_or_default();
         self.set_headers(tx, "")?;
-        if let Some(long) = reads.iter().find(|r| r.expected_frames != 1) {
+        // Several values of one module do not fit in one frame.
+        let one_module = reads.len() > 1 && reads.iter().all(|r| r.rx == reads[0].rx);
+        if let Some(long) = reads.iter().find(|r| one_module || r.expected_frames != 1) {
             self.select_flow(Some(&long.tx))?;
         }
         let lines = self.request(&format!("22{ids}{count}"))?.unwrap_or_default();
-        let replies: Vec<_> = reads.iter().map(|r| parse_isotp_uds_response(&lines, &r.rx, &r.id, 0x62)).collect();
+        let value = |r: &CombinedRead| parse_isotp_uds_response(&lines, &r.rx, &r.id, 0x62);
+        let replies: Vec<_> = if one_module {
+            let later: Vec<_> = reads[1..].iter().map(|r| r.id.as_str()).collect();
+            let values = value(&reads[0]).and_then(|data| split_values(&data, &later));
+            values.map_or(missing, |values| values.into_iter().map(Some).collect())
+        } else {
+            reads.iter().map(value).collect()
+        };
         self.combined.entry(ids).or_default().update(
             replies.iter().all(Option::is_some), counted_frames(&lines), Instant::now());
         Ok(replies)
@@ -777,6 +792,18 @@ mod tests {
     }
 
     #[test]
+    fn values_of_one_module_are_split_only_when_the_split_is_certain() {
+        let lines = ["7781012621958301970", "7782100EEEEEE000019", "778224301000000AAAA"].map(String::from);
+        let data = parse_isotp_uds_response(&lines, "778", "1958", 0x62).unwrap();
+        assert_eq!(split_values(&data, &["1970", "1943"]).unwrap(),
+            [vec![0x30], vec![0x00, 0xEE, 0xEE, 0xEE, 0x00, 0x00], vec![0x01, 0x00, 0x00, 0x00]]);
+        // The last part is lost, or the first value contains the next ID.
+        let part = parse_isotp_uds_response(&lines[..2], "778", "1958", 0x62).unwrap();
+        assert_eq!(split_values(&part, &["1970", "1943"]), None);
+        assert_eq!(split_values(&[0x30, 0x19, 0x70, 0x19, 0x70, 0x01], &["1970"]), None);
+    }
+
+    #[test]
     fn a_combined_request_learns_its_frames_and_pauses_when_the_car_stops_answering() {
         let lines: Vec<String> = ["77C06621812005401", "77D100F621810000014", "77D217FFF7FFFFFFF18", "7E8037F2278",
             "77D221200AAAAAAAAAA", "7E80462F44924"].map(String::from).to_vec();
@@ -821,9 +848,7 @@ mod tests {
                 "ATFCSD300000",
                 "ATFCSH712",
                 "ATFCSM1",
-                "ATFCSM0",
                 "ATFCSH713",
-                "ATFCSM1",
                 "ATFCSM0",
                 "ATFCSH18DA10F1",
                 "ATFCSM1"

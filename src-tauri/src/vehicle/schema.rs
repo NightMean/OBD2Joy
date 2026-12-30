@@ -24,13 +24,13 @@ pub struct VehicleProfile {
     pub signals: BTreeMap<String, SignalDefinition>,
 }
 
-/// Inputs from different modules that one request can read, because all modules listen to `tx`.
+/// Inputs that one request can read, because all modules listen to `tx`. The inputs of a request
+/// come from different modules or all from the same module.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CombinedReads {
     pub tx: String,
-    /// The signal IDs of each request, in the order of the request. A module answers in this order
-    /// and only its first value is used.
+    /// The signal IDs of each request. A module answers in this order.
     pub requests: Vec<Vec<String>>,
 }
 

@@ -106,8 +106,15 @@ pub fn combined(tx: &str, reads: &[CombinedRead]) -> Result<(), String> {
     let mut modules: Vec<_> = reads.iter().map(|r| r.rx.to_ascii_uppercase()).collect();
     modules.sort();
     modules.dedup();
+    if modules.len() == 1 {
+        let ids: std::collections::HashSet<_> = reads.iter().map(|r| r.id.to_ascii_uppercase()).collect();
+        if ids.len() != reads.len() {
+            return Err("A combined read can contain each ID only once.".into());
+        }
+        return Ok(());
+    }
     if modules.len() != reads.len() {
-        return Err("Each input of a combined read must come from a different module.".into());
+        return Err("The inputs of a combined read must come from different modules, or all from one module.".into());
     }
     // The adapter can acknowledge the long reply of one module only.
     if reads.iter().filter(|r| r.expected_frames != 1).count() > 1 {
@@ -427,14 +434,17 @@ mod tests {
         let steering = read("712", "77C", "1812", 1);
         let accelerator = read("7E0", "7E8", "F449", 1);
         let gear = read("7E1", "7E9", "3809", 1);
+        let old_steering = read("712", "77C", "180B", 1);
         assert!(combined("700", &[brake.clone(), steering.clone(), accelerator.clone()]).is_ok());
+        assert!(combined("700", &[steering.clone(), old_steering.clone()]).is_ok());
         for (tx, reads) in [
             ("7DF", vec![steering.clone()]),
             ("123", vec![steering.clone()]),
             ("700", vec![]),
             ("700", vec![brake.clone(), steering.clone(), accelerator, gear]),
             ("700", vec![steering.clone(), read("7E0", "7E8", "f190", 1)]),
-            ("700", vec![steering.clone(), read("712", "77C", "180B", 1)]),
+            ("700", vec![steering.clone(), old_steering, brake.clone()]),
+            ("700", vec![steering.clone(), steering.clone()]),
             ("700", vec![brake, read("712", "77C", "1812", 0)]),
             ("700", vec![read("712", "77C", "1812\r", 1)]),
         ] {

@@ -125,6 +125,26 @@ pub fn parse_isotp_uds_response(
     Some(payload[header_len..].to_vec())
 }
 
+/// Split the data of one module at the IDs after the first one. `None` if an ID is missing, or if
+/// the split is not certain because a value contains the same bytes as an ID.
+pub fn split_values(data: &[u8], later_ids: &[&str]) -> Option<Vec<Vec<u8>>> {
+    fn splits(data: &[u8], ids: &[Vec<u8>]) -> Vec<Vec<Vec<u8>>> {
+        let Some((id, rest)) = ids.split_first() else {
+            return if data.is_empty() { vec![] } else { vec![vec![data.to_vec()]] };
+        };
+        (1..data.len())
+            .filter(|&at| data[at..].starts_with(id))
+            .flat_map(|at| splits(&data[at + id.len()..], rest).into_iter().map(move |mut values| {
+                values.insert(0, data[..at].to_vec());
+                values
+            }))
+            .collect()
+    }
+    let ids = later_ids.iter().map(hex::decode).collect::<Result<Vec<_>, _>>().ok()?;
+    let mut found = splits(data, &ids);
+    if found.len() == 1 { found.pop() } else { None }
+}
+
 /// Extract a clean 17-character ASCII VIN from Mode 09 PID 02 payload bytes.
 /// Mode 09 PID 02 usually begins with a 1-byte message count (`0x01`) followed by 17 ASCII bytes.
 pub fn parse_vin_payload(payload: &[u8]) -> Option<String> {

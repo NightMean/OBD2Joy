@@ -118,17 +118,28 @@ fn read_combined(
     Ok(())
 }
 
-/// The combined reads for the inputs that are on and that each cycle reads.
-fn combined_reads(profile: &VehicleProfile) -> Vec<(String, Vec<CombinedRead>)> {
+/// A request for several inputs. A slow one contains only inputs with a low priority.
+struct CombinedGroup {
+    slow: bool,
+    tx: String,
+    reads: Vec<CombinedRead>,
+}
+
+/// The combined reads for the inputs that are on. An input with a low priority never joins a
+/// request of each cycle.
+fn combined_reads(profile: &VehicleProfile) -> Vec<CombinedGroup> {
     let Some(combined) = &profile.combined_reads else { return Vec::new() };
     combined.requests.iter()
-        .map(|names| names.iter()
-            .filter_map(|name| profile.signals.get(name))
-            .filter(|s| s.enabled && s.priority == SignalPriority::High)
-            .filter_map(|s| CombinedRead::new(&s.source))
-            .collect::<Vec<_>>())
-        .filter(|reads| !reads.is_empty())
-        .map(|reads| (combined.tx.clone(), reads))
+        .map(|names| {
+            let signals: Vec<_> = names.iter().filter_map(|name| profile.signals.get(name)).filter(|s| s.enabled).collect();
+            let slow = signals.iter().all(|s| s.priority == SignalPriority::Low);
+            let reads = signals.iter()
+                .filter(|s| slow || s.priority == SignalPriority::High)
+                .filter_map(|s| CombinedRead::new(&s.source))
+                .collect();
+            CombinedGroup { slow, tx: combined.tx.clone(), reads }
+        })
+        .filter(|group| !group.reads.is_empty())
         .collect()
 }
 
@@ -291,8 +302,8 @@ impl ControllerRuntime {
                     } else {
                         let poll_low = cycle % low_every == 0;
                         let mut replies = Replies::new();
-                        for (tx, reads) in &combined {
-                            if let Err(e) = read_combined(transport.as_mut(), &mut replies, tx, reads) {
+                        for group in combined.iter().filter(|group| poll_low || !group.slow) {
+                            if let Err(e) = read_combined(transport.as_mut(), &mut replies, &group.tx, &group.reads) {
                                 read_error = Some(e.to_string());
                                 break;
                             }

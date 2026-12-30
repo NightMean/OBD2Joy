@@ -122,7 +122,7 @@
     },
     "combined_reads": {
       "type": "object",
-      "description": "Inputs from different modules that one UDS 22 request reads. Every module must listen to tx.",
+      "description": "Inputs that one UDS 22 request reads. Every module must listen to tx.",
       "required": ["tx", "requests"],
       "additionalProperties": false,
       "properties": {

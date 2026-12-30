@@ -52,7 +52,11 @@
   },
   "combined_reads": {
     "tx": "700",
-    "requests": [["brake", "steering_angle", "accelerator"], ["gear_selector"]]
+    "requests": [
+      ["brake", "steering_angle", "accelerator"],
+      ["gear_selector"],
+      ["central_lock", "engine_auto_stop", "light_switch"]
+    ]
   },
   "signals": {
     "accelerator": {
