@@ -69,6 +69,8 @@ Use unique masked values and stable lowercase IDs across profiles even when the 
 
 Use OBD service `01` (two-digit PID on `7E0/7E8` or 29-bit `xxDA<ecu>F1`/`xxDAF1<ecu>`), OEM/KWP service `21` (two-digit local ID), or UDS `22` (four-digit DID) on any distinct 11-bit (`700–7FF`, excluding `7DF`) or 29-bit physical ISO 15765-2 (`xxDAxxxx`, e.g. `18DA10F1`/`18DAF110`) diagnostic TX/RX pair, as enforced in the [Rust read policy](src-tauri/src/vehicle/policy.rs). Write services, routines, and arbitrary adapter commands are blocked in Rust, and frame counts are bounded to `0–15`. Adding a new vehicle, module, or read ID does not require a Rust change or app rebuild. Confirm each state and return to the starting state on hardware before submitting a profile.
 
+To make a car faster, `combined_reads` can name up to three inputs that one UDS `22` request reads. This works only if all their modules listen to the same address `tx`. Each input must come from a different module, and only one can have a reply of more than one frame. If a module knows more than one of the IDs, put its own input first. The app uses a separate read for each input that does not answer. See the [Octavia example](profiles/vag/skoda_octavia_mk3.json), and test it in the car.
+
 Run `cargo test --locked --manifest-path profile-check/Cargo.toml` from the repository root. CI uses the same Rust loader and read policy as the app, including inherited and disabled signals. Passing this check does not verify a physical sensor or a vehicle model.
 
 ## Test a contribution before review

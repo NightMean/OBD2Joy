@@ -225,6 +225,10 @@ impl ProfileRepository {
             merged.transport = parent.profile.transport;
         }
 
+        if merged.combined_reads.is_none() {
+            merged.combined_reads = parent.profile.combined_reads;
+        }
+
         // Merge signals: parent signals first, child signals override or extend
         let mut signals = parent.profile.signals;
         for (sig_name, sig_def) in child.profile.signals.iter() {
@@ -240,6 +244,15 @@ impl ProfileRepository {
                     });
                 }
             }
+        }
+
+        if let Some(name) = merged.combined_reads.iter().flat_map(|c| c.requests.iter().flatten())
+            .find(|name| !merged.signals.contains_key(*name))
+        {
+            return Err(ProfileError::Invalid {
+                id: id.into(),
+                reason: format!("A combined read refers to missing input {name}"),
+            });
         }
 
         // Inherit ECU fingerprints if child did not specify any

@@ -94,6 +94,7 @@ export interface VehicleProfile {
   meta: ProfileMeta;
   identification: VehicleIdentification;
   transport: TransportConfig;
+  combined_reads?: { tx: string; requests: string[][] };
   signals: Record<string, SignalDefinition>;
 }
 

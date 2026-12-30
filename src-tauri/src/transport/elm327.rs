@@ -2,10 +2,10 @@ use crate::transport::isotp::{parse_isotp_uds_response, parse_raw_can_line, pars
 use crate::transport::trace::Trace;
 use crate::transport::{list_serial_ports, ObdTransport, TransportError};
 use crate::vehicle::policy;
-use crate::vehicle::schema::{CanProtocol, TransportConfig};
+use crate::vehicle::schema::{CanProtocol, CombinedRead, TransportConfig};
 use log::{debug, info};
 use serialport::SerialPort;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -29,6 +29,8 @@ pub struct Elm327Transport {
     flow: FlowControl,
     /// Requests for one frame that got the start of a longer reply.
     cut_replies: HashSet<String>,
+    /// The state of each combined request.
+    combined: HashMap<String, Combined>,
     monitoring: bool,
     line_buf: Vec<u8>,
     last_request: Option<Instant>,
@@ -160,6 +162,44 @@ impl FlowControl {
     }
 }
 
+const MAX_MISSES: u8 = 3;
+const COMBINED_PAUSE: Duration = Duration::from_secs(10);
+
+/// What the app learned about one combined request. With the number of frames, the adapter does
+/// not wait for its timeout after the last reply.
+#[derive(Debug, Default, PartialEq)]
+struct Combined {
+    frames: Option<usize>,
+    /// Requests in a row that were incomplete or had another number of frames.
+    misses: u8,
+    paused_until: Option<Instant>,
+}
+
+impl Combined {
+    fn update(&mut self, complete: bool, frames: usize, now: Instant) {
+        // The adapter accepts one hex digit for the number.
+        let usable = complete && frames <= 15;
+        if usable && self.frames.is_none_or(|known| known == frames) {
+            *self = Self { frames: Some(frames), ..Default::default() };
+            return;
+        }
+        self.misses += 1;
+        if self.misses >= MAX_MISSES {
+            // The car can be off, so try again later.
+            *self = Self { paused_until: (!usable).then(|| now + COMBINED_PAUSE), ..Default::default() };
+        }
+    }
+}
+
+/// The frames that the adapter counts. It does not count a message that a reply comes later.
+fn counted_frames(lines: &[String]) -> usize {
+    lines.iter().filter(|line| {
+        let line: String = line.chars().filter(|c| !c.is_whitespace()).collect();
+        let pending = line.get(5..7) == Some("7F") && line.get(9..11) == Some("78");
+        line.len() > 5 && line.bytes().all(|b| b.is_ascii_hexdigit()) && !pending
+    }).count()
+}
+
 pub(super) fn response_lines(buf: &[u8]) -> Vec<String> {
     // ATL0 leaves carriage returns between frames without line feeds.
     buf.split(|&b| b == b'>')
@@ -254,6 +294,7 @@ impl Elm327Transport {
             headers: HeaderState::default(),
             flow: FlowControl::default(),
             cut_replies: HashSet::new(),
+            combined: HashMap::new(),
             monitoring: false,
             line_buf: Vec::with_capacity(256),
             last_request: None,
@@ -334,6 +375,39 @@ impl Elm327Transport {
         Ok(response_lines(&buf))
     }
 
+    /// Send one request to the car. `None` means that no module gave a usable reply.
+    fn request(&mut self, cmd: &str) -> Result<Option<Vec<String>>, TransportError> {
+        // Bound diagnostic traffic even with a fast adapter and many enabled signals.
+        if let Some(last) = self.last_request {
+            thread::sleep(Duration::from_millis(6).saturating_sub(last.elapsed()));
+        }
+        self.last_request = Some(Instant::now());
+        let lines = self.send_command(cmd, Duration::ZERO)?;
+        // A module without data still gives a prompt or "NO DATA". An adapter that lost power sends
+        // nothing at all, while a USB port can stay open.
+        if self.unanswered >= MAX_UNANSWERED {
+            return Err(TransportError::Other(
+                "The adapter stopped responding. Check its connection to the car.".into(),
+            ));
+        }
+        if lines.is_empty() {
+            return Ok(None);
+        }
+        // After a restart, echo is on again and the replies have no address.
+        if lines.iter().any(|l| {
+            restarted(&l.to_ascii_uppercase()) || (!self.echoes && l.eq_ignore_ascii_case(cmd))
+        }) {
+            return Err(restart_error());
+        }
+        if lines.iter().any(|l| {
+            let u = l.to_ascii_uppercase();
+            ERROR_TOKENS.iter().any(|tok| u.contains(tok))
+        }) {
+            return Ok(None);
+        }
+        Ok(Some(lines))
+    }
+
     fn select_flow(&mut self, header: Option<&str>) -> Result<(), TransportError> {
         let mut flow = std::mem::take(&mut self.flow);
         let result = flow.select(header, |cmd| {
@@ -403,6 +477,7 @@ impl ObdTransport for Elm327Transport {
         self.headers = HeaderState::default();
         self.flow = FlowControl::default();
         self.cut_replies.clear();
+        self.combined.clear();
         self.monitoring = false;
         self.line_buf.clear();
         self.unanswered = 0;
@@ -501,35 +576,9 @@ impl ObdTransport for Elm327Transport {
             let physical = expected_frames != 1 && !matches!(tx.as_str(), "7DF" | "18DB33F1");
             self.select_flow(physical.then_some(tx.as_str()))?;
         }
-        // Bound diagnostic traffic even with a fast adapter and many enabled signals.
-        if let Some(last) = self.last_request {
-            thread::sleep(Duration::from_millis(6).saturating_sub(last.elapsed()));
-        }
-        self.last_request = Some(Instant::now());
-        let lines = self.send_command(&cmd, Duration::ZERO)?;
-        // A module without data still gives a prompt or "NO DATA". An adapter that lost power sends
-        // nothing at all, while a USB port can stay open.
-        if self.unanswered >= MAX_UNANSWERED {
-            return Err(TransportError::Other(
-                "The adapter stopped responding. Check its connection to the car.".into(),
-            ));
-        }
-        if lines.is_empty() {
+        let Some(lines) = self.request(&cmd)? else {
             return Ok(None);
-        }
-        // After a restart, echo is on again and the replies have no address.
-        if lines.iter().any(|l| {
-            restarted(&l.to_ascii_uppercase()) || (!self.echoes && l.eq_ignore_ascii_case(&cmd))
-        }) {
-            return Err(restart_error());
-        }
-        if lines.iter().any(|l| {
-            let u = l.to_ascii_uppercase();
-            ERROR_TOKENS.iter().any(|tok| u.contains(tok))
-        }) {
-            return Ok(None);
-        }
-
+        };
         if keep_flow && starts_long_reply(&lines, rx_header) {
             self.cut_replies.insert(request);
         }
@@ -540,6 +589,33 @@ impl ObdTransport for Elm327Transport {
         let data = parse_isotp_uds_response(&lines, rx_header, &id_clean, pos_sid);
         self.protocol_found |= data.is_some();
         Ok(data)
+    }
+
+    fn read_combined(
+        &mut self,
+        tx: &str,
+        reads: &[CombinedRead],
+    ) -> Result<Vec<Option<Vec<u8>>>, TransportError> {
+        policy::combined(tx, reads).map_err(TransportError::InvalidRequest)?;
+        let missing = vec![None; reads.len()];
+        if self.monitoring || !reads.iter().all(|r| self.headers.shared.contains(&r.rx)) {
+            return Ok(missing);
+        }
+        let ids: String = reads.iter().map(|r| r.id.as_str()).collect();
+        let known = self.combined.entry(ids.clone()).or_default();
+        if known.paused_until.is_some_and(|until| Instant::now() < until) {
+            return Ok(missing);
+        }
+        let count = known.frames.map(|n| format!("{n:X}")).unwrap_or_default();
+        self.set_headers(tx, "")?;
+        if let Some(long) = reads.iter().find(|r| r.expected_frames != 1) {
+            self.select_flow(Some(&long.tx))?;
+        }
+        let lines = self.request(&format!("22{ids}{count}"))?.unwrap_or_default();
+        let replies: Vec<_> = reads.iter().map(|r| parse_isotp_uds_response(&lines, &r.rx, &r.id, 0x62)).collect();
+        self.combined.entry(ids).or_default().update(
+            replies.iter().all(Option::is_some), counted_frames(&lines), Instant::now());
+        Ok(replies)
     }
 
     fn read_vin(&mut self) -> Result<Option<String>, TransportError> {
@@ -698,6 +774,28 @@ mod tests {
             }).unwrap();
         }
         assert_eq!(commands, ["ATSH712", "ATSH7E0", "ATSH714", "ATCRA77E", "ATSH712", "ATCRA77C"]);
+    }
+
+    #[test]
+    fn a_combined_request_learns_its_frames_and_pauses_when_the_car_stops_answering() {
+        let lines: Vec<String> = ["77C06621812005401", "77D100F621810000014", "77D217FFF7FFFFFFF18", "7E8037F2278",
+            "77D221200AAAAAAAAAA", "7E80462F44924"].map(String::from).to_vec();
+        assert_eq!(counted_frames(&lines), 5);
+        let value = |rx, id| parse_isotp_uds_response(&lines, rx, id, 0x62).unwrap();
+        assert_eq!(value("77C", "1812"), [0x00, 0x54, 0x01]);
+        assert_eq!(value("77D", "1810")[..3], [0x00, 0x00, 0x14]);
+        assert_eq!(value("7E8", "F449"), [0x24]);
+
+        let (mut state, now) = (Combined::default(), Instant::now());
+        state.update(true, 5, now);
+        for complete in [false, false, true] {
+            state.update(complete, 5, now);
+        }
+        assert_eq!(state, Combined { frames: Some(5), misses: 0, paused_until: None });
+        (0..3).for_each(|_| state.update(true, 4, now));
+        assert_eq!(state, Combined::default(), "learn a wrong number again without a pause");
+        (0..3).for_each(|_| state.update(false, 0, now));
+        assert_eq!(state.paused_until, Some(now + COMBINED_PAUSE));
     }
 
     #[test]

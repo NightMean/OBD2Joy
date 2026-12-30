@@ -18,8 +18,44 @@ pub struct VehicleProfile {
     pub identification: VehicleIdentification,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transport: Option<TransportConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combined_reads: Option<CombinedReads>,
     #[serde(default)]
     pub signals: BTreeMap<String, SignalDefinition>,
+}
+
+/// Inputs from different modules that one request can read, because all modules listen to `tx`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CombinedReads {
+    pub tx: String,
+    /// The signal IDs of each request, in the order of the request. A module answers in this order
+    /// and only its first value is used.
+    pub requests: Vec<Vec<String>>,
+}
+
+/// One value of a request that several modules answer. `tx` is the address of its own module.
+#[derive(Debug, Clone)]
+pub struct CombinedRead {
+    pub tx: String,
+    pub rx: String,
+    pub id: String,
+    pub expected_frames: u8,
+}
+
+impl CombinedRead {
+    /// `None` for a source that is not a UDS 22 read.
+    pub fn new(source: &SignalSource) -> Option<Self> {
+        match source {
+            SignalSource::Uds { tx, rx, service, id, expected_frames } if service == "22" => Some(Self {
+                tx: tx.to_ascii_uppercase(),
+                rx: rx.to_ascii_uppercase(),
+                id: id.to_ascii_uppercase(),
+                expected_frames: *expected_frames,
+            }),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

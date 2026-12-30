@@ -9,7 +9,7 @@ use crate::transport::elm327::Elm327Transport;
 use crate::transport::simulator::SimulatorTransport;
 use crate::transport::{ObdTransport, TransportError};
 use crate::vehicle::decoder::{decode_signal, DecodedValue};
-use crate::vehicle::schema::{SignalPriority, SignalSource, TransportMode, VehicleProfile};
+use crate::vehicle::schema::{CombinedRead, SignalPriority, SignalSource, TransportMode, VehicleProfile};
 use log::{debug, info, warn};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -99,6 +99,37 @@ fn read_shared(
     let reply = transport.read_uds(tx, rx, service, id, *expected_frames)?;
     replies.insert(key, reply.clone());
     Ok(reply)
+}
+
+/// Read the inputs that share a request first. An input without a reply gets its own read later in
+/// the same cycle.
+fn read_combined(
+    transport: &mut dyn ObdTransport,
+    replies: &mut Replies,
+    tx: &str,
+    reads: &[CombinedRead],
+) -> Result<(), TransportError> {
+    for (read, reply) in reads.iter().zip(transport.read_combined(tx, reads)?) {
+        if reply.is_some() {
+            let key = (read.tx.clone(), read.rx.clone(), "22".to_owned(), read.id.clone(), read.expected_frames);
+            replies.insert(key, reply);
+        }
+    }
+    Ok(())
+}
+
+/// The combined reads for the inputs that are on and that each cycle reads.
+fn combined_reads(profile: &VehicleProfile) -> Vec<(String, Vec<CombinedRead>)> {
+    let Some(combined) = &profile.combined_reads else { return Vec::new() };
+    combined.requests.iter()
+        .map(|names| names.iter()
+            .filter_map(|name| profile.signals.get(name))
+            .filter(|s| s.enabled && s.priority == SignalPriority::High)
+            .filter_map(|s| CombinedRead::new(&s.source))
+            .collect::<Vec<_>>())
+        .filter(|reads| !reads.is_empty())
+        .map(|reads| (combined.tx.clone(), reads))
+        .collect()
 }
 
 pub struct ControllerRuntime {
@@ -216,6 +247,7 @@ impl ControllerRuntime {
                 let controls = cfg.profile.signals.values().filter(|s| s.enabled).count();
                 let mut was_live = false;
                 let mut last_speed = Instant::now();
+                let combined = combined_reads(&cfg.profile);
                 let low_every = adapter_config.low_priority_every_n.max(1) as u64;
 
                 while !stop_clone.load(Ordering::Relaxed) {
@@ -259,9 +291,15 @@ impl ControllerRuntime {
                     } else {
                         let poll_low = cycle % low_every == 0;
                         let mut replies = Replies::new();
+                        for (tx, reads) in &combined {
+                            if let Err(e) = read_combined(transport.as_mut(), &mut replies, tx, reads) {
+                                read_error = Some(e.to_string());
+                                break;
+                            }
+                        }
 
                         for (sig_name, sig_def) in &cfg.profile.signals {
-                            if stop_clone.load(Ordering::Relaxed) {
+                            if stop_clone.load(Ordering::Relaxed) || read_error.is_some() {
                                 break;
                             }
                             if dry_run_clone.load(Ordering::Relaxed) {

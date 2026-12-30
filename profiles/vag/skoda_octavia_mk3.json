@@ -50,7 +50,41 @@
       { "tx": "714", "rx": "77E", "did": "F187", "prefix": "5E0", "label": "Instrument Cluster 0x17 (Octavia 5E)" }
     ]
   },
+  "combined_reads": {
+    "tx": "700",
+    "requests": [["brake", "steering_angle", "accelerator"], ["gear_selector"]]
+  },
   "signals": {
+    "accelerator": {
+      "label": "Accelerator Pedal",
+      "enabled": true,
+      "kind": "analog",
+      "priority": "high",
+      "source": {
+        "type": "uds",
+        "tx": "7E0",
+        "rx": "7E8",
+        "service": "22",
+        "id": "F449",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "numeric",
+        "byte_offset": 0,
+        "byte_length": 1,
+        "signed": false,
+        "endian": "big",
+        "scale": 0.39215686274509803,
+        "bias": 0.0
+      },
+      "range": {
+        "min": 15.0,
+        "max": 85.0,
+        "rest": 14.1,
+        "deadzone": 2.0,
+        "unit": "%"
+      }
+    },
     "central_lock": {
       "label": "Central lock",
       "enabled": true,

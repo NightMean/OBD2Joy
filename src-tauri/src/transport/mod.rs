@@ -5,7 +5,7 @@ mod trace;
 #[cfg(any(windows, test))]
 mod windows_open;
 
-use crate::vehicle::schema::TransportConfig;
+use crate::vehicle::schema::{CombinedRead, TransportConfig};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -53,6 +53,16 @@ pub trait ObdTransport: Send {
         id: &str,
         expected_frames: u8,
     ) -> Result<Option<Vec<u8>>, TransportError>;
+
+    /// Read values of several modules with one request to `tx`. Each `None` needs its own read.
+    /// It works only after `share_filter`.
+    fn read_combined(
+        &mut self,
+        _tx: &str,
+        reads: &[CombinedRead],
+    ) -> Result<Vec<Option<Vec<u8>>>, TransportError> {
+        Ok(vec![None; reads.len()])
+    }
 
     /// Read standard OBD-II Mode 09 PID 02 (17-character VIN) if supported.
     fn read_vin(&mut self) -> Result<Option<String>, TransportError>;

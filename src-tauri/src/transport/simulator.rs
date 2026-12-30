@@ -50,8 +50,8 @@ impl SimulatorTransport {
             return Some(vec![hi, lo, 0x01]);
         }
 
-        // OBD-II Accelerator Pedal (7E0 / 01 49): 14.1% idle -> 85% full
-        if tx == "7E0" && svc == "01" && id == "49" {
+        // OBD-II Accelerator Pedal (7E0 / 01 49, also 22 F449): 14.1% idle -> 85% full
+        if tx == "7E0" && matches!((svc.as_str(), id.as_str()), ("01", "49") | ("22", "F449")) {
             let wave = (t * 0.8).sin().max(0.0);
             let pct = 14.1 + wave * 70.9;
             let raw = ((pct / 100.0) * 255.0).round().clamp(0.0, 255.0) as u8;

@@ -1,6 +1,6 @@
 //! One read policy for the catalog checker, local profiles, Developer Tools and the serial boundary.
 use super::schema::{
-    SignalDecode, SignalKind, SignalSource, TransportConfig, TransportMode, VehicleProfile,
+    CombinedRead, SignalDecode, SignalKind, SignalSource, TransportConfig, TransportMode, VehicleProfile,
     SUPPORTED_SCHEMA_VERSION,
 };
 
@@ -86,6 +86,32 @@ pub fn read(tx: &str, rx: &str, service: &str, id: &str, frames: u8) -> Result<(
     };
     if !valid || frames > 15 {
         return Err("Expected OBD 01 (2-hex PID), service 21 (2-hex local ID), or UDS 22 (4-hex DID) with 0–15 frames.".into());
+    }
+    Ok(())
+}
+
+/// Allow one UDS 22 request with up to three values, which is the limit of a single CAN frame.
+/// `tx` can be an address that many modules listen to. Every module sees only a read.
+pub fn combined(tx: &str, reads: &[CombinedRead]) -> Result<(), String> {
+    if tx.len() != 3 || !(1..=3).contains(&reads.len()) {
+        return Err("Expected an 11-bit address and 1–3 inputs for each combined read.".into());
+    }
+    for r in reads {
+        read(tx, &r.rx, "22", &r.id, r.expected_frames)?;
+        read(&r.tx, &r.rx, "22", &r.id, r.expected_frames)?;
+        if identifies_car(&r.id.to_ascii_uppercase(), &[]) {
+            return Err(format!("A combined read cannot use {}, because it can identify the car.", r.id));
+        }
+    }
+    let mut modules: Vec<_> = reads.iter().map(|r| r.rx.to_ascii_uppercase()).collect();
+    modules.sort();
+    modules.dedup();
+    if modules.len() != reads.len() {
+        return Err("Each input of a combined read must come from a different module.".into());
+    }
+    // The adapter can acknowledge the long reply of one module only.
+    if reads.iter().filter(|r| r.expected_frames != 1).count() > 1 {
+        return Err("Only one input of a combined read can have a reply of more than one frame.".into());
     }
     Ok(())
 }
@@ -206,6 +232,23 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
                     fp.tx,
                     if expect_29 { 29 } else { 11 }
                 ));
+            }
+        }
+    }
+    if let Some(combined_reads) = &p.combined_reads {
+        for names in &combined_reads.requests {
+            let mut reads = Vec::new();
+            for name in names {
+                match p.signals.get(name).map(|s| CombinedRead::new(&s.source)) {
+                    Some(Some(read)) => reads.push(read),
+                    Some(None) => return Err(format!("{name}: a combined read needs a UDS 22 source.")),
+                    // The parent can define it. The loader checks the merged profile.
+                    None if p.extends.is_some() => {}
+                    None => return Err(format!("A combined read refers to an unknown input {name}.")),
+                }
+            }
+            if !reads.is_empty() || names.is_empty() {
+                combined(&combined_reads.tx, &reads)?;
             }
         }
     }
@@ -374,6 +417,30 @@ pub(crate) fn identifies_car(did: &str, payload: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_combined_read_stays_a_small_read_without_private_data() {
+        let read = |tx: &str, rx: &str, id: &str, expected_frames| CombinedRead {
+            tx: tx.into(), rx: rx.into(), id: id.into(), expected_frames,
+        };
+        let brake = read("713", "77D", "1810", 2);
+        let steering = read("712", "77C", "1812", 1);
+        let accelerator = read("7E0", "7E8", "F449", 1);
+        let gear = read("7E1", "7E9", "3809", 1);
+        assert!(combined("700", &[brake.clone(), steering.clone(), accelerator.clone()]).is_ok());
+        for (tx, reads) in [
+            ("7DF", vec![steering.clone()]),
+            ("123", vec![steering.clone()]),
+            ("700", vec![]),
+            ("700", vec![brake.clone(), steering.clone(), accelerator, gear]),
+            ("700", vec![steering.clone(), read("7E0", "7E8", "f190", 1)]),
+            ("700", vec![steering.clone(), read("712", "77C", "180B", 1)]),
+            ("700", vec![brake, read("712", "77C", "1812", 0)]),
+            ("700", vec![read("712", "77C", "1812\r", 1)]),
+        ] {
+            assert!(combined(tx, &reads).is_err(), "{tx} {reads:?}");
+        }
+    }
     #[test]
     fn only_bounded_diagnostic_reads_are_accepted() {
         for (tx, rx, service, id, frames) in [

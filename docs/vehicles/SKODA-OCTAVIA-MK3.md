@@ -27,6 +27,7 @@ See [Map and test controls](../CONTROLS.md) to assign a key or button to an inpu
 - **The controls still work in the car.** The light dial switches the real lights, the central lock button locks the doors, and the Auto Stop button changes the Start-Stop system.
 - **Central lock and Auto Stop stay on.** They act as on/off switches, so the assigned key or button is held until you press the car button again.
 - **Lights and fog lights:** Each position holds its assigned key or button. Leave Off unmapped to release it. The reading shows the position of the dial. It does not show high beam or whether a lamp is lit. Pull the dial out one or two steps for the fog lights.
+- **One request for steering and pedals:** The app asks for the steering wheel, accelerator and brake together, and for the gear selector separately. All control units of the car receive these read-only requests. If an answer is missing, the app asks that control unit again.
 - **Quick changes can be missed** on inputs that are checked every fifth cycle.
 - **Sequential shifting:** Map **Shift up (+)** and **Shift down (−)** on **Gear selector**.
 - **Brake and adapter:** The brake reading has more than one part. The adapter must support ISO-TP flow control with a custom address.

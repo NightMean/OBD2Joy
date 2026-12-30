@@ -120,6 +120,20 @@
         "passive_can_mask": { "type": "string", "pattern": "^([0-9A-Fa-f]{3}|[01][0-9A-Fa-f]{7})?$" }
       }
     },
+    "combined_reads": {
+      "type": "object",
+      "description": "Inputs from different modules that one UDS 22 request reads. Every module must listen to tx.",
+      "required": ["tx", "requests"],
+      "additionalProperties": false,
+      "properties": {
+        "tx": { "type": "string", "pattern": "^7[0-9A-Fa-f]{2}$" },
+        "requests": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "array", "minItems": 1, "maxItems": 3, "items": { "type": "string" } }
+        }
+      }
+    },
     "signals": {
       "type": "object",
       "additionalProperties": { "$ref": "#/$defs/signal" }
