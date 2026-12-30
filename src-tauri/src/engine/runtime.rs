@@ -341,7 +341,7 @@ impl ControllerRuntime {
                         }
                     } else if !has_input && last_input.elapsed() >= INPUT_GRACE {
                         output.stop();
-                        let message = "Game output stopped because no mapped inputs responded. Check the vehicle and controls, then enable it again.";
+                        let message = "Game output stopped because no control with a key or button answers. Check that the ignition is on, then enable it again.";
                         record(&app, LogLevel::Warn, "output", message);
                         output.error = Some(message.into());
                         dry_run_clone.store(true, Ordering::Relaxed);

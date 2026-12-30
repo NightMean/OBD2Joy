@@ -81,7 +81,7 @@ impl GameOutput {
 
     fn apply(&mut self, uses_pad: bool, uses_keyboard: bool, frame: &OutputFrame) -> Result<(), OutputError> {
         if !uses_pad && !uses_keyboard {
-            return Err(OutputError::InjectionFailed("Enable at least one control binding.".into()));
+            return Err(OutputError::InjectionFailed("Give at least one control a key or a controller button.".into()));
         }
         if !uses_pad {
             self.pad = None;

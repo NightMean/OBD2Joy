@@ -174,7 +174,7 @@ pub fn create_output_backend(
     enable_keyboard: bool,
 ) -> Result<Box<dyn OutputBackend>, OutputError> {
     if !enable_gamepad && !enable_keyboard {
-        return Err(OutputError::InjectionFailed("Enable at least one control binding.".into()));
+        return Err(OutputError::InjectionFailed("Give at least one control a key or a controller button.".into()));
     }
 
     #[cfg(target_os = "windows")]

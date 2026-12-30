@@ -14,9 +14,10 @@ export function previewIssue(
   if (!telemetry.connected) return "Waiting for the vehicle to reconnect.";
   const issue = outputIssue(preset ?? undefined, capabilities, prerequisites, profile);
   if (issue) return issue;
-  const mapped = profile && preset?.bindings.some(b => b.enabled && bindingAvailable(profile, b) &&
-    (Object.hasOwn(telemetry.signals, b.signal) || Object.hasOwn(telemetry.digital_signals, b.signal)));
-  return mapped ? null : "No mapped input is responding. Check the vehicle and controls.";
+  const used = preset?.bindings.filter(b => b.enabled && profile && bindingAvailable(profile, b)) ?? [];
+  if (!used.length) return "Give at least one control a key or a controller button.";
+  return used.some(b => Object.hasOwn(telemetry.signals, b.signal) || Object.hasOwn(telemetry.digital_signals, b.signal)) ? null
+    : "No control with a key or button answers. Check that the ignition is on, or choose a key for a control that moves.";
 }
 
 export function unsupportedKey(preset: BindingPreset, capabilities: PlatformCapabilities | null, profile?: VehicleProfile | null) {
