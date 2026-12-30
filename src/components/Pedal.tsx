@@ -58,7 +58,9 @@ function outlines(id: string, pressed: number) {
     [-12, -8, -4].map(toward => plate(0, toward)).join(""),
     plate(0, 0),
     plate(6, 1),
-    id === "accelerator" ? strip(-4, 4, -28, 28) : [-15, 0, 15].map(down => {
+    id === "accelerator" ? strip(-4, 4, -28, 28)
+      : id === "clutch" ? [-10, 10].map(down => strip(15 - halfWidth(down), halfWidth(down) - 15, down - 2.6, down + 2.6)).join("")
+      : [-15, 0, 15].map(down => {
       const end = halfWidth(down) - 15;
       return strip(-end, -5, down - 2.2, down + 2.2) + strip(5, end, down - 2.2, down + 2.2);
     }).join(""),

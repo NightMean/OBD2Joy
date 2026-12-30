@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Check, CloudDownload, Download, Info, MoreVertical, RotateCcw, Sliders, Trash2, Upload } from "lucide-react";
 import { api } from "../api";
 import { AddYourCar } from "../components/AddYourCar";
+import { ARROW_PAD, BLIND_SPOT, BRIGHTNESS, CRUISE_RESUME, CRUISE_SET, DIFFERENTIAL_LOCK, DISPLAY_RETURN, SCROLL_WHEEL } from "../components/ButtonIcons";
+import { AIR_DIRECTION } from "../components/ClimateIcons";
 import { ControlIcon } from "../components/ControlIcon";
+import { DRIVE_MODE } from "../components/DriveModeIcon";
 import { Dialog } from "../components/Dialog";
 import { Menu } from "../components/Menu";
 import { Toast, type Notice } from "../components/Toast";
@@ -32,8 +35,15 @@ const REQUIRED: [string, string][] = [
 ];
 const GROUPS: [string, RegExp][] = [
   [t.groups.car, /belt|park_sensor|parking_sensor/],
+  [t.groups.lights, BRIGHTNESS],
   [t.groups.lights, /light|fog|beam|blinker|turn_signal|indicator|hazard/],
-  [t.groups.driving, /steering|clutch|brake|accelerator|gear|paddle|shift|cruise|sport|drive_mode|traction|stability|esc|lane|rpm|speed/],
+  [t.groups.comfort, /steering\w*heat|heated_steering|(^|_)(fan|blower|ac)(_|$)|cooling/],
+  [t.groups.comfort, AIR_DIRECTION],
+  ...[ARROW_PAD, SCROLL_WHEEL, DISPLAY_RETURN].map((words): [string, RegExp] => [t.groups.comfort, words]),
+  [t.groups.comfort, /mirror|(^|_)(menu|source|play|pause)(_|$)/],
+  ...[DIFFERENTIAL_LOCK, BLIND_SPOT, CRUISE_RESUME, CRUISE_SET].map((words): [string, RegExp] => [t.groups.driving, words]),
+  [t.groups.driving, /steering|clutch|brake|accelerator|gear|paddle|shift|cruise|distance_?control|auto_?hold|traction|stability|esc|lane|rpm|speed/],
+  [t.groups.driving, DRIVE_MODE],
   [t.groups.comfort, /wiper|washer|heat|hvac|climate|recirc|condition|volume|mute|track|media|phone|call|voice|window|seat/],
 ];
 const ORDER = [t.groups.driving, t.groups.lights, t.groups.comfort, t.groups.car];

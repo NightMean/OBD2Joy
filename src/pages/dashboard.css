@@ -38,7 +38,7 @@
 .telltale.lit { opacity: 1; }
 .telltale.blink.lit { animation: blink .8s steps(1) infinite; }
 @keyframes blink { 50% { opacity: .15; } }
-.wiper-arm { transform-box: view-box; transform-origin: 30px 36px; transform: rotate(-58deg); }
+.wiper-arm { transform-box: view-box; transform-origin: 30px 35px; transform: rotate(-33deg); }
 .sound path { opacity: .6; }
 .sound.on path { animation: sound .7s ease-out infinite; }
 .sound.on path:nth-child(2) { animation-delay: .12s; }
@@ -162,7 +162,7 @@ button.cap.none:hover { color: var(--accent); }
 .pad-icon { flex: none; }
 .pad-icon text { font-family: var(--sans); font-weight: 700; fill: currentColor; text-anchor: middle; }
 /* The colors of the letters on an Xbox controller. A key that is chosen or in use has its own color. */
-.cap:not(.chosen, .used) .pad-a { color: #4ade80; }
+.press-a .pad-a, .cap:not(.chosen, .used) .pad-a { color: #4ade80; }
 .cap:not(.chosen, .used) .pad-b { color: #f87171; }
 .cap:not(.chosen, .used) .pad-x { color: #60a5fa; }
 .cap:not(.chosen, .used) .pad-y { color: #facc15; }

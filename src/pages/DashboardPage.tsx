@@ -49,8 +49,9 @@ function read(control: Control, profile: VehicleProfile, telemetry: TelemetrySna
       icon: { on: !!position && !/^(off|0|none|neutral)$/.test(position.id), position, positions: all },
     };
   }
-  const text = signal.kind === "rotary" ? "" : [Number(value.toFixed(1)), signal.range?.unit].join(" ").trim();
-  return { text, icon: { on: false } };
+  if (signal.kind === "rotary") return { text: "", icon: { on: false, count: value } };
+  const text = [Number(value.toFixed(1)), signal.range?.unit].join(" ").trim();
+  return { text, icon: { on: false, amount: signal.kind === "analog" && signal.range?.max ? { value, max: signal.range.max } : undefined } };
 }
 
 export function DashboardPage(props: Props) {
