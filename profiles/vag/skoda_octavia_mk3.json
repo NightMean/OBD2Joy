@@ -30,6 +30,11 @@
         "answer": "The light dial still switches the fog lights of the car. Each position has its own key."
       },
       {
+        "signal": "recirculation",
+        "question": "How do I press a key each time I use the recirculation button?",
+        "answer": "Set a key for Each change. The button switches between on and off in the car, and the air flap needs a moment to move."
+      },
+      {
         "signal": "front_washer",
         "question": "How does the front spray work in the game?",
         "answer": "Pull the wiper lever and hold it for about one second. It sprays water in the car, and the wipers also start."
@@ -81,7 +86,10 @@
       ["brake", "steering_angle", "accelerator"],
       ["gear_selector", "blinker_left", "blinker_right"],
       ["central_lock", "engine_auto_stop", "light_switch"],
-      ["high_beam", "wipers", "front_washer"]
+      ["high_beam", "wipers", "front_washer"],
+      ["recirculation", "driver_seat_heating", "passenger_seat_heating"],
+      ["climate_control"],
+      ["child_lock"]
     ]
   },
   "signals": {
@@ -217,6 +225,116 @@
           { "id": "front_fog", "label": "Front fog", "value": 1 },
           { "id": "rear_fog", "label": "Front + rear fog", "value": 16 }
         ]
+      }
+    },
+    "child_lock": {
+      "label": "Child lock",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "74A",
+        "rx": "7B4",
+        "service": "22",
+        "id": "1823",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 0,
+        "bit_mask": 1,
+        "active_low": false
+      }
+    },
+    "climate_control": {
+      "label": "Climate control",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "746",
+        "rx": "7B0",
+        "service": "22",
+        "id": "2619",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 0,
+        "bit_mask": 1,
+        "active_low": false
+      }
+    },
+    "driver_seat_heating": {
+      "label": "Driver seat heating",
+      "enabled": true,
+      "kind": "selector",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "746",
+        "rx": "7B0",
+        "service": "22",
+        "id": "2654",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "selector",
+        "byte_index": 0,
+        "bit_mask": 255,
+        "positions": [
+          { "id": "off", "label": "Off", "value": 0 },
+          { "id": "level_1", "label": "Level 1", "value": 18 },
+          { "id": "level_2", "label": "Level 2", "value": 36 },
+          { "id": "level_3", "label": "Level 3", "value": 54 }
+        ]
+      }
+    },
+    "passenger_seat_heating": {
+      "label": "Passenger seat heating",
+      "enabled": true,
+      "kind": "selector",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "746",
+        "rx": "7B0",
+        "service": "22",
+        "id": "2655",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "selector",
+        "byte_index": 0,
+        "bit_mask": 255,
+        "positions": [
+          { "id": "off", "label": "Off", "value": 0 },
+          { "id": "level_1", "label": "Level 1", "value": 18 },
+          { "id": "level_2", "label": "Level 2", "value": 36 },
+          { "id": "level_3", "label": "Level 3", "value": 54 }
+        ]
+      }
+    },
+    "recirculation": {
+      "label": "Air recirculation",
+      "enabled": true,
+      "kind": "digital",
+      "priority": "low",
+      "source": {
+        "type": "uds",
+        "tx": "746",
+        "rx": "7B0",
+        "service": "22",
+        "id": "261F",
+        "expected_frames": 1
+      },
+      "decode": {
+        "type": "bitmask",
+        "byte_index": 1,
+        "bit_mask": 64,
+        "active_low": true
       }
     },
     "front_washer": {

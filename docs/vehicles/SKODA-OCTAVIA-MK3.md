@@ -19,6 +19,10 @@ Tested on a 5E with the EA288 TDI engine, a DSG gearbox and a Vgate iCar Pro Blu
 | Fog lights | Off, Front fog, Front + rear fog | Every fifth cycle |
 | Wipers | On while the front wipers move | Every fifth cycle |
 | Front spray, Rear spray | On while the lever is held | Every fifth cycle |
+| Climate control | On while it runs | Every fifth cycle |
+| Air recirculation | On while the air flap is set to recirculation | Every fifth cycle |
+| Driver seat heating, Passenger seat heating | Off, Level 1, Level 2, Level 3 | Every fifth cycle |
+| Child lock | On when the button on the driver door is on | Every fifth cycle |
 | Central lock | On when the car is locked | Every fifth cycle |
 | Auto Stop | On when the amber light on the button is lit | Every fifth cycle |
 
@@ -30,11 +34,13 @@ See [Map and test controls](../CONTROLS.md) to assign a key or button to an inpu
 
 - **The controls still work in the car.** The light dial switches the real lights, the central lock button locks the doors, and the Auto Stop button changes the Start-Stop system.
 - **Central lock and Auto Stop stay on.** They act as on/off switches in the car. For the same key at each press of the button, set a key for **Each change**.
+- **Climate control, air recirculation, seat heating and child lock** also stay on until you press the button again. The app cannot read the temperature, AUTO or the rear window heating.
 - **Turn signals:** The app presses the key once when the lamps start to flash, and not at each flash. The hazard lights have their own key and do not press the keys for left and right. It needs up to one second to notice that the flashing stopped. The app reads the lamps from the control units of the two front doors, not the lever or the hazard button. If the car flashes both sides for another reason, the app can also show the hazard lights.
 - **Lights and fog lights:** Each position has its own key or button. The reading shows the position of the dial. It does not show whether a lamp is lit. Pull the dial out one or two steps for the fog lights.
 - **One request for steering and pedals:** The app asks for the steering wheel, accelerator and brake together, and for the gear selector and the turn signals together. All control units of the car receive these read-only requests. If an answer is missing, the app asks that control unit again.
 - **High beam:** It works when you push the lever away and when you pull it to flash.
 - **Wipers:** The reading comes from the front wipers and not from the lever, so it does not show the speed. At the interval position, each wipe counts as on. The rear wiper has no reading.
+- **Controls without a key** are checked less often while the game output is on, so their tiles can be a few seconds late. This keeps the steering fast.
 - **Quick changes can be missed** on inputs that are checked every fifth cycle, such as a short flash of the high beam or a short spray. Hold the lever for about one second.
 - **Sequential shifting:** Map **Shift up (+)** and **Shift down (−)** on **Gear selector**.
 - **Brake and adapter:** The brake reading has more than one part. The adapter must support ISO-TP flow control with a custom address.
