@@ -122,7 +122,9 @@ fn shown(cmd: &str, to: Option<&str>, reply: &[String]) -> String {
     let readable = |line: &String| is_hex(line) || (adapter && !line.split(|c: char| !c.is_ascii_hexdigit()).any(|part| part.len() > 4));
     if !lines.iter().all(readable) {
         "hidden, because the app cannot read it".into()
-    } else if !lines.is_empty() && is_private(cmd, to.filter(|_| !adapter), &lines) {
+    } else if adapter && lines.iter().any(|l| is_frame(l)) {
+        "hidden, because it contains data of the car".into()
+    } else if !adapter && !lines.is_empty() && is_private(cmd, to, &lines) {
         "hidden, because it can identify the car".into()
     } else {
         reply.join(" | ")
@@ -130,47 +132,43 @@ fn shown(cmd: &str, to: Option<&str>, reply: &[String]) -> String {
 }
 
 /// Replies come here in the raw form of the adapter, so join the parts of a long reply before the
-/// check. A reply with a lost or damaged part cannot be checked.
+/// check. A reply with a lost or damaged part cannot be checked. A late reply to an earlier request
+/// does not match the command, so its content is not known either.
 fn is_private(cmd: &str, to: Option<&str>, reply: &[String]) -> bool {
-    if cmd.starts_with("09") {
+    // Service 22 has an ID of two bytes, and the other services one byte. The number of frames can follow.
+    let id_end = if cmd.starts_with("22") { 6 } else { 4 };
+    let Some(Ok(request)) = cmd.get(..id_end).map(hex::decode) else { return true };
+    let (service, id) = (request[0], &request[1..]);
+    let did = if service == 0x22 { &cmd[2..6] } else { "" };
+    if service == 0x09 || policy::identifies_car(did, &[]) {
         return true;
     }
-    let did = if cmd.starts_with("22") { cmd.get(2..6).unwrap_or_default() } else { "" };
-    if policy::identifies_car(did, &[]) {
-        return true;
-    }
-    // 11-bit addresses have 3 digits and 29-bit addresses have 8. A reply has the same kind as the request.
-    let widths: &[usize] = match to.map(str::len) {
-        Some(3) => &[3],
-        Some(8) => &[8],
-        _ => &[3, 8],
-    };
-    let whole = |line: &String| !is_frame(line) || widths.iter().any(|w| line.len() > *w && (line.len() - w) % 2 == 0);
-    if !reply.iter().all(whole) {
-        return true;
-    }
-    widths.iter().any(|&address| {
-        let mut parts: BTreeMap<&str, (Vec<u8>, u8)> = BTreeMap::new();
-        for line in reply {
-            let (Some(id), Some(Ok(bytes))) = (line.get(..address), line.get(address..).map(hex::decode)) else { continue };
-            let Some(&kind) = bytes.first() else { continue };
-            let (data, next) = parts.entry(id).or_default();
-            match kind >> 4 {
-                0 => data.extend(&bytes[1..]),
-                1 => {
-                    data.extend(bytes.iter().skip(2));
-                    *next = 1;
-                }
-                2 if kind & 0x0F == *next => {
-                    data.extend(&bytes[1..]);
-                    *next = (*next + 1) & 0x0F;
-                }
-                2 => return true,
-                _ => {}
+    // A reply has the same kind of address as the request: 11 bits with 3 digits or 29 bits with 8.
+    let address = if to.is_some_and(|to| to.len() == 8) { 8 } else { 3 };
+    let mut parts: BTreeMap<&str, (Vec<u8>, Option<u8>)> = BTreeMap::new();
+    for line in reply.iter().filter(|line| is_frame(line)) {
+        let (Some(from), Some(Ok(bytes))) = (line.get(..address), line.get(address..).map(hex::decode)) else { return true };
+        let Some(&kind) = bytes.first() else { return true };
+        let (data, next) = parts.entry(from).or_default();
+        let (start, following) = match kind >> 4 {
+            0 => (1, None),
+            1 => (2, Some(1)),
+            2 if *next == Some(kind & 0x0F) => {
+                data.extend(&bytes[1..]);
+                *next = Some((kind + 1) & 0x0F);
+                continue;
             }
+            _ => return true,
+        };
+        let message = bytes.get(start..).unwrap_or_default();
+        let answers = message.first() == Some(&service.wrapping_add(0x40)) && message[1..].starts_with(id);
+        if !answers && message.first() != Some(&0x7F) {
+            return true;
         }
-        parts.values().any(|(data, _)| policy::identifies_car(did, data))
-    })
+        data.extend(message);
+        *next = following;
+    }
+    parts.values().any(|(data, _)| policy::identifies_car(did, data))
 }
 
 #[cfg(test)]
@@ -197,7 +195,13 @@ mod tests {
             ("0902", "7DF", &["7E8101449020154"]),
             ("0902", "7DF", &["SEARCHING...7E8101449020154"]),
             ("0902", "7DF", &["014", "0:490201544D42"]),
-            ("ATI", "7DF", &["7E8 10 14 49 02 01 54 4D 42<RX ERROR"]), // A late reply of the car.
+            // A late reply to an earlier request.
+            ("ATI", "7DF", &["7E8 10 14 49 02 01 54 4D 42<RX ERROR"]),
+            ("ATSH712", "776", &["77E0762F18C31323334", "OK"]),
+            ("ATCAF1", "712", &["3A05544D424A47374E45", "OK"]),
+            ("2218121", "712", &["77C0762F18C31323334"]),
+            ("2218121", "712", &["7E8101449020154"]),
+            ("2218121", "712", &["77C2031323334353637"]),
         ] {
             assert!(shown(cmd, Some(to), &lines(reply)).starts_with("hidden"), "{cmd} {reply:?}");
         }
@@ -205,6 +209,7 @@ mod tests {
             ("22F187", &["77C100E62F187355130", "77C2139303931343452", "77C22202000000000"][..]),
             ("2218121", &["77C056218120E1F01"]),
             ("2218121", &["2218121", "77C 05 62 18 12 0E 1F 01"]),
+            ("2218101", &["77C037F2278", "77C100C6218100008DE"]),
             ("0902", &["SEARCHING...", "UNABLE TO CONNECT"]),
             ("ATI", &["ELM327 v1.5"]),
             ("ATRV", &["12.4V"]),
