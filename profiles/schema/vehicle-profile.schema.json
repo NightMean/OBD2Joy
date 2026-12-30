@@ -214,7 +214,8 @@
                 "scale": { "type": "number", "default": 1.0 },
                 "bias": { "type": "number", "default": 0.0 },
                 "sign_byte_index": { "type": ["integer", "null"], "minimum": 0 },
-                "sign_negative_val": { "type": "integer", "minimum": 0, "maximum": 255, "default": 1 }
+                "sign_negative_val": { "type": "integer", "minimum": 0, "maximum": 255, "default": 1 },
+                "no_reading": { "type": ["integer", "null"], "description": "Optional raw value, before scale and bias, that the control unit sends while it has no reading. The app ignores it." }
               }
             },
             {

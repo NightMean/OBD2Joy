@@ -22,6 +22,7 @@ pub fn decode_signal(payload: &[u8], spec: &SignalDecode) -> Option<DecodedValue
             bias,
             sign_byte_index,
             sign_negative_val,
+            no_reading,
         } => {
             if *byte_length == 0 || *byte_length > 4 {
                 return None;
@@ -32,6 +33,9 @@ pub fn decode_signal(payload: &[u8], spec: &SignalDecode) -> Option<DecodedValue
             }
             let slice = &payload[*byte_offset..end];
             let raw_i64 = decode_int(slice, *endian, *signed, *bit_shift, *bit_length)?;
+            if *no_reading == Some(raw_i64) {
+                return None;
+            }
             let mut val = (raw_i64 as f64) * (*scale) + (*bias);
             if let Some(sign_idx) = sign_byte_index {
                 if payload.get(*sign_idx)? == sign_negative_val {
@@ -133,6 +137,7 @@ mod tests {
             bias: 0.0,
             sign_byte_index: None,
             sign_negative_val: 1,
+            no_reading: None,
         };
         // The third byte is outside the angle field.
         let left = decode_signal(&[0x03, 0x9F, 0x01], &spec).unwrap();
@@ -155,6 +160,7 @@ mod tests {
             bias: 0.0,
             sign_byte_index: None,
             sign_negative_val: 1,
+            no_reading: None,
         };
         // Verified MQB ABS 1810 pressed: [00, 08, DE] -> 22.70 bar
         let pressed = decode_signal(&[0x00, 0x08, 0xDE], &brake_spec).unwrap();
@@ -171,6 +177,7 @@ mod tests {
             bias: 0.0,
             sign_byte_index: None,
             sign_negative_val: 1,
+            no_reading: None,
         };
         // Verified MQB 01 49 idle: 0x24 = 36 -> ~14.1176%
         let idle = decode_signal(&[0x24], &accel_spec).unwrap();
@@ -191,6 +198,7 @@ mod tests {
             bias: 0.0,
             sign_byte_index: None,
             sign_negative_val: 1,
+            no_reading: None,
         };
         assert_eq!(decode_signal(&[0xAF, 0xFF], &toyota_steer), Some(DecodedValue::Analog(-1.5)));
         assert_eq!(decode_signal(&[0xF7, 0xFF], &toyota_steer), Some(DecodedValue::Analog(2047.0 * 1.5)));
@@ -208,6 +216,7 @@ mod tests {
             bias: 0.0,
             sign_byte_index: None,
             sign_negative_val: 1,
+            no_reading: None,
         };
         assert_eq!(decode_signal(&[0x12, 0x3F], &upper_12), Some(DecodedValue::Analog(0x123 as f64)));
 
@@ -223,6 +232,7 @@ mod tests {
             bias: 0.0,
             sign_byte_index: None,
             sign_negative_val: 1,
+            no_reading: None,
         };
         // -10 in 14-bit two's complement = 0x3FF6; shifted << 2 with low bits 0b11 = 0xFFDB -> LE [0xDB, 0xFF]
         assert!(matches!(
@@ -242,6 +252,7 @@ mod tests {
             bias: 0.0,
             sign_byte_index: None,
             sign_negative_val: 1,
+            no_reading: None,
         };
         assert_eq!(
             decode_signal(&[0x80, 0x00, 0x00, 0x00], &i32_min),
@@ -260,6 +271,7 @@ mod tests {
             bias: 0.0,
             sign_byte_index: None,
             sign_negative_val: 1,
+            no_reading: None,
         };
         assert_eq!(decode_signal(&[0xFF, 0xFF], &invalid), None);
     }
@@ -277,6 +289,7 @@ mod tests {
             bias: 0.0,
             sign_byte_index: Some(1),
             sign_negative_val: 1,
+            no_reading: None,
         };
         assert_eq!(decode_signal(&[30, 1], &spec), Some(DecodedValue::Analog(-30.0)));
         assert_eq!(decode_signal(&[30], &spec), None);

@@ -78,6 +78,7 @@ export interface SignalDefinition {
         endian: "big" | "little";
         scale: number;
         bias: number;
+        no_reading?: number | null;
       }
     | { type: "selector"; byte_index: number; byte_length?: 1 | 2; bit_mask: number; positions: SelectorPosition[] }
     | { type: "bitmask"; byte_index: number; bit_mask: number; active_low: boolean }

@@ -271,6 +271,7 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
                     bit_shift,
                     bit_length,
                     signed,
+                    no_reading,
                     ..
                 },
             ) => {
@@ -286,6 +287,13 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
                 if !ok {
                     return Err(format!(
                         "{name}: invalid bit window (bit_shift={bit_shift}, bit_length={bit_length:?}) for {total_bits}-bit numeric field."
+                    ));
+                }
+                let width = bit_length.unwrap_or(total_bits);
+                let (low, high) = if *signed { (-(1i64 << (width - 1)), (1i64 << (width - 1)) - 1) } else { (0, (1i64 << width) - 1) };
+                if let Some(raw) = no_reading.filter(|raw| !(low..=high).contains(raw)) {
+                    return Err(format!(
+                        "{name}: no_reading is {raw}, but the field can only hold {low} to {high}."
                     ));
                 }
             }
@@ -412,13 +420,16 @@ mod tests {
             "../../../profiles/vag/mqb_base.json"
         ))
         .unwrap();
-        for (byte_length, bit_shift, bit_length, signed, expect_ok) in [
-            (2, 0, Some(12), true, true),
-            (2, 4, Some(12), false, true),
-            (2, 5, Some(12), false, false),
-            (2, 2, None, false, false),
-            (1, 0, Some(1), true, false),
-            (1, 0, Some(1), false, true),
+        for (byte_length, bit_shift, bit_length, signed, no_reading, expect_ok) in [
+            (2, 0, Some(12), true, None, true),
+            (2, 4, Some(12), false, None, true),
+            (2, 5, Some(12), false, None, false),
+            (2, 2, None, false, None, false),
+            (1, 0, Some(1), true, None, false),
+            (1, 0, Some(1), false, None, true),
+            (2, 0, None, true, Some(0x7FFF), true),
+            // A signed field never holds this value, so the app would use the wrong reading.
+            (2, 0, None, true, Some(0xFFFF), false),
         ] {
             let mut p = base.clone();
             let sig = p.signals.get_mut("accelerator").unwrap();
@@ -433,6 +444,7 @@ mod tests {
                 bias: 0.0,
                 sign_byte_index: None,
                 sign_negative_val: 1,
+                no_reading,
             };
             assert_eq!(profile(&p).is_ok(), expect_ok);
         }

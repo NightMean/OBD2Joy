@@ -163,7 +163,7 @@ fn recorded_samples_match_the_resolved_profiles() {
                     Some(DecodedValue::Digital(value)) => expected.as_bool() == Some(value),
                     Some(DecodedValue::Selector(value)) => expected.as_u64() == Some(value.into()),
                     Some(DecodedValue::RotaryRaw(value)) => expected.as_u64() == Some(value.into()),
-                    None => false,
+                    None => expected.is_null(),
                 };
                 assert!(matches, "{id} {key}: expected {expected}, got {reading:?}");
             }

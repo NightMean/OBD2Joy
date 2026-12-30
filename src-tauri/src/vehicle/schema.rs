@@ -268,6 +268,9 @@ pub enum SignalDecode {
         sign_byte_index: Option<usize>,
         #[serde(default = "default_sign_neg")]
         sign_negative_val: u8,
+        /// The raw value that a control unit sends while it has no reading yet.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        no_reading: Option<i64>,
     },
     Bitmask {
         byte_index: usize,
