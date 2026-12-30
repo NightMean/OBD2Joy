@@ -39,7 +39,12 @@ export function useAppUpdate(): AppUpdate {
     try {
       if (update) {
         setStatus(settings.installing);
-        await update.download();
+        try {
+          await update.download();
+        } catch (e) {
+          console.error("App update download failed", e);
+          return setStatus(settings.downloadFailed);
+        }
         // The Windows installer ends this process at once. Release game output first.
         await api.stopSession();
         await update.install();

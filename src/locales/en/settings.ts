@@ -12,6 +12,7 @@ export const settings = {
   available: (version: string) => `Version ${version} is available.`,
   install: "Install and restart",
   installing: "Installing the update…",
+  downloadFailed: "The update did not download, and the app did not change. Check your internet connection or try again later.",
   installFailed: "The update is not complete. Restart the app and check the version before you try again.",
   checkOnOpen: "Check when the app opens",
 

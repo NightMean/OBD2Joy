@@ -468,6 +468,16 @@ fn update(
     Ok(report)
 }
 
+const NO_CONNECTION: &str = "The app could not reach GitHub. Check your internet connection and try again, or import a car from a file.";
+
+/// With an HTTP status, GitHub answered. Then the internet connection is not the cause.
+fn download_error(error: reqwest::Error) -> String {
+    match error.status() {
+        Some(status) => format!("GitHub did not send the car profiles. Try again later, or import a car from a file. ({status})"),
+        None => NO_CONNECTION.into(),
+    }
+}
+
 pub fn sync_profiles_from_github(bundled: &Path, data: &Path) -> Result<ProfileSyncReport, String> {
     let base = format!(
         "https://raw.githubusercontent.com/{DEFAULT_GITHUB_REPO}/{DEFAULT_GITHUB_BRANCH}/profiles"
@@ -483,18 +493,19 @@ pub fn sync_profiles_from_github(bundled: &Path, data: &Path) -> Result<ProfileS
             return Err("Update timed out. Try again later.".to_owned());
         }
         let response=client.get(format!("{base}/{path}")).send().and_then(|r|r.error_for_status())
-            .map_err(|_|"Cannot reach the public vehicle catalog. Check your connection or import a JSON file.".to_owned())?;
+            .map_err(download_error)?;
         let mut text = String::new();
         response
             .take(MAX_FILE as u64 + 1)
             .read_to_string(&mut text)
-            .map_err(|e| e.to_string())?;
+            .map_err(|_| NO_CONNECTION.to_owned())?;
         if text.len() > MAX_FILE {
             return Err("Catalog download exceeds the size limit.".to_owned());
         }
         Ok(text)
     };
-    let manifest = serde_json::from_str(&fetch("index.json")?).map_err(|e| e.to_string())?;
+    let manifest = serde_json::from_str(&fetch("index.json")?)
+        .map_err(|e| format!("The list of car profiles on GitHub is not readable. Try again later. ({e})"))?;
     update(bundled, data, manifest, fetch)
 }
 
