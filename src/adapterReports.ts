@@ -9,6 +9,6 @@ export const adapterReports: readonly AdapterReport[] = [
   {
     model: "Vgate iCar Pro Bluetooth 5.0",
     connection: "bluetooth",
-    rateHz: "3.4–4.0",
+    rateHz: "5.6–7.6",
   },
 ];

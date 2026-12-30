@@ -77,7 +77,7 @@ Get the installer from the [latest release](https://github.com/NightMean/OBD2Joy
 
 | Adapter | Connection | Reported update rate |
 | --- | --- | --- |
-| Vgate iCar Pro Bluetooth 5.0 | Bluetooth (SPP) | 3.4–4.0 Hz on Windows |
+| Vgate iCar Pro Bluetooth 5.0 | Bluetooth (SPP) | 5.6–7.6 Hz on Windows |
 
 These adapters were tested with steering, accelerator and brake enabled. Other ELM327 or STN adapters with a serial port can work too.
 
