@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { pedalLimits, pedalRange, readable, STEERING_LIMITS, steeringLimit, travel, type Calibration, type Range } from "../calibration";
+import { pedalLimits, pedalRange, readable, STEERING_LIMITS, steeringLimits, travel, type Calibration, type Range, type Sides } from "../calibration";
 import { controlsOf, followsTravel, type Control } from "../controls";
 import { calibration as t } from "../locales/en/calibration";
+import { dashboard } from "../locales/en/dashboard";
+import { Toggle } from "./Toggle";
 import type { BindingPreset, TelemetrySnapshot, VehicleProfile } from "../types";
 
 export type CalibrationTarget = "wheel" | "pedals";
 
 interface Props {
   profile: VehicleProfile;
-  signals: Record<string, number>;
+  /** Undefined without the car. The user can then only type the values. */
+  signals: Record<string, number> | undefined;
   saved: Calibration | undefined;
   onSave: (calibration: Calibration | undefined) => void;
   onClose: () => void;
@@ -40,48 +43,88 @@ function NumberField({ label, value, typed, onType, decimals, invalid, described
     onBlur={() => { if (!edited.current) onType(before.current); else if (!typed) onType(undefined); }}/>;
 }
 
+type Side = keyof Sides;
+
 /** Shows the farthest angle so far, because a driver cannot hold the wheel and click. A typed angle replaces it. */
 function CalibrateWheel({ profile, layout, signals, saved, onSave, onClose }: Props & { layout: BindingPreset }) {
-  const angle = signals.steering_angle;
+  const angle = signals?.steering_angle;
+  const limitsOf = (calibration: Calibration | undefined) => steeringLimits(layout, profile.signals.steering_angle, calibration?.steering_angle);
   const [base, setBase] = useState(saved);
-  const [farthest, setFarthest] = useState<number>();
-  const [typed, setTyped] = useState<string>();
+  const [split, setSplit] = useState(() => { const { left, right } = limitsOf(saved); return left !== right; });
+  const [farthest, setFarthest] = useState<Partial<Sides>>({});
+  const [typed, setTyped] = useState<Partial<Record<Side, string>>>({});
+  // The bar must not become shorter when the wheel turns back.
+  const [reach, setReach] = useState(0);
   // The wheel can be turned already. The angle counts only after the driver moves the wheel.
-  const start = useRef<number>(undefined);
+  const start = useRef<number>(undefined), moved = useRef(false);
   useEffect(() => {
     if (angle === undefined) return;
     start.current ??= angle;
-    const moved = Math.abs(angle - start.current) >= STEERING_LIMITS.min;
-    setFarthest(previous => previous === undefined && !moved ? undefined : Math.max(previous ?? 0, Math.round(Math.abs(angle))));
+    setReach(previous => Math.max(previous, Math.abs(angle)));
+    const { min } = STEERING_LIMITS, turned = Math.round(Math.abs(angle));
+    moved.current ||= Math.abs(angle - start.current) >= min;
+    if (!moved.current || turned < min) return;
+    const side: Side = angle < 0 ? "left" : "right";
+    setFarthest(previous => turned > (previous[side] ?? 0) ? { ...previous, [side]: turned } : previous);
   }, [angle]);
 
-  const { min, max } = STEERING_LIMITS;
-  const current = Math.round(steeringLimit(layout, profile.signals.steering_angle, base?.steering_angle));
-  const limit = typed === undefined ? farthest ?? current : Number(typed);
-  const usable = inside(limit, STEERING_LIMITS);
+  const { min, max } = STEERING_LIMITS, now = limitsOf(base);
+  const seen = split ? farthest : { right: Math.max(farthest.left ?? 0, farthest.right ?? 0) || undefined };
+  const current = split ? now : { left: 0, right: Math.max(now.left, now.right) };
+  // One angle for both sides uses the field of the right side.
+  const sides: Side[] = split ? ["left", "right"] : ["right"];
+  const shown = (side: Side) => Math.round(seen[side] ?? current[side]);
+  const limit = (side: Side) => typed[side] === undefined ? shown(side) : Number(typed[side]);
+  const usable = sides.every(side => inside(limit(side), STEERING_LIMITS));
+  const right = limit("right"), left = split ? limit("left") : right;
+  const top = Math.max(reach, now.left, now.right, usable ? left : 0, usable ? right : 0);
+  const place = (reading: number) => 50 + reading / top * 50;
+  const turned = angle ?? 0;
+  const changed = sides.some(side => typed[side] !== undefined || seen[side] !== undefined) || (!split && now.left !== now.right);
+  // Angles that the user did not change keep their source, for example the default of the car.
+  const result = changed ? { ...base, steering_angle: { min: -left, max: right } } : base;
+  const restart = (next: Calibration | undefined) => {
+    setBase(next);
+    setTyped({});
+    setFarthest({});
+    start.current = angle;
+    moved.current = false;
+  };
+
   return <form className="calibrate right" role="dialog" aria-label={t.wheelTitle} onSubmit={e => {
     e.preventDefault();
     if (!usable) return;
-    // An angle that the user did not change keeps its source, for example the default of the car.
-    onSave(typed === undefined && farthest === undefined ? base : { ...base, steering_angle: { min: -limit, max: limit } });
+    onSave(result);
     onClose();
   }}>
     <h2>{t.wheelTitle}</h2>
-    <p>{t.wheelText}</p>
-    <div className="calibrate-angle">
-      <NumberField label={t.angle} value={String(farthest ?? current)} typed={typed} onType={setTyped} invalid={!usable} describedBy="calibrate-limits"/>
-      <span>°</span>
+    <p>{signals ? t.wheelText : t.wheelTyped}</p>
+    <div className="calibrate-angles">
+      {sides.map(side => <div key={side}>
+        {split && <span>{t[side]}</span>}
+        <div className="calibrate-angle">
+          <NumberField label={split ? t.sideAngle(t[side]) : t.angle} value={String(shown(side))} typed={typed[side]} invalid={!inside(limit(side), STEERING_LIMITS)}
+            describedBy="calibrate-limits" onType={next => setTyped(previous => ({ ...previous, [side]: next }))}/>
+          <span>°</span>
+        </div>
+      </div>)}
     </div>
-    <p id="calibrate-limits" className={usable ? "muted" : "key-issue"}>{t.limits(min, max)}</p>
+    <div className="calibrate-bar centered">
+      <i style={{ left: `${Math.min(50, place(turned))}%`, width: `${Math.abs(place(turned) - 50)}%` }}/>
+      {usable && <><u style={{ left: `${place(-left)}%` }}/><u style={{ left: `${place(right)}%` }}/></>}
+    </div>
+    <p id="calibrate-limits" className={usable ? "muted" : "key-issue"}>{!usable ? t.enter(min, max, "°")
+      : angle === undefined ? "" : `${Math.round(Math.min(1, Math.abs(angle) / (angle < 0 ? left : right)) * 100)}%, ${dashboard.degrees(angle)}`}</p>
+    {/* Both sides start with the angle that is in the window now. */}
+    <label className="calibrate-split">{t.split}<Toggle label={t.split} on={split} onChange={on => { restart(usable ? result : base); setSplit(on); }}/></label>
     <div className="calibrate-actions">
       <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
       <button type="button" className="btn" onClick={() => {
-        setBase(orNone(without(saved, ["steering_angle"])));
-        setTyped(undefined);
-        setFarthest(undefined);
-        start.current = angle;
+        const next = orNone(without(saved, ["steering_angle"])), { left, right } = limitsOf(next);
+        restart(next);
+        setSplit(left !== right);
       }}>{t.reset}</button>
-      <button type="submit" className="btn btn-primary" disabled={!usable}>{t.useAngle}</button>
+      <button type="submit" className="btn btn-primary" disabled={!usable}>{t.save}</button>
     </div>
   </form>;
 }
@@ -96,7 +139,7 @@ function CalibratePedals({ profile, signals, saved, pedals, onSave, onClose }: P
   useEffect(() => setSeen(previous => {
     const next = { ...previous };
     for (const id of ids.split(",")) {
-      const value = signals[id];
+      const value = signals?.[id];
       if (value === undefined) continue;
       const range = next[id] ?? { min: value, max: value };
       next[id] = { min: Math.min(range.min, value), max: Math.max(range.max, value) };
@@ -126,9 +169,9 @@ function CalibratePedals({ profile, signals, saved, pedals, onSave, onClose }: P
     onClose();
   }}>
     <h2>{t.pedalsTitle}</h2>
-    <p>{t.pedalsText}</p>
+    <p>{signals ? t.pedalsText : t.pedalsTyped}</p>
     {rows.map(({ pedal, signal, text, shown, full, limits, usable, range }) => {
-      const value = signals[pedal.id], min = signal.range?.min ?? 0, unit = signal.range?.unit;
+      const value = signals?.[pedal.id], min = signal.range?.min ?? 0, unit = signal.range?.unit;
       const used = range ?? base?.[pedal.id];
       const top = Math.max(signal.range?.max ?? 100, seen[pedal.id]?.max ?? 0, usable ? full : 0);
       const place = (reading: number) => `${Math.max(0, Math.min(1, (reading - min) / (top - min))) * 100}%`;
@@ -169,11 +212,11 @@ interface WindowProps {
 }
 
 export function CalibrationWindow({ target, profile, layout, telemetry, saved, onSave, onClose }: WindowProps) {
-  const open = !!target && telemetry.connected && !telemetry.live;
-  // Output can start, or the car can disconnect, while the window is open.
+  const open = !!target && !telemetry.live;
+  // Output can start while the window is open.
   useEffect(() => { if (target && !open) onClose(); }, [target, open, onClose]);
   if (!open) return null;
-  const props = { profile, signals: telemetry.signals, saved, onSave, onClose };
+  const props = { profile, signals: telemetry.connected ? telemetry.signals : undefined, saved, onSave, onClose };
   return target === "wheel" ? <CalibrateWheel {...props} layout={layout}/>
     : <CalibratePedals {...props} pedals={controlsOf(profile).filter(c => c.kind === "pedal" && followsTravel(profile, layout, c))}/>;
 }

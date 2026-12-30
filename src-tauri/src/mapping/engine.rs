@@ -152,7 +152,14 @@ impl MappingEngine {
                             .unwrap_or(0.0)
                             .max(0.0);
                         let v = if base > 0.0 { (v - base).max(0.0) } else { v };
-                        let norm = map_bipolar(v, max_abs - base, dz, rule.invert, rule.curve);
+                        // The left side can have its own angle. A layout with only one angle uses it for both.
+                        let left = rule
+                            .min_override
+                            .or_else(|| range.and_then(|r| r.min).filter(|_| rule.max_override.is_none()))
+                            .filter(|min| *min < 0.0)
+                            .map_or(max_abs, f64::abs);
+                        let full = if v < 0.0 { left } else { max_abs - base };
+                        let norm = map_bipolar(v, full, dz, rule.invert, rule.curve);
                         if let BindingTarget::GamepadAxis { axis } = rule.target {
                             apply_bipolar_axis(&mut frame, axis, norm);
                         }
@@ -406,6 +413,24 @@ mod tests {
         assert!(frame.left_stick_x < -15000, "expected negative left stick X");
         assert!(frame.keyboard_keys.contains("KeyW"));
         assert!(!frame.keyboard_keys.contains("KeyS"));
+    }
+
+    #[test]
+    fn steering_uses_the_angle_of_each_side() {
+        let profile = load_octavia();
+        let mut preset = load_preset("controller");
+        preset.bindings.retain(|r| r.signal == "steering_angle");
+        // The dead zone is 2 degrees. A layout with only one angle uses it for both sides.
+        for (min, max, half_left, half_right) in [(Some(-60.0), Some(120.0), -31.0, 61.0), (None, Some(90.0), -46.0, 46.0)] {
+            preset.bindings[0].min_override = min;
+            preset.bindings[0].max_override = max;
+            let mut engine = MappingEngine::new(preset.clone());
+            for (angle, expected) in [(half_left, -0.5), (half_right, 0.5)] {
+                let vals = BTreeMap::from([("steering_angle".into(), DecodedValue::Analog(angle))]);
+                let stick = f64::from(engine.evaluate(&vals, &profile, Instant::now()).left_stick_x) / 32767.0;
+                assert!((stick - expected).abs() < 0.001, "{min:?} {max:?} {angle}: {stick}");
+            }
+        }
     }
 
     #[test]

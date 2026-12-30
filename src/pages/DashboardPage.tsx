@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { positions } from "../bindings";
-import { fullPress, steeringLimit, travel, type Calibration } from "../calibration";
+import { fullPress, steeringLimits, travel, type Calibration } from "../calibration";
 import { CalibrationWindow, type CalibrationTarget } from "../components/Calibrate";
 import { ControlIcon, type IconState } from "../components/ControlIcon";
 import { GearGate } from "../components/GearGate";
@@ -97,8 +97,8 @@ export function DashboardPage(props: Props) {
 
   const sides = steering ? partsOf(profile, steering, layout) : [];
   const angle = telemetry.signals.steering_angle;
-  const limit = steering && steeringLimit(layout, profile.signals.steering_angle, calibration?.steering_angle);
-  const turned = steering && angle !== undefined ? travel(profile.signals.steering_angle, angle, undefined, limit) : 0;
+  const limits = steering && steeringLimits(layout, profile.signals.steering_angle, calibration?.steering_angle);
+  const turned = steering && angle !== undefined ? travel(profile.signals.steering_angle, angle, undefined, angle < 0 ? limits!.left : limits!.right) : 0;
   const horn = others.find(c => /horn/.test(c.id) && profile.signals[c.id].kind === "digital");
   const blinkers = others.find(c => /blinker|turn_signal|indicator/.test(c.id));
   const arrows = blinkers && read(blinkers, profile, telemetry).icon;
@@ -134,7 +134,7 @@ export function DashboardPage(props: Props) {
         <div className="reading">
           <strong>{angle === undefined ? "–" : `${Math.round(Math.abs(turned) * 100)}%`}</strong>
           <span>{angle === undefined ? t.noReading : dashboard.degrees(angle)}</span>
-          {followsTravel(profile, layout, steering) && <span>{dashboard.fullAt(`${Math.round(limit!)}°`)}</span>}
+          {followsTravel(profile, layout, steering) && <span>{dashboard.fullAt(dashboard.sides(limits!.left, limits!.right))}</span>}
           <div>{partCaps(steering, sides.length > 1)}</div>
         </div>
       </div>}

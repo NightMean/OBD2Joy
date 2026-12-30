@@ -1,10 +1,11 @@
 import type { MouseEvent, ReactNode } from "react";
-import { Ruler } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { effectiveDeadzone, effectiveThreshold, bindingAvailable } from "../bindings";
-import { calibrated, fullPress, steeringLimit, type Calibration } from "../calibration";
+import { calibrated, fullPress, steeringLimits, type Calibration } from "../calibration";
 import { currentPosition, isAxisRule, isSent, isSideTrigger, partsOf, rulesFor, sharedWith, type Control, type Part } from "../controls";
 import { targetLabel } from "../keyLabels";
 import { calibration as calibrationText } from "../locales/en/calibration";
+import { dashboard } from "../locales/en/dashboard";
 import { controls as t } from "../locales/en/controls";
 import { span } from "../response";
 import type { BindingPreset, BindingRule, TelemetrySnapshot, VehicleProfile } from "../types";
@@ -24,7 +25,7 @@ interface Props {
   openKey: string | undefined;
   onKey: (part: Part, index: number, anchor: HTMLElement) => void;
   onChange: (layout: BindingPreset) => void;
-  onCalibrate?: () => void;
+  onCalibrate: () => void;
 }
 
 function Row({ name, hint, children }: { name: string; hint?: string; children: ReactNode }) {
@@ -90,21 +91,25 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
   // The two triggers of the steering share their settings.
   const axes = rules.filter(isAxisRule), axis = axes.at(0), keys = rules.filter(r => !isAxisRule(r));
   const saved = calibration?.[control.id];
-  const base = span(axis ? inUse(axis) : { ...(keys[0] ?? {}), min_override: saved?.min, max_override: saved?.max } as BindingRule, signal);
-  const unit = unitOf(signal.range?.unit), length = base.full - base.rest;
+  const range = axis ? inUse(axis) : { min_override: saved?.min, max_override: saved?.max };
+  const base = span(range, signal), limits = steering && steeringLimits(layout, signal, saved);
+  const unit = unitOf(signal.range?.unit), length = Math.min(base.full, span(range, signal, -1).full) - base.rest;
   const curve = axis?.curve ?? 1;
-  // Both sides of the steering use the same angle.
+  // The keys for both sides of the steering use the same angle.
   const groups = base.centered ? (keys.length ? [keys] : []) : keys.map(rule => [rule]);
   const reading = telemetry.connected ? telemetry.signals[control.id] : undefined;
-  const calibrate = onCalibrate && <button type="button" className="btn btn-sm" onClick={onCalibrate}><Ruler size={15}/>{calibrationText.open}</button>;
+  /** The value opens the calibration window. */
+  const editable = (value: string) => <button type="button" className="btn btn-sm" aria-label={`${calibrationText.open}: ${value}`} title={calibrationText.open}
+    disabled={telemetry.live} onClick={onCalibrate}>{value}<Pencil size={15}/></button>;
+  const whyNot = telemetry.live ? calibrationText.stopFirst : undefined;
 
   return <section className="card control-editor">
     {heading}
     {parts.length > 1 ? parts.map(part => <Row key={part.key} name={part.label}>{caps(part)}</Row>) : <Row name={t.sends}>{caps(parts[0])}</Row>}
     {axis && <>
-      {steering
-        ? <Row name={t.fullSteering}><strong>{Math.round(steeringLimit(layout, signal, saved))}°</strong>{calibrate}</Row>
-        : control.kind === "pedal" && <Row name={t.fullPress}><strong>{fullPress(signal, saved)}</strong>{calibrate}</Row>}
+      {limits
+        ? <Row name={t.fullSteering} hint={whyNot}>{editable(dashboard.sides(limits.left, limits.right))}</Row>
+        : control.kind === "pedal" && <Row name={t.fullPress} hint={whyNot}>{editable(fullPress(signal, saved))}</Row>}
       <Row name={t.deadzone} hint={t.deadzoneHint}>
         <Stepper label={t.deadzone} unit={unit} step={0.5} min={0} max={Math.round(length / 2)} value={effectiveDeadzone(axis, signal)}
           onChange={deadzone => patch(axes, () => ({ deadzone }))}/>

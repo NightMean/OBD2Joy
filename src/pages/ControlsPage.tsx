@@ -39,7 +39,6 @@ export function ControlsPage(props: Props) {
 
   if (!layout) return <div className="card muted">{t.loading}</div>;
   const control = controls.find(c => c.id === selected) ?? controls[0];
-  const canCalibrate = telemetry.connected && !telemetry.live;
   const calibrate = (c: Control) => { close(); onCalibrating(c.kind === "steering" ? "wheel" : "pedals"); };
   const keyIssue = unsupportedKey(layout, capabilities, profile);
   const unused = profile ? layout.bindings.filter(r => r.enabled && !bindingAvailable(profile, r)).length : 0;
@@ -68,7 +67,7 @@ export function ControlsPage(props: Props) {
         ? <ControlEditor key={control.id} control={control} controls={controls} profile={profile} layout={layout} telemetry={telemetry}
             calibration={calibration} openKey={request && `${request.part} ${request.index}`} onChange={layouts.change}
             onKey={(part, index, anchor) => { onCalibrating(undefined); setRequest({ control, part: part.key, index, anchor }); }}
-            onCalibrate={canCalibrate && control.kind !== "other" ? () => calibrate(control) : undefined}/>
+            onCalibrate={() => calibrate(control)}/>
         : <section className="card control-editor no-car">
             <h2>{t.noCar}</h2><p className="muted">{t.noCarText}</p>
             <div className="row">
@@ -78,7 +77,7 @@ export function ControlsPage(props: Props) {
           </section>}
       {request && profile && <KeyPopup key={`${request.part} ${request.index}`} request={request} profile={profile} controls={controls} layout={layout}
         telemetry={telemetry} capabilities={capabilities} onChange={layouts.change} onCapture={onCapture} onClose={close}
-        onCalibrate={canCalibrate ? calibrate : undefined}/>}
+        onCalibrate={calibrate}/>}
       {profile && <CalibrationWindow target={calibrating} profile={profile} layout={layout} telemetry={telemetry} saved={calibration}
         onSave={onCalibrate} onClose={() => onCalibrating(undefined)}/>}
     </div>

@@ -1,3 +1,4 @@
+import { span } from "./response";
 import type { BindingPreset, BindingRule, SignalDefinition } from "./types";
 
 export interface Range { min: number; max: number }
@@ -31,10 +32,14 @@ export function calibrated(preset: BindingPreset, calibration: Calibration | und
   }) };
 }
 
+export interface Sides { left: number; right: number }
+
 /** The angle to each side that gives full steering now. */
-export function steeringLimit(preset: BindingPreset | undefined, signal: SignalDefinition, saved: Range | undefined) {
-  const rule = preset?.bindings.find(b => b.enabled && b.signal === "steering_angle" && isAxis(b));
-  return Math.abs(saved?.max ?? rule?.max_override ?? signal.range?.max ?? 180);
+export function steeringLimits(preset: BindingPreset | undefined, signal: SignalDefinition, saved: Range | undefined): Sides {
+  const rule = saved ? { min_override: saved.min, max_override: saved.max }
+    : preset?.bindings.find(b => b.enabled && b.signal === "steering_angle" && isAxis(b)) ?? {};
+  const ranged = signal.range ? signal : { ...signal, range: { min: -180, max: 180 } };
+  return { left: span(rule, ranged, -1).full, right: span(rule, ranged, 1).full };
 }
 
 /** The number that the user sees and edits. A small number, for example a voltage, needs a decimal. */
