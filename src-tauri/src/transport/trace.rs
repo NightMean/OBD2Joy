@@ -39,9 +39,10 @@ impl Trace {
             Some(to) if !cmd.starts_with("AT") => format!("{to} {cmd}"),
             _ => cmd.to_owned(),
         };
+        let shown = shown(cmd, to, reply);
         // A reply with data changes all the time. Only a change between data and an error is news.
-        let data = reply.iter().any(|l| l.len() > 4 && l.bytes().all(|b| b.is_ascii_hexdigit()));
-        let outcome = if data { String::new() } else { reply.join(" | ") };
+        let data = reply.iter().any(|l| is_frame(&compact(l)));
+        let outcome = if data { String::new() } else { shown.clone() };
         if self.commands.len() >= MAX_COMMANDS {
             self.commands.clear();
         }
@@ -55,13 +56,6 @@ impl Trace {
         if !first && seen.outcome == outcome && now.duration_since(seen.logged) < REPEAT {
             return None;
         }
-        let shown = if reply.is_empty() {
-            "no reply".into()
-        } else if data && is_private(cmd, reply) {
-            "hidden, because it can identify the car".into()
-        } else {
-            reply.join(" | ")
-        };
         let mut text = format!("{name} -> {shown}, {} ms", took.as_millis());
         if seen.count > 1 {
             text += &format!(" ({} times, {} to {} ms)", seen.count, seen.fastest.as_millis(), seen.slowest.as_millis());
@@ -91,9 +85,53 @@ impl Trace {
     }
 }
 
-/// People post logs in public. Replies come here in the raw form of the adapter, so join the parts
-/// of a long reply before the check. A reply with a lost part cannot be checked.
-fn is_private(cmd: &str, reply: &[String]) -> bool {
+/// Some adapters ignore the command to leave out the spaces.
+fn compact(line: &str) -> String {
+    line.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_uppercase()
+}
+
+fn is_hex(line: &str) -> bool {
+    line.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn is_frame(line: &str) -> bool {
+    line.len() > 4 && is_hex(line)
+}
+
+/// A text of the adapter itself, without data from the car. The whole line must match, because
+/// some adapters put data on the same line.
+fn is_status(line: &str) -> bool {
+    let text: String = line.chars().filter(|c| !matches!(c, '.' | ':' | '<' | '!')).collect();
+    matches!(
+        text.as_str(),
+        "OK" | "?" | "NODATA" | "SEARCHING" | "STOPPED" | "UNABLETOCONNECT" | "BUSINIT" | "BUSINITOK" | "BUSINITERROR"
+            | "BUSERROR" | "BUSBUSY" | "CANERROR" | "DATAERROR" | "RXERROR" | "FBERROR" | "BUFFERFULL" | "LVRESET" | "LPALERT"
+            | "ACTALERT"
+    ) || (text.len() == 5 && text.starts_with("ERR") && text[3..].bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// What the log shows of a reply. People post logs in public, so a reply that the app cannot check
+/// stays hidden.
+fn shown(cmd: &str, to: Option<&str>, reply: &[String]) -> String {
+    if reply.is_empty() {
+        return "no reply".into();
+    }
+    let lines: Vec<String> = reply.iter().map(|l| compact(l)).filter(|l| !is_status(l) && l != cmd).collect();
+    let adapter = cmd.starts_with("AT");
+    // The adapter also answers with free text, such as its version or the voltage.
+    let readable = |line: &String| is_hex(line) || (adapter && !line.split(|c: char| !c.is_ascii_hexdigit()).any(|part| part.len() > 4));
+    if !lines.iter().all(readable) {
+        "hidden, because the app cannot read it".into()
+    } else if !lines.is_empty() && is_private(cmd, to.filter(|_| !adapter), &lines) {
+        "hidden, because it can identify the car".into()
+    } else {
+        reply.join(" | ")
+    }
+}
+
+/// Replies come here in the raw form of the adapter, so join the parts of a long reply before the
+/// check. A reply with a lost or damaged part cannot be checked.
+fn is_private(cmd: &str, to: Option<&str>, reply: &[String]) -> bool {
     if cmd.starts_with("09") {
         return true;
     }
@@ -101,8 +139,17 @@ fn is_private(cmd: &str, reply: &[String]) -> bool {
     if policy::identifies_car(did, &[]) {
         return true;
     }
-    // 11-bit addresses have 3 digits and 29-bit addresses have 8.
-    [3, 8].into_iter().any(|address| {
+    // 11-bit addresses have 3 digits and 29-bit addresses have 8. A reply has the same kind as the request.
+    let widths: &[usize] = match to.map(str::len) {
+        Some(3) => &[3],
+        Some(8) => &[8],
+        _ => &[3, 8],
+    };
+    let whole = |line: &String| !is_frame(line) || widths.iter().any(|w| line.len() > *w && (line.len() - w) % 2 == 0);
+    if !reply.iter().all(whole) {
+        return true;
+    }
+    widths.iter().any(|&address| {
         let mut parts: BTreeMap<&str, (Vec<u8>, u8)> = BTreeMap::new();
         for line in reply {
             let (Some(id), Some(Ok(bytes))) = (line.get(..address), line.get(address..).map(hex::decode)) else { continue };
@@ -138,13 +185,32 @@ mod tests {
     fn hides_replies_that_identify_the_car() {
         // The VIN TMBJG7NE0F0000001 in a data identifier that is not known to contain it.
         let vin = ["77E101462060001544D", "77E21424A47374E4530", "77E224630303030303031"];
-        assert!(is_private("220600", &lines(&vin)));
-        assert!(is_private("220600", &lines(&[vin[0], vin[2]])), "a lost part hides the reply");
-        assert!(is_private("22F1901", &lines(&["77E100E62F190544D42"])));
-        assert!(is_private("0902", &lines(&["7E8101449020154"])));
-        assert!(is_private("220600", &lines(&["18DAF110101462060001544D", "18DAF11021424A47374E4530", "18DAF110224630303030303031"])));
-        assert!(!is_private("22F187", &lines(&["77C100E62F187355130", "77C2139303931343452", "77C22202000000000"])));
-        assert!(!is_private("2218121", &lines(&["77C056218120E1F01"])));
+        let long = ["18DAF110101462060001544D", "18DAF11021424A47374E4530", "18DAF110224630303030303031"];
+        for (cmd, to, reply) in [
+            ("220600", "776", &vin[..]),
+            ("220600", "776", &[vin[0], vin[2]]), // A part is lost.
+            ("220600", "776", &["77E1014620600015", "77E21424A47374E4530"]), // A digit is lost.
+            ("220600", "776", &["77E 10 14 62 06 00 01 54 4D", "77E 21 42 4A 47 37 4E 45 30", "77E 22 46 30 30 30 30 30 30 31"]),
+            ("220600", "18DA10F1", &long),
+            ("22F1901", "776", &["77E100E62F190544D42"]),
+            ("22F1901", "776", &["77E100E62F190544D42<DATA ERROR"]),
+            ("0902", "7DF", &["7E8101449020154"]),
+            ("0902", "7DF", &["SEARCHING...7E8101449020154"]),
+            ("0902", "7DF", &["014", "0:490201544D42"]),
+            ("ATI", "7DF", &["7E8 10 14 49 02 01 54 4D 42<RX ERROR"]), // A late reply of the car.
+        ] {
+            assert!(shown(cmd, Some(to), &lines(reply)).starts_with("hidden"), "{cmd} {reply:?}");
+        }
+        for (cmd, reply) in [
+            ("22F187", &["77C100E62F187355130", "77C2139303931343452", "77C22202000000000"][..]),
+            ("2218121", &["77C056218120E1F01"]),
+            ("2218121", &["2218121", "77C 05 62 18 12 0E 1F 01"]),
+            ("0902", &["SEARCHING...", "UNABLE TO CONNECT"]),
+            ("ATI", &["ELM327 v1.5"]),
+            ("ATRV", &["12.4V"]),
+        ] {
+            assert_eq!(shown(cmd, Some("712"), &lines(reply)), reply.join(" | "));
+        }
     }
 
     #[test]
