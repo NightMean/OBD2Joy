@@ -45,6 +45,8 @@ export const controls = {
 
   loading: "Loading layouts…",
   use: "Use this control",
+  turnedOff: "Turned off",
+  turnOn: "Turn on",
   sends: "Sends",
   secondKey: (name: string) => `${name}, second key`,
   usedTwice: "Another control uses the same key",

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
 import { Ruler, Trash2 } from "lucide-react";
 import { targetKey, useCapture } from "../capture";
-import { assign, isAxisRule, isSent, mappedTo, onlyFor, partsOf, rulesFor, sharedWith, steerWithKeys, steerWithStick, type Control, type Part } from "../controls";
+import { assign, isAxisRule, isSent, mappedTo, onlyFor, partsOf, rulesFor, sharedWith, steerWithKeys, steerWithStick, turnOn, type Control, type Part } from "../controls";
 import { BUTTON_LABELS, keyLabel, targetLabel, targetTitle } from "../keyLabels";
 import { calibration as calibrationText } from "../locales/en/calibration";
 import { controls as t } from "../locales/en/controls";
@@ -117,7 +117,7 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
       setTip({ text, top: key.top - 6, left: Math.max(popup.left + 110, Math.min(popup.right - 110, key.left + key.width / 2)) });
     };
     const hide = () => setTip(undefined);
-    return <button key={targetKey(target)} type="button" className={`cap${current ? " chosen" : text ? " used" : ""}${current && shared.length ? " twice" : ""}`}
+    return <button key={targetKey(target)} type="button" className={`cap${current ? (rule.enabled ? " chosen" : " unused") : text ? " used" : ""}${current && shared.length ? " twice" : ""}`}
       aria-pressed={current} aria-description={text} onClick={() => choose(target)}
       onMouseEnter={showTip} onMouseLeave={hide} onFocus={showTip} onBlur={hide}>{label}</button>;
   };
@@ -157,10 +157,11 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
           <div className="key-group">
             {list && !steering && <span>{t.keyFor(part.label)}</span>}
             <div className={`key-now${shared.length ? " twice" : ""}`} role="status">
-              {rule ? <><kbd className={`cap chosen${shared.length ? " twice" : ""}`}>{targetLabel(rule.target)}</kbd>
-                <p>{rule.target.type === "keyboard_key" ? t.keyboard : t.controller}{shared.length > 0 && <em>{t.alsoUsedBy(shared)}</em>}</p></>
+              {rule ? <><kbd className={`cap ${rule.enabled ? "chosen" : "unused"}${shared.length ? " twice" : ""}`}>{targetLabel(rule.target)}</kbd>
+                <p>{rule.target.type === "keyboard_key" ? t.keyboard : t.controller}{shared.length > 0 && <em>{t.alsoUsedBy(shared)}</em>}{!rule.enabled && <em>{t.turnedOff}</em>}</p></>
                 : <p>{t.nothingChosen}</p>}
             </div>
+            {rule && !rule.enabled && <button type="button" className="btn btn-sm" onClick={() => finish(turnOn(layout, control))}>{t.turnOn}</button>}
             {rule && shared.length > 0 && <button type="button" className="btn btn-sm" onClick={() => finish(onlyFor(profile, control, layout, rule.target))}>
               {t.removeFrom(shared)}</button>}
           </div>

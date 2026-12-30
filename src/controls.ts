@@ -186,6 +186,10 @@ export function onlyFor(profile: VehicleProfile, own: Control, layout: BindingPr
   return { ...layout, bindings: layout.bindings.filter(r => !others.includes(r)) };
 }
 
+/** Uses all keys of a control again. */
+export const turnOn = (layout: BindingPreset, control: Control): BindingPreset =>
+  ({ ...layout, bindings: layout.bindings.map(r => control.signals.includes(r.signal) ? { ...r, enabled: true } : r) });
+
 /** Whether a stick or a trigger follows the full travel of the control. Keys use no calibration. */
 export const followsTravel = (profile: VehicleProfile, layout: BindingPreset, control: Control) =>
   layout.bindings.some(r => r.enabled && r.signal === control.id && isAxisRule(r) && bindingAvailable(profile, r));
