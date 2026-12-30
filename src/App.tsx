@@ -11,6 +11,7 @@ import { frame } from "./locales/en/frame";
 import { connection } from "./locales/en/connection";
 import { HelpPage } from "./pages/HelpPage";
 import { Rail, type Page } from "./components/Rail";
+import { SlideAlert } from "./components/SlideAlert";
 import { TopBar } from "./components/TopBar";
 import { DashboardPage } from "./pages/DashboardPage";
 import type { CalibrationTarget } from "./components/Calibrate";
@@ -373,11 +374,11 @@ export default function App() {
 
         <main className={`page-scroll${(tab === "dashboard" && telemetry.running) || ["controls", "vehicles", "settings", "logs", "help"].includes(tab) ? " wide" : ""}`}>
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
-          {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
+          <SlideAlert tone="err" text={telemetry.running ? telemetry.error : null}/>
           {layouts.saveFailed && <div role="alert" className="alert err">{layoutText.saveFailed(layouts.saveFailed)}
             <button type="button" className="btn btn-sm" onClick={layouts.retrySave}>{layoutText.retry}</button>
           </div>}
-          {blocked && <div role="status" className="alert warn">{blocked}</div>}
+          <SlideAlert tone="warn" text={blocked}/>
           {tab === "dashboard" && (telemetry.running && activeProfile && activePreset
             ? <DashboardPage profile={activeProfile} layout={activePreset} telemetry={telemetry} capabilities={capabilities}
                 calibration={calibration} calibrating={calibrating} onCalibrating={setCalibrating} onCalibrate={handleCalibrate}

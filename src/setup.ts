@@ -17,7 +17,7 @@ export function previewIssue(
   const used = preset?.bindings.filter(b => b.enabled && profile && bindingAvailable(profile, b)) ?? [];
   if (!used.length) return "Give at least one control a key or a controller button.";
   return used.some(b => Object.hasOwn(telemetry.signals, b.signal) || Object.hasOwn(telemetry.digital_signals, b.signal)) ? null
-    : "No control with a key or button answers. Check that the ignition is on, or choose a key for a control that moves.";
+    : "No reading from the car. Check that the ignition is on.";
 }
 
 export function unsupportedKey(preset: BindingPreset, capabilities: PlatformCapabilities | null, profile?: VehicleProfile | null) {

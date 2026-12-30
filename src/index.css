@@ -226,10 +226,11 @@ code {
   padding: 22px 24px 28px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  --page-gap: 18px;
+  gap: var(--page-gap);
 }
 
-.page-scroll.wide { padding: 16px 20px; gap: 14px; }
+.page-scroll.wide { padding: 16px 20px; --page-gap: 14px; }
 
 /* Flat intentional panels (less card-soup) */
 .card {
@@ -524,6 +525,20 @@ select:disabled {
   border-color: rgba(239, 68, 68, 0.45);
   color: #fca5a5;
 }
+
+/* A closed message takes no space. The margin removes the gap that the page adds after it. */
+.slide-alert {
+  flex: none;
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-bottom: calc(-1 * var(--page-gap));
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 350ms ease-in-out, margin-bottom 350ms ease-in-out, opacity 350ms ease-in-out, visibility 350ms;
+}
+.slide-alert.open { grid-template-rows: 1fr; margin-bottom: 0; opacity: 1; visibility: visible; }
+.slide-alert > div { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .slide-alert { transition: none; } }
 
 .toggle {
   display: inline-flex;
