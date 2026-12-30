@@ -145,6 +145,9 @@ button.cap.none:hover { color: var(--accent); }
 .key-tabs button[aria-pressed="true"] { background: rgb(255 255 255 / 12%); color: var(--text); }
 /* Fixed, so that the edge of the window does not cut it. */
 .key-tip { position: fixed; z-index: 1; width: max-content; max-width: 220px; padding: 6px 10px; border: 1px solid #b45309; border-radius: 7px; background: #16171c; color: #fde68a; font-size: 13px; font-weight: 600; line-height: 1.35; text-align: center; transform: translate(-50%, -100%); pointer-events: none; box-shadow: 0 6px 18px rgb(0 0 0 / 60%); }
+.key-heading { line-height: 1.35; font-size: 13px; }
+.key-heading b { display: block; font-weight: 600; }
+.key-heading span { color: var(--muted); font-size: 12px; }
 .key-record { height: 46px; border: 1px dashed #5a5f6e; border-radius: 8px; background: var(--bg); color: var(--muted); font: 600 14px var(--sans); cursor: pointer; }
 .key-record span { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .key-record:hover:enabled { border-color: var(--accent); color: var(--text); }

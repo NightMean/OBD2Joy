@@ -2,9 +2,9 @@ import { controls } from "./locales/en/controls";
 import type { BindingTarget, GamepadAxis, GamepadButton } from "./types";
 
 const AXIS_LABELS: Record<GamepadAxis, [string, string]> = {
-  left_stick_x: ["Left stick", "L stick"],
+  left_stick_x: ["Left stick ↔", "L stick ↔"],
   left_stick_y: ["Left stick ↕", "L stick ↕"],
-  right_stick_x: ["Right stick", "R stick"],
+  right_stick_x: ["Right stick ↔", "R stick ↔"],
   right_stick_y: ["Right stick ↕", "R stick ↕"],
   left_trigger: ["Left trigger", "LT"],
   right_trigger: ["Right trigger", "RT"],
