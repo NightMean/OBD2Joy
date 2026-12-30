@@ -27,7 +27,7 @@
       {
         "signal": "fog_lights",
         "question": "How do the fog light positions work in the game?",
-        "answer": "The light dial still switches the fog lights of the car. Each position holds its own key. Leave Off without a key to release it."
+        "answer": "The light dial still switches the fog lights of the car. Each position has its own key."
       },
       {
         "signal": "gear_selector",
@@ -37,7 +37,7 @@
       {
         "signal": "light_switch",
         "question": "What does the light switch control in the game?",
-        "answer": "The dial still switches the lights of the car. Each position holds its own key. Leave Off without a key to release it."
+        "answer": "The dial still switches the lights of the car. Each position has its own key."
       }
     ]
   },

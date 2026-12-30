@@ -36,9 +36,9 @@ pub struct BindingRule {
     pub hysteresis: Option<f64>,
     #[serde(default)]
     pub pulse_ms: Option<u64>,
-    /// Press the key only when its state starts, and do not hold it.
+    /// Hold the key while its state lasts. Without this, a state presses its key briefly when it starts.
     #[serde(default)]
-    pub brief: bool,
+    pub hold: bool,
 }
 
 fn default_true() -> bool {

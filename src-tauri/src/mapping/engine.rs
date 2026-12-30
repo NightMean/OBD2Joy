@@ -214,7 +214,7 @@ impl MappingEngine {
                         BindingMode::DigitalHold => (state == 1) != rule.invert,
                         _ => true,
                     };
-                    let pressed = if rule.brief || rule.mode == BindingMode::OnChange {
+                    let pressed = if !rule.hold || rule.mode == BindingMode::OnChange {
                         let before = self.last_state.insert(rule.id.clone(), (state, now));
                         let changed = before.is_some_and(|(old, seen)| old != state && now.duration_since(seen) <= SHORT_GAP);
                         if changed && active {
@@ -561,9 +561,9 @@ mod tests {
         profile.signals.insert("gear".into(), shifter);
         let preset = serde_json::from_str(
             r#"{"id":"test","name":"Test","bindings":[
-            {"id":"one","signal":"gear","mode":"selector_hold","position":"first",
+            {"id":"one","signal":"gear","mode":"selector_hold","hold":true,"position":"first",
              "target":{"type":"keyboard_key","key":"Digit1"}},
-            {"id":"two","signal":"gear","mode":"selector_hold","position":"second",
+            {"id":"two","signal":"gear","mode":"selector_hold","hold":true,"position":"second",
              "target":{"type":"gamepad_button","button":"b"}}
         ]}"#,
         )
@@ -594,9 +594,9 @@ mod tests {
         let profile = load_octavia();
         let mut engine = MappingEngine::new(serde_json::from_str(
             r#"{"id":"test","name":"Lights","bindings":[
-            {"id":"park","signal":"light_switch","mode":"selector_hold","position":"parking_lights",
+            {"id":"park","signal":"light_switch","mode":"selector_hold","hold":true,"position":"parking_lights",
              "target":{"type":"keyboard_key","key":"KeyL"}},
-            {"id":"dip","signal":"light_switch","mode":"selector_hold","position":"dipped_headlights",
+            {"id":"dip","signal":"light_switch","mode":"selector_hold","hold":true,"position":"dipped_headlights",
              "target":{"type":"gamepad_button","button":"b"}}
         ]}"#,
         ).unwrap());
@@ -655,8 +655,8 @@ mod tests {
             r#"{"id":"test","name":"Short","bindings":[
             {"id":"lock","signal":"central_lock","mode":"on_change","target":{"type":"keyboard_key","key":"KeyF"}},
             {"id":"lights","signal":"light_switch","mode":"on_change","target":{"type":"keyboard_key","key":"KeyL"}},
-            {"id":"open","signal":"central_lock","mode":"digital_hold","invert":true,"brief":true,"target":{"type":"keyboard_key","key":"KeyO"}},
-            {"id":"dip","signal":"light_switch","mode":"selector_hold","position":"dipped_headlights","brief":true,"target":{"type":"keyboard_key","key":"KeyD"}}
+            {"id":"open","signal":"central_lock","mode":"digital_hold","invert":true,"target":{"type":"keyboard_key","key":"KeyO"}},
+            {"id":"dip","signal":"light_switch","mode":"selector_hold","position":"dipped_headlights","target":{"type":"keyboard_key","key":"KeyD"}}
         ]}"#,
         ).unwrap());
         let start = Instant::now();

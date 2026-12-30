@@ -20,8 +20,8 @@ A pedal can send two keys at the same time, for example a trigger and a key. Set
 The app saves each change immediately. The mark **Another control uses the same key** shows a key that is used twice.
 
 - **Steering and pedals** can follow a controller stick or trigger, or press keys. A controller gives gradual movement. A stick covers both directions of the steering. With triggers, one is for the left side and one for the right side. A key is only on or off, and **Pressed from** sets the point where it is pressed.
-- **A switch, a dial or a gear lever** has one key for each state or position, for example **Locked** and **Open**. The key is held until the state changes. Leave a state empty if it needs no key. The game must support a key for each state.
-  - **Press briefly instead of holding** presses the key only when the state starts. Use it if the game has different keys for two states, for example to lock and to unlock.
+- **A switch, a dial or a gear lever** has one key for each state or position, for example **Locked** and **Open**. The key is pressed briefly when the state starts. Leave a state empty if it needs no key. The game must support a key for each state.
+  - **Hold the key while the state lasts** keeps the key pressed until the state changes. Use it if the game needs that, for example for a gear lever where a released key means neutral.
   - **Each change** presses one key briefly for every new state. Use it if one key in the game switches something on and off, or goes to the next position. A fast turn over more than one position can count as one change.
 
 The [page of your car](VEHICLES.md) and the text below a control explain special behavior, for example a button that also locks the doors.

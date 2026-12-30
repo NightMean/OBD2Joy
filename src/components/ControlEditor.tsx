@@ -2,7 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { effectiveDeadzone, effectiveThreshold, bindingAvailable } from "../bindings";
 import { calibrated, fullPress, steeringLimits, type Calibration } from "../calibration";
-import { currentPosition, isAxisRule, isSent, isSideTrigger, hasStateKeys, partsOf, pressBriefly, pressesBriefly, rulesFor, sharedWith, type Control, type Part } from "../controls";
+import { currentPosition, isAxisRule, isSent, isSideTrigger, hasStateKeys, holdKeys, holdsKeys, partsOf, rulesFor, sharedWith, type Control, type Part } from "../controls";
 import { targetLabel } from "../keyLabels";
 import { calibration as calibrationText } from "../locales/en/calibration";
 import { dashboard } from "../locales/en/dashboard";
@@ -59,7 +59,7 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
   const sendRows = () => {
     const [part] = parts, [first, ...more] = rulesFor(layout, part);
     return <>
-      <Row name={t.sends}>{cap(part, 0, first)}</Row>
+      <Row name={t.mapped}>{cap(part, 0, first)}</Row>
       {first && !steering && (more.length ? more : [undefined]).map((rule, i) => <Row key={i} name={t.second}>{cap(part, i + 1, rule)}</Row>)}
     </>;
   };
@@ -75,7 +75,7 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
   </>;
 
   if (!analog) {
-    const brief = pressesBriefly(layout, control), rotary = signal.kind === "rotary";
+    const hold = holdsKeys(layout, control), rotary = signal.kind === "rotary";
     const isNow = (part: Part) => part.position ? part.position === currentPosition(profile, telemetry, part.signal)?.id
       : part.invert !== undefined && telemetry.digital_signals[part.signal] === !part.invert;
     return <section className="card control-editor">
@@ -83,9 +83,9 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
       <ul className="part-list">{parts.map(part => <li key={part.key} className={isNow(part) ? "now" : undefined}>
         <span>{part.label}</span><div>{ownCaps(part)}</div>
       </li>)}</ul>
-      <p className="muted">{rotary ? t.eachStep : brief ? t.pressState : t.holdState}</p>
-      {!rotary && <Row name={t.brief}><Toggle label={t.brief} on={brief} disabled={!hasStateKeys(layout, control)}
-        onChange={on => onChange(pressBriefly(layout, control, on))}/></Row>}
+      <p className="muted">{rotary ? t.eachStep : hold ? t.holdState : t.pressState}</p>
+      {!rotary && <Row name={t.hold}><Toggle label={t.hold} on={hold} disabled={!hasStateKeys(layout, control)}
+        onChange={on => onChange(holdKeys(layout, control, on))}/></Row>}
       {notes}
     </section>;
   }

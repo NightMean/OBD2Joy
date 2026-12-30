@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { Ruler, Trash2 } from "lucide-react";
 import { targetKey, useCapture } from "../capture";
-import { assign, isAxisRule, isSent, mappedTo, onlyFor, hasStateKeys, partsOf, pressBriefly, pressesBriefly, rulesFor, sharedWith, steeringSides, steerSide, steerWithKeys, steerWithStick, stickOf, turnOn, type Control, type Part } from "../controls";
+import { assign, isAxisRule, isSent, mappedTo, onlyFor, hasStateKeys, holdKeys, holdsKeys, partsOf, rulesFor, sharedWith, steeringSides, steerSide, steerWithKeys, steerWithStick, stickOf, turnOn, type Control, type Part } from "../controls";
 import { BUTTON_LABELS, keyLabel, targetLabel, targetTitle } from "../keyLabels";
 import { calibration as calibrationText } from "../locales/en/calibration";
 import { controls as t } from "../locales/en/controls";
@@ -236,9 +236,9 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
             </div>
           </>}
           {issue && <p role="alert" className="key-issue">{issue}</p>}
-          {["digital", "selector"].includes(profile.signals[part.signal].kind) && <label className="switch-row">{t.brief}
-            <Toggle label={t.brief} on={pressesBriefly(layout, control)} disabled={!hasStateKeys(layout, control)}
-              onChange={on => finish(pressBriefly(layout, control, on))}/></label>}
+          {["digital", "selector"].includes(profile.signals[part.signal].kind) && <label className="switch-row">{t.hold}
+            <Toggle label={t.hold} on={holdsKeys(layout, control)} disabled={!hasStateKeys(layout, control)}
+              onChange={on => finish(holdKeys(layout, control, on))}/></label>}
         </div>}
       </div>
       <div className="key-actions">

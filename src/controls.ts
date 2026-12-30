@@ -146,8 +146,8 @@ export function assign(layout: BindingPreset, profile: VehicleProfile, part: Par
   if (!current) {
     const next = newRule(profile, part, target);
     // All states of a control press their keys in the same way.
-    const brief = isStateRule(next) && layout.bindings.some(r => r.signal === part.signal && r.brief);
-    return { ...layout, bindings: [...layout.bindings, brief ? { ...next, brief } : next] };
+    const hold = isStateRule(next) && layout.bindings.some(r => r.signal === part.signal && r.hold);
+    return { ...layout, bindings: [...layout.bindings, hold ? { ...next, hold } : next] };
   }
   const wasAxis = isAxisRule(current), axis = target.type === "gamepad_axis";
   // An axis and a key use different settings, so a change of the type starts with the defaults.
@@ -251,10 +251,10 @@ export const turnOn = (layout: BindingPreset, control: Control): BindingPreset =
 const isStateRule = (rule: BindingRule) => rule.mode === "digital_hold" || rule.mode === "selector_hold";
 const stateRules = (layout: BindingPreset, control: Control) => layout.bindings.filter(r => control.signals.includes(r.signal) && isStateRule(r));
 export const hasStateKeys = (layout: BindingPreset, control: Control) => stateRules(layout, control).length > 0;
-export const pressesBriefly = (layout: BindingPreset, control: Control) => stateRules(layout, control).some(r => r.brief);
-export function pressBriefly(layout: BindingPreset, control: Control, brief: boolean): BindingPreset {
+export const holdsKeys = (layout: BindingPreset, control: Control) => stateRules(layout, control).some(r => r.hold);
+export function holdKeys(layout: BindingPreset, control: Control, hold: boolean): BindingPreset {
   const keys = stateRules(layout, control);
-  return { ...layout, bindings: layout.bindings.map(r => keys.includes(r) ? { ...r, brief } : r) };
+  return { ...layout, bindings: layout.bindings.map(r => keys.includes(r) ? { ...r, hold } : r) };
 }
 
 /** A state of a switch has one key. An older layout can have more, and the user could not see or remove them. */
