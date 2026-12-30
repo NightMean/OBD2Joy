@@ -19,7 +19,8 @@ export function copyName(name: string, all: BindingPreset[]) {
 export interface Layouts {
   all: BindingPreset[];
   current: BindingPreset | null;
-  saveFailed: boolean;
+  /** The reason, or empty. */
+  saveFailed: string;
   load: () => Promise<void>;
   select: (id: string) => void;
   change: (next: BindingPreset) => void;
@@ -34,7 +35,7 @@ export interface Layouts {
 export function useLayouts(): Layouts {
   const [all, setAll] = useState<BindingPreset[]>([]);
   const [selected, setSelected] = useState(() => localStorage.getItem(selectedKey) ?? "");
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveFailed, setSaveFailed] = useState("");
   // Changes that are not on disk yet, by layout ID. A newer change replaces an older one.
   const waiting = useRef(new Map<string, BindingPreset>());
   const saving = useRef<Promise<void> | null>(null);
@@ -46,10 +47,10 @@ export function useLayouts(): Layouts {
           await api.saveLayout(next);
           if (waiting.current.get(next.id) === next) waiting.current.delete(next.id);
         }
-        setSaveFailed(false);
+        setSaveFailed("");
       } catch (e) {
         console.error("Could not save the layout", e);
-        setSaveFailed(true);
+        setSaveFailed(String(e));
       }
     };
     // With nothing to save, save() ends at once. finally() still runs after the assignment.

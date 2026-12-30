@@ -41,8 +41,8 @@ export const questions: Question[] = [
   },
   {
     topic: "connecting", question: "The app does not find my adapter",
-    steps: ["Check that the adapter has power.", "Pair it in the Bluetooth settings of your computer. Enter the PIN if you see a request.",
-      "Select Refresh on the Dashboard and choose the outgoing port.", "Close other apps that use the adapter."],
+    steps: ["Check that the adapter has power.", "Plug in a USB adapter, or pair a Bluetooth adapter in the settings of your computer. Enter the PIN if you see a request.",
+      "Select Refresh on the Dashboard and choose the port of the adapter. For Bluetooth on Windows, choose the outgoing port.", "Close other apps that use the adapter."],
     note: "On Linux, add your user to the dialout group if access is denied.",
     link: "dashboard", words: "missing serial port com pairing busy timeout failed connect usb",
   },
@@ -78,7 +78,7 @@ export const questions: Question[] = [
   {
     topic: "controls", question: "Can I turn the wheel less or press less?",
     steps: ["Select the wheel or a pedal on the Dashboard, then select Calibrate.", "For the wheel, turn it or type the angle for full steering, for example 90°.", "For the pedals, press each one fully and release it."],
-    note: "The app saves this for each car. Keys have their own point in Controls.",
+    note: "This is only for a stick or trigger. Keys have their own point in Controls. The app saves the calibration for each car.",
     link: "dashboard", words: "calibration sensitivity range degrees rotation brake weak 100%",
   },
   {

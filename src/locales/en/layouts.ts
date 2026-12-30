@@ -15,6 +15,6 @@ export const layouts = {
   save: "Save",
   cancel: "Cancel",
   copy: (name: string, number: number) => number > 1 ? `${name} copy ${number}` : `${name} copy`,
-  saveFailed: "Your last change is not saved. Check the free space on your computer, then try again.",
+  saveFailed: (reason: string) => `Your last change is not saved. ${reason}`,
   retry: "Try again",
 };

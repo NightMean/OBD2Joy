@@ -374,7 +374,7 @@ export default function App() {
         <main className={`page-scroll${(tab === "dashboard" && telemetry.running) || ["controls", "vehicles", "settings", "logs", "help"].includes(tab) ? " wide" : ""}`}>
           {commandError && <div role="alert" className="alert err">{commandError}</div>}
           {telemetry.running && telemetry.error && <div role="alert" className="alert err">{telemetry.error}</div>}
-          {layouts.saveFailed && <div role="alert" className="alert err">{layoutText.saveFailed}
+          {layouts.saveFailed && <div role="alert" className="alert err">{layoutText.saveFailed(layouts.saveFailed)}
             <button type="button" className="btn btn-sm" onClick={layouts.retrySave}>{layoutText.retry}</button>
           </div>}
           {blocked && <div role="status" className="alert warn">{blocked}</div>}

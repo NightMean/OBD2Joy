@@ -16,7 +16,7 @@ export const discovery = {
   add: "Add input", byte: "Byte (from 0)", type: "Input type", button: "Button", axis: "Analog (one byte)",
   bit: "Bit (from 0)", inverted: "Active when clear", min: "Minimum", max: "Maximum",
   prompt: "Copy AI instructions", export: "Export JSON", remove: "Remove", template: "Export template",
-  noReplies: "No sensor IDs in this range replied. Check the TX and RX headers or try another range.",
+  noReplies: "No sensor IDs in this range replied. Check that the ignition is on and the TX and RX headers are correct, or try another range.",
   copied: "Instructions copied. Review them before sharing. Only the vehicle name and inputs you added are included.",
   exported: (path: string) => `Saved to ${path}. Import the file in Vehicles, then test it on the Dashboard.`,
   empty: "An empty template needs input definitions before you can use it in a game.",
@@ -24,6 +24,6 @@ export const discovery = {
   separate: "Export these inputs before changing transport mode.",
   invalid: "Choose a unique control name with a letter from A to Z or number, a valid byte and bit, or an increasing range from 0 to 255.",
   name: "Enter the make and model using at least one letter from A to Z or number in each field.",
-  clipboard: "Clipboard unavailable. See docs/LLM-MAPPING-PROMPT.md.",
+  clipboard: "The app could not copy the instructions. They are also in docs/LLM-MAPPING-PROMPT.md on GitHub.",
   inputHint: "Use Accelerator, Brake or Clutch for pedals. Ask the assistant about multi-byte inputs such as steering.",
 };
