@@ -60,8 +60,9 @@ export function VehicleSetup(p: Props) {
     {p.error && <div role="alert" className="alert err">{p.error}</div>}
     {settingsError && <div role="alert" className="alert err">{settingsError}</div>}
   </>;
+  // An error has its own advice. The adapter can be paired already, for example when the ignition is off.
   const guidance = incoming ? connection.incoming : bluetooth ?
-    (delayed || p.error ? connection.missed : connection.notification(device)) :
+    (delayed ? connection.missed : connection.notification(device)) :
     delayed ? connection.delayed : null;
   const browse = <button className="btn" onClick={p.onOpenVehicles} disabled={connecting}>{connection.manual}</button>;
 
@@ -126,7 +127,7 @@ export function VehicleSetup(p: Props) {
   return (
     <section className="center-stage setup">
       {feedback}
-      {guidance && (incoming || delayed || p.error) && <div className="row">
+      {guidance && (incoming || delayed) && <div className="row">
         <p role="status">{guidance}</p>{bluetooth && settings}
       </div>}
       <div className="row setup-actions">

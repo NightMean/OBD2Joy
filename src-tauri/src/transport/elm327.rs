@@ -182,7 +182,7 @@ fn read_monitor(
     let Some(pos) = buf.iter().position(delimiter) else {
         if buf.len() > 256 {
             return Err(TransportError::Other(
-                "Invalid CAN frame. Check the adapter and baud rate.".into(),
+                "The app cannot read a frame from the adapter. Reconnect the adapter and try again.".into(),
             ));
         }
         return Ok(None);
@@ -243,10 +243,10 @@ impl Elm327Transport {
         #[cfg(windows)]
         let port =
             super::windows_open::open(&self.port_name, Duration::from_secs(20), move || {
-                Ok(builder.open()?)
+                builder.open().map_err(open_error)
             })?;
         #[cfg(not(windows))]
-        let port = builder.open()?;
+        let port = builder.open().map_err(open_error)?;
         Ok(port)
     }
 
@@ -324,7 +324,7 @@ impl Elm327Transport {
             let resp = self.send_command(cmd, Duration::ZERO)?;
             if !resp.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
                 return Err(TransportError::Other(
-                    "Adapter rejected the diagnostic address. Check the adapter and protocol."
+                    "The adapter did not accept the address of a control unit. Reconnect the adapter and try again."
                         .into(),
                 ));
             }
@@ -333,6 +333,28 @@ impl Elm327Transport {
         self.headers = headers;
         result
     }
+}
+
+/// The advice for a port that does not open. The adapter itself did not answer yet.
+fn open_error(error: serialport::Error) -> TransportError {
+    let denied = error.kind() == serialport::ErrorKind::Io(std::io::ErrorKind::PermissionDenied);
+    let advice = if cfg!(target_os = "linux") && denied {
+        "Add your user to the dialout group, then sign out and sign in again."
+    } else {
+        "Check that the adapter has power and that no other app uses it, then try again."
+    };
+    TransportError::Other(format!("The port did not open. {advice} ({})", error.to_string().trim()))
+}
+
+/// The advice for a setup command without an OK.
+fn refused(cmd: &str, reply: &[String]) -> TransportError {
+    TransportError::Other(if reply.is_empty() {
+        "The adapter does not answer. Check that it has power and that you chose the correct port. For a USB adapter, also try a different adapter speed.".into()
+    } else if reply.iter().any(|line| line == "?") {
+        format!("This adapter does not support the command {cmd}. Help lists the tested adapters.")
+    } else {
+        format!("The app cannot read the answer of the adapter to {cmd}. Reconnect the adapter or try a different adapter speed.")
+    })
 }
 
 impl ObdTransport for Elm327Transport {
@@ -374,7 +396,7 @@ impl ObdTransport for Elm327Transport {
             }
             self.echoes = resp.iter().any(|r| r.eq_ignore_ascii_case(cmd));
             if cmd != "ATZ" && !resp.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
-                return Err(TransportError::Other(format!("Expected an ELM327 acknowledgement for {cmd}. Check the adapter and baud rate.")));
+                return Err(refused(cmd, &resp));
             }
         }
 

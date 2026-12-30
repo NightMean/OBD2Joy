@@ -26,7 +26,7 @@ pub enum TransportError {
     InvalidRequest(String),
     #[error("Not connected")]
     NotConnected,
-    #[error("Transport error: {0}")]
+    #[error("{0}")]
     Other(String),
 }
 

@@ -9,7 +9,7 @@ export const connection = {
   missed: "Missed the notification? Open Bluetooth settings and finish pairing. Close any other app using the adapter, then try again.",
   incoming: "This port waits for incoming connections. Pair the adapter in Windows, select Refresh and choose its outgoing port.",
   checking: "Checking the adapter and reading vehicle data…",
-  delayed: "Still connecting. Check the adapter’s power and close other diagnostic apps.",
+  delayed: "Still connecting. Check that the adapter has power and the ignition is on. Close other apps that use the adapter.",
   lastAdapterMissing: (port: string) => `The last adapter (${port}) is not connected. Connect it, then select Refresh.`,
   missing: "No reply during scan",
   partial: "A missed reply can be temporary. Select Test controls to check the live readings.",
