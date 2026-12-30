@@ -460,7 +460,13 @@ pub fn run() {
             std::env::consts::ARCH
         ),
     );
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // Two running apps would overwrite the layouts of each other and compete for the adapter. The
+    // plugin must be the first. A self-test runs alone and on systems without a desktop session.
+    if self_test.is_none() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| startup::bring_to_front(app)));
+    }
+    builder
         .manage(AppState {
             runtime: Mutex::new(None),
             active_sessions: Arc::new(()),

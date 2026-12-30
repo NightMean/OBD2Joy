@@ -80,6 +80,14 @@ pub fn show_window(app: &AppHandle) {
     }
 }
 
+/// The user started the app again. The running window can be minimized since the sign-in.
+pub fn bring_to_front(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    if let Err(e) = window.unminimize().and_then(|_| window.show()).and_then(|_| window.set_focus()) {
+        record(app, LogLevel::Warn, "app", format!("Could not show the window. {e}"));
+    }
+}
+
 #[tauri::command]
 pub fn get_startup(app: AppHandle) -> Result<Startup, String> {
     let Settings { minimized, interface_size } = read(&file(&app)?)?;
