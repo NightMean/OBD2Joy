@@ -106,8 +106,8 @@ export const questions: Question[] = [
   },
   {
     topic: "game", question: "The game does not respond",
-    steps: ["Select Enable game output.", "Switch to the game and check its input settings.", "If the game sees no controller, start the game again while the car is connected.", "If this does not help, select Press A in the game, then switch to the game."],
-    note: "The last step also helps with Parsec. You can change the waiting time in Settings.",
+    steps: ["Select Enable game output.", "Switch to the game and check its input settings.", "If the game sees no controller, start the game again while the car is connected.", "If the game runs as administrator, also start OBD2Joy as administrator. Windows blocks keys to such a game.", "If this does not help, select Press A in the game, then switch to the game."],
+    note: "Press A in the game also helps with Parsec. You can change the waiting time in Settings.",
     link: "dashboard", words: "remote streaming controller not detected",
   },
   {
