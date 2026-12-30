@@ -37,22 +37,30 @@ export function steeringLimit(preset: BindingPreset | undefined, signal: SignalD
   return Math.abs(saved?.max ?? rule?.max_override ?? signal.range?.max ?? 180);
 }
 
+/** The number that the user sees and edits. A small number, for example a voltage, needs a decimal. */
+export const readable = (value: number) => value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
+
 /** The reading that gives 100% of a pedal, for example "19 bar". */
 export function fullPress(signal: SignalDefinition, saved: Range | undefined) {
-  const full = saved?.max ?? signal.range?.max ?? 100, unit = signal.range?.unit ?? "";
-  return `${full < 10 ? Math.round(full * 10) / 10 : Math.round(full)}${unit === "%" || !unit ? unit : ` ${unit}`}`;
+  const full = readable(saved?.max ?? signal.range?.max ?? 100), unit = signal.range?.unit ?? "";
+  return `${full}${unit === "%" || !unit ? unit : ` ${unit}`}`;
 }
 
 /** The range of a pedal from its lowest and highest reading. A light touch gives undefined. */
-export function pedalRange(signal: SignalDefinition, seen: Range | undefined, now: number | undefined): Range | "held" | undefined {
+export function pedalRange(signal: SignalDefinition, seen: Range | undefined): Range | undefined {
   if (!seen) return undefined;
   const { min = 0, max = 100, deadzone = 0 } = signal.range ?? {};
-  const travel = seen.max - seen.min;
-  if (travel < Math.max((max - min) / 4, deadzone * 3)) return undefined;
-  // The lowest reading is correct only after the pedal is released.
-  const released = now !== undefined && now <= seen.min + travel / 10 && seen.min < min + (max - min) / 4;
+  if (seen.max - seen.min < Math.max((max - min) / 4, deadzone * 3)) return undefined;
+  // The lowest reading is correct only if the pedal was released.
+  const rest = seen.min < min + (max - min) / 4 ? seen.min : min;
   // A driver rarely presses exactly as hard again, so full output starts slightly earlier.
-  return released ? { min: seen.min, max: seen.min + travel * 0.95 } : "held";
+  return { min: rest, max: readable(rest + (seen.max - rest) * 0.95) };
+}
+
+/** The values for 100% of a pedal that a user can type. */
+export function pedalLimits(signal: SignalDefinition): Range {
+  const { min = 0, max = 100, unit } = signal.range ?? {};
+  return { min: readable(min + (max - min) / 10), max: unit === "%" ? 100 : readable(min + (max - min) * 3) };
 }
 
 /** The angles that make sense for full steering, in degrees to each side. */

@@ -196,14 +196,17 @@ button.cap.none:hover { color: var(--accent); }
 .calibrate-angle input[type="text"] { width: 150px; height: 58px; padding: 0 24px; font: inherit; text-align: center; font-variant-numeric: tabular-nums; }
 .calibrate-angle span { position: absolute; top: 12px; right: 14px; color: var(--muted); pointer-events: none; }
 #calibrate-limits { margin-top: -6px; text-align: center; font-size: 13px; }
-.calibrate-step { display: grid; grid-template-columns: 28px auto 1fr; gap: 6px 10px; align-items: center; padding: 10px; border: 1px solid var(--border-strong); border-radius: 9px; }
-.calibrate-step > .muted { text-align: right; font-size: 13px; }
-.calibrate-step .number { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border-strong); font-weight: 600; }
-.calibrate-step.now { border-color: var(--accent); }
-.calibrate-step.now .number { background: var(--accent); border-color: var(--accent); color: #201108; }
-.calibrate-step.done .number { background: var(--green); border-color: var(--green); color: #06210f; }
-.calibrate-bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bg); }
-.calibrate-bar i { display: block; height: 100%; }
+.calibrate-pedal { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 10px; align-items: center; }
+.calibrate-pedal .muted { font-variant-numeric: tabular-nums; }
+.calibrate-pedal label { display: flex; align-items: center; gap: 8px; }
+.calibrate-pedal label span { min-width: 24px; color: var(--muted); }
+.calibrate-pedal input[type="text"] { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+.calibrate-pedal .key-issue:empty { display: none; }
+.calibrate-pedal .key-issue { grid-column: 1 / -1; }
+.calibrate-bar { position: relative; grid-column: 1 / -1; height: 10px; border-radius: 5px; background: var(--bg); }
+.calibrate-bar i { display: block; height: 100%; border-radius: 5px; }
+/* The point of 100% */
+.calibrate-bar u { position: absolute; top: -4px; width: 2px; height: 18px; margin-left: -1px; border-radius: 1px; background: var(--text); }
 .calibrate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .calibrate-actions .btn-primary { margin-left: auto; }
 
