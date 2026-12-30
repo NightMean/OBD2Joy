@@ -5,6 +5,7 @@ use crate::vehicle::policy;
 use crate::vehicle::schema::{CanProtocol, TransportConfig};
 use log::{debug, info};
 use serialport::SerialPort;
+use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -26,6 +27,8 @@ pub struct Elm327Transport {
     protocol: CanProtocol,
     headers: HeaderState,
     flow: FlowControl,
+    /// Requests for one frame that got the start of a longer reply.
+    cut_replies: HashSet<String>,
     monitoring: bool,
     line_buf: Vec<u8>,
     last_request: Option<Instant>,
@@ -59,6 +62,24 @@ struct HeaderState {
     cp: Option<String>,
     tx: Option<String>,
     rx: Option<String>,
+    /// Reply addresses that all pass the present filter of the adapter.
+    shared: Vec<String>,
+}
+
+/// One filter and mask that accept every reply address, for 11-bit addresses only. `None` if the
+/// filter would also accept a request address, because it is then too wide to be useful.
+fn shared_filter(routes: &[(String, String)]) -> Option<(String, String)> {
+    let address = |text: &String| {
+        let text = text.trim();
+        u16::from_str_radix(text, 16).ok().filter(|_| text.len() == 3)
+    };
+    let requests: Vec<u16> = routes.iter().map(|(tx, _)| address(tx)).collect::<Option<_>>()?;
+    let replies: Vec<u16> = routes.iter().map(|(_, rx)| address(rx)).collect::<Option<_>>()?;
+    let ones = replies.iter().copied().reduce(|a, b| a & b)?;
+    let any = replies.iter().fold(0, |a, b| a | b);
+    let mask = 0x7FF & !(ones ^ any);
+    let filter = ones & mask;
+    (!requests.iter().any(|tx| tx & mask == filter)).then(|| (format!("{filter:03X}"), format!("{mask:03X}")))
 }
 
 impl HeaderState {
@@ -86,7 +107,8 @@ impl HeaderState {
         }
 
         let rx_norm = rx_header.trim().to_ascii_uppercase();
-        if !rx_norm.is_empty() && self.rx.as_deref() != Some(rx_norm.as_str()) {
+        if !rx_norm.is_empty() && self.rx.as_deref() != Some(rx_norm.as_str()) && !self.shared.contains(&rx_norm) {
+            self.shared.clear();
             send_ok(&format!("ATCRA{rx_norm}"))?;
             self.rx = Some(rx_norm);
         }
@@ -147,6 +169,15 @@ pub(super) fn response_lines(buf: &[u8]) -> Vec<String> {
         .map(|line| String::from_utf8_lossy(line).trim().to_owned())
         .filter(|line| !line.is_empty())
         .collect()
+}
+
+/// The module at this 11-bit address sent the first frame of a longer reply.
+fn starts_long_reply(lines: &[String], rx_header: &str) -> bool {
+    let rx = rx_header.trim().to_ascii_uppercase();
+    lines.iter().any(|line| {
+        let line: String = line.chars().filter(|c| !c.is_whitespace()).collect();
+        line.to_ascii_uppercase().strip_prefix(&rx).is_some_and(|data| data.starts_with('1'))
+    })
 }
 
 fn drain_until_prompt(port: &mut impl Read, max_wait: Duration) -> Result<(), TransportError> {
@@ -222,6 +253,7 @@ impl Elm327Transport {
             protocol: CanProtocol::Iso1576511bit500k,
             headers: HeaderState::default(),
             flow: FlowControl::default(),
+            cut_replies: HashSet::new(),
             monitoring: false,
             line_buf: Vec::with_capacity(256),
             last_request: None,
@@ -370,6 +402,7 @@ impl ObdTransport for Elm327Transport {
         self.protocol = cfg.protocol;
         self.headers = HeaderState::default();
         self.flow = FlowControl::default();
+        self.cut_replies.clear();
         self.monitoring = false;
         self.line_buf.clear();
         self.unanswered = 0;
@@ -401,6 +434,23 @@ impl ObdTransport for Elm327Transport {
         }
 
         info!("ELM327 initialized ({protocol_cmd})");
+        Ok(())
+    }
+
+    fn share_filter(&mut self, routes: &[(String, String)]) -> Result<(), TransportError> {
+        let Some((filter, mask)) = shared_filter(routes) else {
+            debug!("These modules need a separate filter each.");
+            return Ok(());
+        };
+        for cmd in ["ATAR".to_owned(), format!("ATCF{filter}"), format!("ATCM{mask}")] {
+            let reply = self.send_command(&cmd, Duration::ZERO)?;
+            if !reply.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
+                // The next read sends ATCRA, which replaces the filter and the mask.
+                log::warn!("The adapter does not support a shared filter. Each module uses its own filter.");
+                return Ok(());
+            }
+        }
+        self.headers.shared = routes.iter().map(|(_, rx)| rx.trim().to_ascii_uppercase()).collect();
         Ok(())
     }
 
@@ -436,9 +486,6 @@ impl ObdTransport for Elm327Transport {
         }
         self.set_headers(tx_header, rx_header)?;
         let tx = tx_header.to_ascii_uppercase();
-        let physical = expected_frames != 1 && !matches!(tx.as_str(), "7DF" | "18DB33F1");
-        self.select_flow(physical.then_some(tx.as_str()))?;
-
         let svc = service.trim().to_ascii_uppercase();
         let id_clean = id.trim().replace(' ', "").to_ascii_uppercase();
         let suffix = if expected_frames > 0 {
@@ -447,6 +494,13 @@ impl ObdTransport for Elm327Transport {
             String::new()
         };
         let cmd = format!("{svc}{id_clean}{suffix}");
+        let request = format!("{tx} {cmd}");
+        // A reply of one frame needs no flow control. Leave the setting for the module that uses it.
+        let keep_flow = expected_frames == 1 && !self.headers.shared.is_empty() && !self.cut_replies.contains(&request);
+        if !keep_flow {
+            let physical = expected_frames != 1 && !matches!(tx.as_str(), "7DF" | "18DB33F1");
+            self.select_flow(physical.then_some(tx.as_str()))?;
+        }
         // Bound diagnostic traffic even with a fast adapter and many enabled signals.
         if let Some(last) = self.last_request {
             thread::sleep(Duration::from_millis(6).saturating_sub(last.elapsed()));
@@ -474,6 +528,10 @@ impl ObdTransport for Elm327Transport {
             ERROR_TOKENS.iter().any(|tok| u.contains(tok))
         }) {
             return Ok(None);
+        }
+
+        if keep_flow && starts_long_reply(&lines, rx_header) {
+            self.cut_replies.insert(request);
         }
 
         let svc_byte = u8::from_str_radix(&svc, 16)
@@ -512,6 +570,7 @@ impl ObdTransport for Elm327Transport {
     ) -> Result<(), TransportError> {
         policy::filters(can_filter, can_mask).map_err(TransportError::InvalidRequest)?;
         self.select_flow(None)?;
+        self.headers.shared.clear();
         self.send_command("ATCAF0", Duration::from_millis(50))?;
         self.send_command("ATAL", Duration::from_millis(50))?;
         if !can_mask.trim().is_empty() {
@@ -611,6 +670,34 @@ mod tests {
                 "ATCRA77C",
             ]
         );
+    }
+
+    #[test]
+    fn one_filter_serves_all_modules_until_another_address_replaces_it() {
+        let routes = |list: &[(&str, &str)]| -> Vec<(String, String)> {
+            list.iter().map(|(tx, rx)| (tx.to_string(), rx.to_string())).collect()
+        };
+        let octavia = routes(&[("712", "77C"), ("7E0", "7e8"), ("713", "77D"), ("7E1", "7E9"), ("70E", "778")]);
+        assert_eq!(shared_filter(&octavia), Some(("768".into(), "76A".into())));
+        // Too wide, 29-bit, mixed and empty sets keep a filter for each module.
+        for list in [
+            &[("712", "77C"), ("7E0", "7E8"), ("700", "703")][..],
+            &[("18DA10F1", "18DAF110")],
+            &[("712", "77C"), ("18DA10F1", "18DAF110")],
+            &[],
+        ] {
+            assert_eq!(shared_filter(&routes(list)), None, "{list:?}");
+        }
+
+        let mut headers = HeaderState { shared: vec!["77C".into(), "7E8".into()], ..Default::default() };
+        let mut commands = Vec::new();
+        for (tx, rx) in [("712", "77C"), ("7E0", "7e8"), ("714", "77E"), ("712", "77C")] {
+            headers.select(tx, rx, |cmd| {
+                commands.push(cmd.to_owned());
+                Ok(())
+            }).unwrap();
+        }
+        assert_eq!(commands, ["ATSH712", "ATSH7E0", "ATSH714", "ATCRA77E", "ATSH712", "ATCRA77C"]);
     }
 
     #[test]

@@ -34,6 +34,12 @@ pub enum TransportError {
 pub trait ObdTransport: Send {
     fn initialize(&mut self, cfg: &TransportConfig) -> Result<(), TransportError>;
 
+    /// Prepare the adapter for a session that reads the modules at these request and reply
+    /// addresses. Call it after `initialize`. Without it, each change of module costs more time.
+    fn share_filter(&mut self, _routes: &[(String, String)]) -> Result<(), TransportError> {
+        Ok(())
+    }
+
     /// The adapter in words, for the log. Call it after `initialize`.
     fn adapter(&self) -> String;
 

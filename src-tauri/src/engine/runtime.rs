@@ -149,7 +149,15 @@ impl ControllerRuntime {
                     ))
                 };
 
-                if let Err(err) = transport.initialize(&adapter_config) {
+                let passive_mode = adapter_config.mode == TransportMode::PassiveCan;
+                let routes: Vec<(String, String)> = cfg.profile.signals.values()
+                    .filter(|s| s.enabled && !passive_mode)
+                    .filter_map(|s| match &s.source {
+                        SignalSource::Uds { tx, rx, .. } => Some((tx.clone(), rx.clone())),
+                        SignalSource::PassiveCan { .. } => None,
+                    })
+                    .collect();
+                if let Err(err) = transport.initialize(&adapter_config).and_then(|_| transport.share_filter(&routes)) {
                     record(&app, LogLevel::Error, "connection", format!("Connection failed. {err}"));
                     let _ = app.emit(
                         "telemetry",
@@ -169,7 +177,6 @@ impl ControllerRuntime {
                 }
 
                 record(&app, LogLevel::Info, "connection", format!("Adapter connected: {}.", transport.adapter()));
-                let passive_mode = adapter_config.mode == TransportMode::PassiveCan;
                 if passive_mode {
                     if let Err(err) = transport.start_passive_monitor(
                         &adapter_config.passive_can_filter,
@@ -330,7 +337,7 @@ impl ControllerRuntime {
                                         &adapter_config.passive_can_mask,
                                     )
                                 } else {
-                                    Ok(())
+                                    transport.share_filter(&routes)
                                 }
                             });
                             if result.is_err() {
