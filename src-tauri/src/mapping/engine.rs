@@ -326,32 +326,32 @@ fn map_unipolar(
     }
 }
 
+/// Two controls can share an axis. The one that moves it further wins, so a control at rest never
+/// releases the axis of another one.
 fn apply_bipolar_axis(frame: &mut OutputFrame, axis: GamepadAxis, norm: f64) {
-    let v = (norm * 32767.0).round().clamp(-32768.0, 32767.0) as i16;
+    let stick = |current: &mut i16| {
+        let v = (norm * 32767.0).round().clamp(-32768.0, 32767.0) as i16;
+        if v.unsigned_abs() > current.unsigned_abs() {
+            *current = v;
+        }
+    };
     match axis {
-        GamepadAxis::LeftStickX => frame.left_stick_x = v,
-        GamepadAxis::LeftStickY => frame.left_stick_y = v,
-        GamepadAxis::RightStickX => frame.right_stick_x = v,
-        GamepadAxis::RightStickY => frame.right_stick_y = v,
-        GamepadAxis::LeftTrigger => {
-            frame.left_trigger = (norm.max(0.0) * 255.0).round().clamp(0.0, 255.0) as u8;
-        }
-        GamepadAxis::RightTrigger => {
-            frame.right_trigger = (norm.max(0.0) * 255.0).round().clamp(0.0, 255.0) as u8;
-        }
+        GamepadAxis::LeftStickX => stick(&mut frame.left_stick_x),
+        GamepadAxis::LeftStickY => stick(&mut frame.left_stick_y),
+        GamepadAxis::RightStickX => stick(&mut frame.right_stick_x),
+        GamepadAxis::RightStickY => stick(&mut frame.right_stick_y),
+        // A trigger has only one direction.
+        GamepadAxis::LeftTrigger | GamepadAxis::RightTrigger => apply_unipolar_axis(frame, axis, norm),
     }
 }
 
 fn apply_unipolar_axis(frame: &mut OutputFrame, axis: GamepadAxis, norm: f64) {
-    match axis {
-        GamepadAxis::LeftTrigger => {
-            frame.left_trigger = (norm * 255.0).round().clamp(0.0, 255.0) as u8;
-        }
-        GamepadAxis::RightTrigger => {
-            frame.right_trigger = (norm * 255.0).round().clamp(0.0, 255.0) as u8;
-        }
-        other => apply_bipolar_axis(frame, other, norm * 2.0 - 1.0),
-    }
+    let current = match axis {
+        GamepadAxis::LeftTrigger => &mut frame.left_trigger,
+        GamepadAxis::RightTrigger => &mut frame.right_trigger,
+        other => return apply_bipolar_axis(frame, other, norm * 2.0 - 1.0),
+    };
+    *current = (*current).max((norm * 255.0).round().clamp(0.0, 255.0) as u8);
 }
 
 fn apply_digital_target(frame: &mut OutputFrame, target: &BindingTarget) {
@@ -406,6 +406,41 @@ mod tests {
         assert!(frame.left_stick_x < -15000, "expected negative left stick X");
         assert!(frame.keyboard_keys.contains("KeyW"));
         assert!(!frame.keyboard_keys.contains("KeyS"));
+    }
+
+    #[test]
+    fn controls_can_share_a_trigger() {
+        let profile = load_octavia();
+        let mut preset = load_preset("controller");
+        let mut right = preset.bindings.iter().find(|r| r.signal == "steering_angle").unwrap().clone();
+        preset.bindings.retain(|r| r.signal != "steering_angle");
+        right.target = BindingTarget::GamepadAxis { axis: GamepadAxis::RightTrigger };
+        let mut left = right.clone();
+        left.id = "steer_left".into();
+        left.target = BindingTarget::GamepadAxis { axis: GamepadAxis::LeftTrigger };
+        left.invert = true;
+        preset.bindings.extend([left, right]);
+
+        // A control at rest must not release the trigger of another one, in any order of the keys.
+        for _ in 0..2 {
+            let mut engine = MappingEngine::new(preset.clone());
+            for (angle, gas, brake, expected) in [
+                (0.0, 0.0, 0.0, (0, 0)),
+                (-180.0, 0.0, 0.0, (255, 0)),
+                (180.0, 0.0, 0.0, (0, 255)),
+                (0.0, 0.0, 200.0, (255, 0)),
+                (0.0, 100.0, 0.0, (0, 255)),
+            ] {
+                let vals = BTreeMap::from([
+                    ("steering_angle".into(), DecodedValue::Analog(angle)),
+                    ("accelerator".into(), DecodedValue::Analog(gas)),
+                    ("brake".into(), DecodedValue::Analog(brake)),
+                ]);
+                let frame = engine.evaluate(&vals, &profile, Instant::now());
+                assert_eq!((frame.left_trigger, frame.right_trigger), expected, "{angle} {gas} {brake}");
+            }
+            preset.bindings.reverse();
+        }
     }
 
     #[test]
