@@ -88,11 +88,11 @@ export function partsOf(profile: VehicleProfile, control: Control, layout: Bindi
       ({ key: `${signal}:${key}`, signal, label, modes, position });
     switch (definition.kind) {
       case "selector":
-        return positions(definition).map(p => part(p.id, positionLabel(control, p), ["selector_hold"], p.id));
+        return [...positions(definition).map(p => part(p.id, positionLabel(control, p), ["selector_hold"], p.id)), part("change", t.eachChange, ["on_change"])];
       case "rotary":
         return [part("down", t.turnDown, ["rotary_dec"]), part("up", t.turnUp, ["rotary_inc"])];
       case "digital":
-        return [part("on", control.signals.length < 2 ? control.name : signal.endsWith("left") ? t.left : t.right, ["digital_hold"])];
+        return [part("on", control.signals.length < 2 ? control.name : signal.endsWith("left") ? t.left : t.right, ["digital_hold", "on_change"])];
     }
     if ((definition.range?.min ?? 0) >= 0) return [part("press", control.name, [...AXIS, "threshold_high", "threshold_low"])];
     const rules = layout.bindings.filter(r => r.signal === signal);
@@ -131,7 +131,12 @@ export function assign(layout: BindingPreset, profile: VehicleProfile, part: Par
     const next = sideTrigger(layout, profile, part.signal, target, part.side === "left");
     return { ...layout, bindings: current ? layout.bindings.map(r => r === current ? next : r) : [...layout.bindings, next] };
   }
-  if (!current) return { ...layout, bindings: [...layout.bindings, newRule(profile, part, target)] };
+  if (!current) {
+    const next = newRule(profile, part, target), first = rulesFor(layout, part).at(0);
+    // Both keys of a switch work in the same way.
+    const same = first && profile.signals[part.signal].kind === "digital" ? { mode: first.mode, invert: first.invert } : {};
+    return { ...layout, bindings: [...layout.bindings, { ...next, ...same }] };
+  }
   const wasAxis = isAxisRule(current), axis = target.type === "gamepad_axis";
   // An axis and a key use different settings, so a change of the type starts with the defaults.
   const next = wasAxis !== axis ? { ...newRule(profile, part, target), id: current.id }

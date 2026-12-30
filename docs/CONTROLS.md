@@ -18,8 +18,8 @@ The app cannot record Escape, the Windows key and media keys. On Windows, it als
 The app saves each change immediately. The mark **Another control uses the same key** shows a key that is used twice.
 
 - **Steering and pedals** can follow a controller stick or trigger, or press keys. A controller gives gradual movement. A stick covers both directions of the steering. With triggers, one is for the left side and one for the right side. A key is only on or off, and **Pressed from** sets the point where it is pressed.
-- **A switch** holds its key while it is on. Use **Hold the key while it is off** for the opposite.
-- **A gear lever or light switch** has one key for each position. The key is held until the position changes. Leave neutral or Off empty to release it. The game must support a key for each gear.
+- **A switch** holds its key while it is on. Use **Hold the key while it is off** for the opposite. If one key switches something on and off in the game, use **Press the key at each change**. The app then presses the key briefly each time the switch changes.
+- **A gear lever or light switch** has one key for each position. The key is held until the position changes. Leave neutral or Off empty to release it. If the game has one key that goes to the next position, set it for **Each change** and leave the positions empty. A fast turn over more than one position can count as one change. The game must support a key for each gear.
 
 The [page of your car](VEHICLES.md) and the text below a control explain special behavior, for example a button that also locks the doors.
 

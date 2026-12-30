@@ -138,6 +138,7 @@ export type BindingMode =
   | "unipolar_axis"
   | "digital_hold"
   | "selector_hold"
+  | "on_change"
   | "threshold_high"
   | "threshold_low"
   | "rotary_inc"

@@ -267,6 +267,20 @@ impl ControllerRuntime {
                             if dry_run_clone.load(Ordering::Relaxed) {
                                 output.stop();
                             }
+                            // A cycle can take longer than a short press. A late release would look like a held key.
+                            if output.live() {
+                                let mut eng = engine_clone.lock().expect("engine mutex poisoned");
+                                let now = Instant::now();
+                                if eng.press_ended(now) {
+                                    let (targets, _) = eng.input_status(&cfg.profile, &decoded);
+                                    let frame = eng.evaluate(&decoded, &cfg.profile, now);
+                                    drop(eng);
+                                    if let Err(e) = output.send(targets, &frame) {
+                                        dry_run_clone.store(true, Ordering::Relaxed);
+                                        record(&app, LogLevel::Error, "output", format!("Game output stopped. {e}"));
+                                    }
+                                }
+                            }
                             if !sig_def.enabled {
                                 continue;
                             }
@@ -375,7 +389,8 @@ impl ControllerRuntime {
                         let mut eng = engine_clone.lock().expect("engine mutex poisoned");
                         let (targets, has_input) = eng.input_status(&cfg.profile, &decoded);
                         (
-                            eng.evaluate(&decoded, &cfg.profile, now),
+                            // The replies can take longer than a short press, so it must start now and not with the cycle.
+                            eng.evaluate(&decoded, &cfg.profile, Instant::now()),
                             targets,
                             has_input,
                         )

@@ -17,12 +17,12 @@
       {
         "signal": "central_lock",
         "question": "How does the central lock button work in the game?",
-        "answer": "The button still locks and unlocks the doors. The key is held while the car is locked."
+        "answer": "The button still locks and unlocks the doors. The app follows the state of the lock: on means locked."
       },
       {
         "signal": "engine_auto_stop",
         "question": "How does the Auto Stop button work in the game?",
-        "answer": "The button still switches Start-Stop in the car. The key is held while the amber light on the button is on."
+        "answer": "The button still switches Start-Stop in the car. The app follows the amber light on the button."
       },
       {
         "signal": "fog_lights",

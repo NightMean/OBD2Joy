@@ -7,6 +7,11 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
+/// Long enough for a game to see it, and short enough not to count as a held key.
+const PRESS_MS: u64 = 120;
+/// A module can miss a reply. After a longer gap, for example without the ignition, the state counts as new.
+const SHORT_GAP: Duration = Duration::from_secs(5);
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct OutputFrame {
     pub left_stick_x: i16,
@@ -35,6 +40,8 @@ pub struct MappingEngine {
     preset: BindingPreset,
     threshold_state: HashMap<String, bool>,
     rotary_prev: HashMap<String, u8>,
+    /// The last state of a switch or a dial, and when it was read.
+    last_state: HashMap<String, (u16, Instant)>,
     pulse_until: HashMap<String, Instant>,
     tap_a_until: Option<Instant>,
 }
@@ -50,6 +57,10 @@ impl BindingRule {
         match self.mode {
             BindingMode::SelectorHold => self.selector_value(profile).is_some(),
             BindingMode::DigitalHold => signal.kind == SignalKind::Digital,
+            BindingMode::OnChange => {
+                matches!(signal.kind, SignalKind::Digital | SignalKind::Selector)
+                    && !matches!(self.target, BindingTarget::GamepadAxis { .. })
+            }
             BindingMode::RotaryInc | BindingMode::RotaryDec => signal.kind == SignalKind::Rotary,
             _ => signal.kind == SignalKind::Analog,
         }
@@ -74,6 +85,7 @@ impl MappingEngine {
             preset,
             threshold_state: HashMap::new(),
             rotary_prev: HashMap::new(),
+            last_state: HashMap::new(),
             pulse_until: HashMap::new(),
             tap_a_until: None,
         }
@@ -87,6 +99,7 @@ impl MappingEngine {
     pub fn reset_inputs(&mut self) {
         self.tap_a_until = None;
         self.rotary_prev.clear();
+        self.last_state.clear();
         self.threshold_state.clear();
         self.pulse_until.clear();
     }
@@ -110,6 +123,11 @@ impl MappingEngine {
     /// Hold Xbox 360 A button briefly (used to claim Controller 1 in Parsec).
     pub fn trigger_tap_a(&mut self, duration_ms: u64) {
         self.tap_a_until = Some(Instant::now() + Duration::from_millis(duration_ms));
+    }
+
+    /// Whether a short press is over, so that its key must be released.
+    pub fn press_ended(&self, now: Instant) -> bool {
+        self.pulse_until.values().chain(&self.tap_a_until).any(|until| now >= *until)
     }
 
     pub fn evaluate(
@@ -200,6 +218,23 @@ impl MappingEngine {
                         }
                     }
                 }
+                BindingMode::OnChange => {
+                    let state = match *val {
+                        DecodedValue::Digital(on) => u16::from(on),
+                        DecodedValue::Selector(code) => code,
+                        _ => continue,
+                    };
+                    let before = self.last_state.insert(rule.id.clone(), (state, now));
+                    if before.is_some_and(|(old, seen)| old != state && now.duration_since(seen) <= SHORT_GAP) {
+                        let ms = rule.pulse_ms.unwrap_or(PRESS_MS);
+                        if let Some(end) = now.checked_add(Duration::from_millis(ms)) {
+                            self.pulse_until.insert(rule.id.clone(), end);
+                        }
+                    }
+                    if still_pressed(&mut self.pulse_until, &rule.id, now) {
+                        apply_digital_target(&mut frame, &rule.target);
+                    }
+                }
                 BindingMode::ThresholdHigh => {
                     if let DecodedValue::Analog(v) = *val {
                         let thresh = rule.threshold.unwrap_or(50.0);
@@ -254,12 +289,8 @@ impl MappingEngine {
                             }
                         }
                     }
-                    if let Some(&until) = self.pulse_until.get(&rule.id) {
-                        if now < until {
-                            apply_digital_target(&mut frame, &rule.target);
-                        } else {
-                            self.pulse_until.remove(&rule.id);
-                        }
+                    if still_pressed(&mut self.pulse_until, &rule.id, now) {
+                        apply_digital_target(&mut frame, &rule.target);
                     }
                 }
             }
@@ -275,6 +306,14 @@ impl MappingEngine {
 
         frame
     }
+}
+
+fn still_pressed(pulse_until: &mut HashMap<String, Instant>, id: &str, now: Instant) -> bool {
+    let pressed = pulse_until.get(id).is_some_and(|until| now < *until);
+    if !pressed {
+        pulse_until.remove(id);
+    }
+    pressed
 }
 
 /// Where a pressed threshold key is released. Hysteresis that reaches the resting value of the
@@ -610,6 +649,40 @@ mod tests {
             let values = raw.map(|n| ("dial".into(), DecodedValue::RotaryRaw(n))).into_iter().collect();
             let frame = engine.evaluate(&values, &profile, start + Duration::from_millis(ms));
             assert_eq!(frame.keyboard_keys, expected.map(String::from).into_iter().collect(), "at {ms} ms");
+        }
+    }
+
+    #[test]
+    fn a_key_on_change_is_pressed_for_every_new_state() {
+        let profile = load_octavia();
+        let mut engine = MappingEngine::new(serde_json::from_str(
+            r#"{"id":"test","name":"Changes","bindings":[
+            {"id":"lock","signal":"central_lock","mode":"on_change","target":{"type":"keyboard_key","key":"KeyF"}},
+            {"id":"lights","signal":"light_switch","mode":"on_change","target":{"type":"keyboard_key","key":"KeyL"}}
+        ]}"#,
+        ).unwrap());
+        let start = Instant::now();
+        for (ms, locked, lights, expected) in [
+            // The state at the start is not a change.
+            (0, Some(true), Some(1), &[][..]),
+            (400, Some(false), Some(1), &["KeyF"]),
+            (500, Some(false), Some(1), &["KeyF"]),
+            (530, Some(false), Some(1), &[]),
+            (900, Some(true), Some(2), &["KeyF", "KeyL"]),
+            (1300, Some(true), Some(3), &["KeyL"]),
+            // A missed reply does not hide a change.
+            (1700, Some(true), None, &[]),
+            (2100, Some(true), Some(4), &["KeyL"]),
+            // The state after a long time without the ignition is not a change.
+            (2500, None, None, &[]),
+            (9000, Some(false), Some(1), &[]),
+        ] {
+            let values = [
+                locked.map(|on| ("central_lock".to_string(), DecodedValue::Digital(on))),
+                lights.map(|code| ("light_switch".to_string(), DecodedValue::Selector(code))),
+            ].into_iter().flatten().collect();
+            let frame = engine.evaluate(&values, &profile, start + Duration::from_millis(ms));
+            assert_eq!(frame.keyboard_keys, expected.iter().map(|key| key.to_string()).collect(), "at {ms} ms");
         }
     }
 

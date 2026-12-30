@@ -90,6 +90,8 @@ pub enum BindingMode {
     UnipolarAxis,
     DigitalHold,
     SelectorHold,
+    /// A short press each time a switch or a dial changes, whatever its new state is.
+    OnChange,
     ThresholdHigh,
     ThresholdLow,
     RotaryInc,

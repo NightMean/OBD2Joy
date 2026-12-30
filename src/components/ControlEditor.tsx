@@ -69,7 +69,8 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
 
   if (!analog) {
     const off = signal.kind === "digital" && rules.some(r => r.invert);
-    const hint = signal.kind === "selector" ? t.holdPosition : signal.kind === "rotary" ? t.eachStep : off ? t.holdOff : t.holdOn;
+    const change = signal.kind === "digital" && rules.some(r => r.mode === "on_change");
+    const hint = signal.kind === "selector" ? t.holdPosition : signal.kind === "rotary" ? t.eachStep : change ? t.pressChange : off ? t.holdOff : t.holdOn;
     const now = signal.kind === "selector" ? currentPosition(profile, telemetry, control.id)?.id : undefined;
     return <section className="card control-editor">
       {heading}
@@ -80,6 +81,8 @@ export function ControlEditor({ control, controls, profile, layout, telemetry, c
         <p className="muted">{hint}</p>
       </>}
       {signal.kind === "digital" && rules.length > 0 &&
+        <Row name={t.onChange}><Toggle label={t.onChange} on={change} onChange={on => patch(rules, () => ({ mode: on ? "on_change" : "digital_hold" }))}/></Row>}
+      {signal.kind === "digital" && rules.length > 0 && !change &&
         <Row name={t.whenOff}><Toggle label={t.whenOff} on={off} onChange={invert => patch(rules, () => ({ invert }))}/></Row>}
       {notes}
     </section>;

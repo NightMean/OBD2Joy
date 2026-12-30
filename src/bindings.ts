@@ -38,6 +38,7 @@ export function bindingAvailable(profile: VehicleProfile, rule: BindingRule) {
     case "selector_hold":
       return rule.target.type !== "gamepad_axis" && positions(signal).some(p => p.id === rule.position);
     case "digital_hold": return signal.kind === "digital";
+    case "on_change": return rule.target.type !== "gamepad_axis" && (signal.kind === "digital" || signal.kind === "selector");
     case "rotary_inc":
     case "rotary_dec": return signal.kind === "rotary";
     default: return signal.kind === "analog";
