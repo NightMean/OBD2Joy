@@ -6,7 +6,7 @@ import { BUTTON_LABELS, keyLabel, targetLabel, targetTitle } from "../keyLabels"
 import { calibration as calibrationText } from "../locales/en/calibration";
 import { controls as t } from "../locales/en/controls";
 import type { BindingPreset, BindingTarget, GamepadAxis, GamepadButton, PlatformCapabilities, TelemetrySnapshot, VehicleProfile } from "../types";
-import { DpadIcon } from "./DpadIcon";
+import { ControllerIcon, hasIcon } from "./ControllerIcon";
 import { KeyCap } from "./KeyCap";
 
 const STICKS: GamepadAxis[] = ["left_stick_x", "right_stick_x", "left_stick_y", "right_stick_y"];
@@ -181,12 +181,12 @@ export function KeyPopup({ request, profile, controls, layout, telemetry, capabi
           </div> : <>
             {analog && <div className="key-group">
               <Heading name={steering ? t.stick : t.stickOrTrigger} hint={steering ? t.asFarAsWheel : t.asFarAsPedal}/>
-              <div className="cap-pairs">{axes.map(axis => cap({ type: "gamepad_axis", axis }, targetLabel({ type: "gamepad_axis", axis })))}</div>
+              <div className="cap-pairs">{axes.map(axis => cap({ type: "gamepad_axis", axis }, <><ControllerIcon part={axis}/>{targetLabel({ type: "gamepad_axis", axis }).replace(/ [↔↕]$/, "")}</>))}</div>
             </div>}
             {(!steering || usesKeys) && <div className="key-group">
               {analog && <Heading name={t.button} hint={t.pressedOrNot}/>}
               <div className="cap-grid">
-                {(Object.keys(BUTTON_LABELS) as GamepadButton[]).map(button => cap({ type: "gamepad_button", button }, button.startsWith("dpad_") ? <DpadIcon button={button}/> : BUTTON_LABELS[button]))}
+                {(Object.keys(BUTTON_LABELS) as GamepadButton[]).map(button => cap({ type: "gamepad_button", button }, hasIcon(button) ? <ControllerIcon part={button}/> : BUTTON_LABELS[button]))}
               </div>
             </div>}
           </>}

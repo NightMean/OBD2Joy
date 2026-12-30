@@ -157,10 +157,18 @@ button.cap.none:hover { color: var(--accent); }
 .cap-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .cap-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
 .cap-grid .cap { min-width: 0; padding: 0; }
+.key-choice :is(.cap-pairs, .cap-grid) .cap { height: 34px; }
+.cap-pairs .cap { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 6px; }
+.pad-icon { flex: none; }
+.pad-icon text { font-family: var(--sans); font-weight: 700; fill: currentColor; text-anchor: middle; dominant-baseline: central; }
+/* The colors of the letters on an Xbox controller. A key that is chosen or in use has its own color. */
+.cap:not(.chosen, .used) .pad-a { color: #4ade80; }
+.cap:not(.chosen, .used) .pad-b { color: #f87171; }
+.cap:not(.chosen, .used) .pad-x { color: #60a5fa; }
+.cap:not(.chosen, .used) .pad-y { color: #facc15; }
 /* A list of gears or positions is on the left, and the key of the chosen one on the right. It is narrow, so that the pedals stay visible. */
 .key-popup.wide { width: max-content; max-width: calc(100vw - 20px); }
-.key-popup.wide .key-columns { display: grid; grid-template-columns: fit-content(190px) 204px; gap: 12px; }
-.key-popup.wide .cap-grid { grid-template-columns: repeat(4, 1fr); }
+.key-popup.wide .key-columns { display: grid; grid-template-columns: fit-content(190px) 250px; gap: 12px; }
 .key-choice { display: grid; gap: 11px; align-content: start; }
 .key-list { list-style: none; display: grid; align-content: start; gap: 2px; margin-left: -6px; padding-right: 8px; border-right: 1px solid var(--border-strong); max-height: 340px; overflow-y: auto; scrollbar-width: thin; }
 .key-list button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 4px 3px 6px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
