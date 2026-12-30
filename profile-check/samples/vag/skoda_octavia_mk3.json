@@ -23,5 +23,6 @@
   { "signal": "steering_angle", "bytes": [252, 215, 1], "expected": 80.9 },
   { "signal": "steering_angle", "bytes": [255, 238, 1], "expected": 1.8 },
   { "signal": "brake", "bytes": [0, 8, 222], "expected": 22.7 },
+  { "signal": "brake", "bytes": [0, 255, 246], "expected": -0.1 },
   { "signal": "accelerator", "bytes": [36], "expected": 14.117647 }
 ]

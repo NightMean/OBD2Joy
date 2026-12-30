@@ -149,7 +149,7 @@ mod tests {
             byte_length: 2,
             bit_shift: 0,
             bit_length: None,
-            signed: false,
+            signed: true,
             endian: Endianness::Big,
             scale: 0.01,
             bias: 0.0,

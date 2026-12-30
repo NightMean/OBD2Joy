@@ -106,7 +106,7 @@
         "type": "numeric",
         "byte_offset": 1,
         "byte_length": 2,
-        "signed": false,
+        "signed": true,
         "endian": "big",
         "scale": 0.01,
         "bias": 0.0
