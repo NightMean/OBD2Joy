@@ -13,6 +13,9 @@ export interface AppUpdate {
   checkQuietly: () => Promise<void>;
 }
 
+/** The answer of the update library when GitHub replies, but has no release file. The internet connection works then. */
+const NO_RELEASE = "Could not fetch a valid release JSON from the remote";
+
 /** Checks for an update, then installs it. Use it in the application shell: a download must
  * continue and report its result when the user opens another page. */
 export function useAppUpdate(): AppUpdate {
@@ -49,7 +52,7 @@ export function useAppUpdate(): AppUpdate {
       setStatus(found ? settings.available(found.version) : settings.latest);
     } catch (e) {
       console.error("App update failed", e);
-      setStatus(update ? settings.installFailed : settings.checkFailed);
+      setStatus(update ? settings.installFailed : String(e).includes(NO_RELEASE) ? settings.noUpdateInfo : settings.checkFailed);
     } finally {
       setBusy(false);
     }

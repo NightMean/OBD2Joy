@@ -8,6 +8,7 @@ export const settings = {
   checking: "Checking for updates…",
   latest: "You have the latest version.",
   checkFailed: "The check failed. Check your internet connection and try again.",
+  noUpdateInfo: "GitHub has no update information at the moment. Try again later.",
   available: (version: string) => `Version ${version} is available.`,
   install: "Install and restart",
   installing: "Installing the update…",

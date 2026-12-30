@@ -31,6 +31,21 @@ fn component(module: &str) -> Option<&str> {
     })
 }
 
+/// The update library reports a failed check without the cause or the effect. These texts replace it.
+fn failed_update_check(entry: &Record) -> Option<&'static str> {
+    if !entry.target().starts_with("tauri_plugin_updater") {
+        return None;
+    }
+    let message = entry.args().to_string();
+    if message.starts_with("update endpoint did not respond with a successful status code") {
+        Some("GitHub has no update information for OBD2Joy at the moment. The app works without it.")
+    } else if message.starts_with("failed to check for updates") {
+        Some("The app could not reach GitHub to check for updates. The app works without it.")
+    } else {
+        None
+    }
+}
+
 impl Logger {
     fn level(&self, level: Level) -> Option<LogLevel> {
         match level {
@@ -53,6 +68,9 @@ impl Log for Logger {
     }
 
     fn log(&self, entry: &Record) {
+        if let (Some(app), Some(text)) = (self.app.get(), failed_update_check(entry)) {
+            return record(app, LogLevel::Info, "app", text);
+        }
         if self.console.matches(entry) {
             self.console.log(entry);
         }
