@@ -119,29 +119,58 @@ fn read_combined(
     Ok(())
 }
 
-/// A request for several inputs. A slow one contains only inputs with a low priority.
+/// A request for several inputs. One with only low priority inputs has a turn, so that the slow
+/// requests do not delay the steering all in the same cycle.
 struct CombinedGroup {
-    slow: bool,
+    turn: Option<u64>,
     tx: String,
     reads: Vec<CombinedRead>,
 }
 
 /// The combined reads for the inputs that are on. An input with a low priority never joins a
 /// request of each cycle.
-fn combined_reads(profile: &VehicleProfile) -> Vec<CombinedGroup> {
+fn combined_reads(profile: &VehicleProfile, low_every: u64) -> Vec<CombinedGroup> {
     let Some(combined) = &profile.combined_reads else { return Vec::new() };
+    let mut turns = (0..low_every).cycle();
     combined.requests.iter()
-        .map(|names| {
-            let signals: Vec<_> = names.iter().filter_map(|name| profile.signals.get(name)).filter(|s| s.enabled).collect();
+        .filter_map(|names| {
+            let signals: Vec<_> = names.iter().filter_map(|name| profile.signals.get(name)).collect();
+            // Other modules can delay a request that is not for them by seconds.
+            let modules: Vec<_> = signals.iter().filter_map(|s| CombinedRead::new(&s.source)).map(|r| r.tx).collect();
+            let tx = match modules.first() {
+                Some(first) if modules.iter().all(|tx| tx == first) => first,
+                _ => &combined.tx,
+            };
+            let signals: Vec<_> = signals.into_iter().filter(|s| s.enabled).collect();
             let slow = signals.iter().all(|s| s.priority == SignalPriority::Low);
-            let reads = signals.iter()
+            let reads: Vec<_> = signals.iter()
                 .filter(|s| slow || s.priority == SignalPriority::High)
                 .filter_map(|s| CombinedRead::new(&s.source))
                 .collect();
-            CombinedGroup { slow, tx: combined.tx.clone(), reads }
+            if reads.is_empty() {
+                return None;
+            }
+            Some(CombinedGroup { turn: if slow { turns.next() } else { None }, tx: tx.clone(), reads })
         })
-        .filter(|group| !group.reads.is_empty())
         .collect()
+}
+
+/// How many turns an input without a key waits during a game.
+const TURNS_WITHOUT_KEY: u64 = 5;
+
+/// Whether the low priority inputs of this cycle are read. Each read delays the steering, so during
+/// a game an input without a key is read less often.
+fn low_due(cycle: u64, low_every: u64, live: bool, has_key: bool) -> bool {
+    !live || has_key || (cycle / low_every) % TURNS_WITHOUT_KEY == 0
+}
+
+/// The turn of an input with a low priority: the one of the request that already has its reply.
+fn low_turn(source: &SignalSource, groups: &[CombinedGroup]) -> u64 {
+    let Some(read) = CombinedRead::new(source) else { return 0 };
+    groups.iter()
+        .find(|group| group.reads.iter().any(|r| r.rx == read.rx && r.id == read.id))
+        .and_then(|group| group.turn)
+        .unwrap_or(0)
 }
 
 pub struct ControllerRuntime {
@@ -261,8 +290,12 @@ impl ControllerRuntime {
                     .filter(|s| s.enabled && !matches!(s.source, SignalSource::Lamps { .. })).count();
                 let mut was_live = false;
                 let mut last_speed = Instant::now();
-                let combined = combined_reads(&cfg.profile);
                 let low_every = adapter_config.low_priority_every_n.max(1) as u64;
+                let combined = combined_reads(&cfg.profile, low_every);
+                let low_turns: BTreeMap<&String, u64> = cfg.profile.signals.iter()
+                    .filter(|(_, s)| s.enabled && s.priority == SignalPriority::Low)
+                    .map(|(name, s)| (name, low_turn(&s.source, &combined)))
+                    .collect();
 
                 while !stop_clone.load(Ordering::Relaxed) {
                     let now = Instant::now();
@@ -303,9 +336,14 @@ impl ControllerRuntime {
                             }
                         }
                     } else {
-                        let poll_low = cycle % low_every == 0;
+                        let turn = cycle % low_every;
+                        let has_key = {
+                            let eng = engine_clone.lock().expect("engine mutex poisoned");
+                            low_turns.iter().any(|(name, t)| *t == turn && eng.uses(name, &cfg.profile))
+                        };
+                        let low_due = low_due(cycle, low_every, output.live(), has_key);
                         let mut replies = Replies::new();
-                        for group in combined.iter().filter(|group| poll_low || !group.slow) {
+                        for group in combined.iter().filter(|group| group.turn.is_none_or(|t| low_due && t == turn)) {
                             if let Err(e) = read_combined(transport.as_mut(), &mut replies, &group.tx, &group.reads) {
                                 read_error = Some(e.to_string());
                                 break;
@@ -336,7 +374,7 @@ impl ControllerRuntime {
                             if !sig_def.enabled {
                                 continue;
                             }
-                            if sig_def.priority == SignalPriority::Low && !poll_low {
+                            if low_turns.get(sig_name).is_some_and(|t| !low_due || *t != turn) {
                                 continue;
                             }
                             if let SignalSource::Uds { .. } = &sig_def.source {
@@ -650,5 +688,33 @@ mod tests {
         assert_eq!(fail_until(4, 0), (true, 4));
         assert_eq!(fail_until(9, 0), (false, 5));
         assert_eq!(fail_until(9, 2), (false, 2));
+    }
+
+    #[test]
+    fn slow_requests_take_turns_and_go_only_to_their_own_module() {
+        let uds = |tx: &str, rx: &str, id: &str, priority: &str| serde_json::json!({
+            "kind": "digital", "priority": priority, "decode": { "type": "bitmask", "byte_index": 0, "bit_mask": 1 },
+            "source": { "type": "uds", "tx": tx, "rx": rx, "service": "22", "id": id, "expected_frames": 1 }
+        });
+        let profile: VehicleProfile = serde_json::from_value(serde_json::json!({
+            "schema_version": 1, "min_app_version": "0.1.0", "id": "test/car",
+            "meta": { "make": "Test", "model": "Car", "status": "community" },
+            "combined_reads": { "tx": "700", "requests": [["a", "b"], ["c"], ["d", "e"]] },
+            "signals": {
+                "a": uds("712", "77C", "1001", "high"), "b": uds("713", "77D", "1002", "high"),
+                "c": uds("70E", "778", "1003", "low"),
+                "d": uds("746", "7B0", "1004", "low"), "e": uds("746", "7B0", "1005", "low"),
+                "same_reply_as_e": uds("746", "7B0", "1005", "low"), "alone": uds("746", "7B0", "1006", "low")
+            }
+        })).unwrap();
+        let groups = combined_reads(&profile, 5);
+        let sent: Vec<_> = groups.iter().map(|g| (g.tx.as_str(), g.turn)).collect();
+        assert_eq!(sent, [("700", None), ("70E", Some(0)), ("746", Some(1))]);
+        let turn = |name: &str| low_turn(&profile.signals[name].source, &groups);
+        assert_eq!((turn("same_reply_as_e"), turn("alone")), (1, 0));
+        assert_eq!(combined_reads(&profile, 1)[2].turn, Some(0));
+
+        let reads = |live, has_key| (0..25).filter(|cycle| cycle % 5 == 1 && low_due(*cycle, 5, live, has_key)).count();
+        assert_eq!((reads(false, false), reads(true, true), reads(true, false)), (5, 5, 1));
     }
 }

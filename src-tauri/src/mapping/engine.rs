@@ -104,6 +104,11 @@ impl MappingEngine {
         self.pulse_until.clear();
     }
 
+    /// Whether the layout uses this input.
+    pub fn uses(&self, signal: &str, profile: &VehicleProfile) -> bool {
+        self.preset.bindings.iter().any(|rule| rule.signal == signal && rule.available(profile))
+    }
+
     pub fn input_status(
         &self,
         profile: &VehicleProfile,
