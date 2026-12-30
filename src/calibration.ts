@@ -45,11 +45,20 @@ export function steeringLimits(preset: BindingPreset | undefined, signal: Signal
 /** The number that the user sees and edits. A small number, for example a voltage, needs a decimal. */
 export const readable = (value: number) => value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
 
+const withUnit = (value: number | string, unit = "") => `${value}${unit === "%" || !unit ? unit : ` ${unit}`}`;
+
 /** The reading that gives 100% of a pedal, for example "19 bar". */
-export function fullPress(signal: SignalDefinition, saved: Range | undefined) {
-  const full = readable(saved?.max ?? signal.range?.max ?? 100), unit = signal.range?.unit ?? "";
-  return `${full}${unit === "%" || !unit ? unit : ` ${unit}`}`;
-}
+export const fullPress = (signal: SignalDefinition, saved: Range | undefined) =>
+  withUnit(readable(saved?.max ?? signal.range?.max ?? 100), signal.range?.unit);
+
+/** How hard a pedal is pressed now. A released pedal can read slightly below its range. */
+const pressNow = (signal: SignalDefinition, value: number) => readable(Math.max(signal.range?.min ?? 0, value));
+
+export const press = (signal: SignalDefinition, value: number) => withUnit(pressNow(signal, value), signal.range?.unit);
+
+/** For example "12 of 26 bar". */
+export const pressOfFull = (signal: SignalDefinition, value: number, saved: Range | undefined) =>
+  `${pressNow(signal, value)} of ${fullPress(signal, saved)}`;
 
 /** The range of a pedal from its lowest and highest reading. A light touch gives undefined. */
 export function pedalRange(signal: SignalDefinition, seen: Range | undefined): Range | undefined {

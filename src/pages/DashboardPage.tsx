@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { positions } from "../bindings";
-import { fullPress, steeringLimits, travel, type Calibration } from "../calibration";
+import { fullPress, pressOfFull, steeringLimits, travel, type Calibration } from "../calibration";
 import { CalibrationWindow, type CalibrationTarget } from "../components/Calibrate";
 import { ControlIcon, type IconState } from "../components/ControlIcon";
 import { GearGate } from "../components/GearGate";
@@ -141,8 +141,10 @@ export function DashboardPage(props: Props) {
 
       {pedals.length > 0 && <div className="pedals">
         {pedals.map(pedal => {
-          const value = telemetry.signals[pedal.id];
-          const pressed = value === undefined ? 0 : travel(profile.signals[pedal.id], value, calibration?.[pedal.id]);
+          const value = telemetry.signals[pedal.id], signal = profile.signals[pedal.id], saved = calibration?.[pedal.id];
+          const pressed = value === undefined ? 0 : travel(signal, value, saved);
+          // A second percentage next to the first one would be confusing.
+          const measured = value !== undefined && signal.range?.unit !== "%";
           return <div key={pedal.id} className="instrument">
             <button type="button" className="pedal-drawing" aria-label={t.changeKeys(pedal.name)} onClick={open(pedal)}>
               <PedalBar id={pedal.id} pressed={pressed} hz={telemetry.hz}/>
@@ -151,7 +153,7 @@ export function DashboardPage(props: Props) {
             <div className="reading">
               <strong>{value === undefined ? "–" : `${Math.round(pressed * 100)}%`}</strong>
               <span title={value === undefined ? t.noReading : undefined}>{pedal.name}</span>
-              {followsTravel(profile, layout, pedal) && <span>{dashboard.fullAt(fullPress(profile.signals[pedal.id], calibration?.[pedal.id]))}</span>}
+              {followsTravel(profile, layout, pedal) && <span>{measured ? pressOfFull(signal, value, saved) : dashboard.fullAt(fullPress(signal, saved))}</span>}
               <div>{partCaps(pedal, pedals.length > 2)}</div>
             </div>
           </div>;

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { pedalLimits, pedalRange, readable, STEERING_LIMITS, steeringLimits, travel, type Calibration, type Range, type Sides } from "../calibration";
+import { pedalLimits, pedalRange, press, readable, STEERING_LIMITS, steeringLimits, type Calibration, type Range, type Sides } from "../calibration";
 import { controlsOf, followsTravel, type Control } from "../controls";
 import { calibration as t } from "../locales/en/calibration";
 import { dashboard } from "../locales/en/dashboard";
+import { LimitBar } from "./LimitBar";
 import { Toggle } from "./Toggle";
 import type { BindingPreset, TelemetrySnapshot, VehicleProfile } from "../types";
 
@@ -20,6 +21,8 @@ interface Props {
 const without = (calibration: Calibration | undefined, ids: string[]): Calibration =>
   Object.fromEntries(Object.entries(calibration ?? {}).filter(([id]) => !ids.includes(id)));
 const orNone = (calibration: Calibration) => Object.keys(calibration).length ? calibration : undefined;
+/** Leaves room to drag a mark to a higher value. */
+const withRoom = (highest: number, limit: number) => Math.min(limit, highest * 1.25);
 const inside = (value: number, limits: Range) => value >= limits.min && value <= limits.max;
 
 interface FieldProps {
@@ -77,9 +80,9 @@ function CalibrateWheel({ profile, layout, signals, saved, onSave, onClose }: Pr
   const limit = (side: Side) => typed[side] === undefined ? shown(side) : Number(typed[side]);
   const usable = sides.every(side => inside(limit(side), STEERING_LIMITS));
   const right = limit("right"), left = split ? limit("left") : right;
-  const top = Math.max(reach, now.left, now.right, usable ? left : 0, usable ? right : 0);
-  const place = (reading: number) => 50 + reading / top * 50;
-  const turned = angle ?? 0;
+  const normal = limitsOf(undefined);
+  const top = Math.max(reach, withRoom(Math.max(normal.left, normal.right, now.left, now.right, usable ? left : 0, usable ? right : 0), max));
+  const setAngle = (side: Side, next: string | undefined) => setTyped(previous => ({ ...previous, [side]: next }));
   const changed = sides.some(side => typed[side] !== undefined || seen[side] !== undefined) || (!split && now.left !== now.right);
   // Angles that the user did not change keep their source, for example the default of the car.
   const result = changed ? { ...base, steering_angle: { min: -left, max: right } } : base;
@@ -104,15 +107,15 @@ function CalibrateWheel({ profile, layout, signals, saved, onSave, onClose }: Pr
         {split && <span>{t[side]}</span>}
         <div className="calibrate-angle">
           <NumberField label={split ? t.sideAngle(t[side]) : t.angle} value={String(shown(side))} typed={typed[side]} invalid={!inside(limit(side), STEERING_LIMITS)}
-            describedBy="calibrate-limits" onType={next => setTyped(previous => ({ ...previous, [side]: next }))}/>
+            describedBy="calibrate-limits" onType={next => setAngle(side, next)}/>
           <span>°</span>
         </div>
       </div>)}
     </div>
-    <div className="calibrate-bar centered">
-      <i style={{ left: `${Math.min(50, place(turned))}%`, width: `${Math.abs(place(turned) - 50)}%` }}/>
-      {usable && <><u style={{ left: `${place(-left)}%` }}/><u style={{ left: `${place(right)}%` }}/></>}
-    </div>
+    <LimitBar scale={{ min: -top, max: top }} origin={0} reading={angle} className="wheel" marks={usable ? [
+      { label: t.sideAngle(t.left), at: -left, text: `${left}°`, limits: { min: -max, max: -min }, onMove: value => setAngle(split ? "left" : "right", String(Math.round(-value))) },
+      { label: t.sideAngle(t.right), at: right, text: `${right}°`, limits: STEERING_LIMITS, onMove: value => setAngle("right", String(Math.round(value))) },
+    ] : []}/>
     <p id="calibrate-limits" className={usable ? "muted" : "key-issue"}>{!usable ? t.enter(min, max, "°")
       : angle === undefined ? "" : `${Math.round(Math.min(1, Math.abs(angle) / (angle < 0 ? left : right)) * 100)}%, ${dashboard.degrees(angle)}`}</p>
     {/* Both sides start with the angle that is in the window now. */}
@@ -170,22 +173,22 @@ function CalibratePedals({ profile, signals, saved, pedals, onSave, onClose }: P
   }}>
     <h2>{t.pedalsTitle}</h2>
     <p>{signals ? t.pedalsText : t.pedalsTyped}</p>
-    {rows.map(({ pedal, signal, text, shown, full, limits, usable, range }) => {
+    {rows.map(({ pedal, signal, text, shown, full, limits, usable }) => {
       const value = signals?.[pedal.id], min = signal.range?.min ?? 0, unit = signal.range?.unit;
-      const used = range ?? base?.[pedal.id];
-      const top = Math.max(signal.range?.max ?? 100, seen[pedal.id]?.max ?? 0, usable ? full : 0);
-      const place = (reading: number) => `${Math.max(0, Math.min(1, (reading - min) / (top - min))) * 100}%`;
+      const top = Math.max(seen[pedal.id]?.max ?? 0, withRoom(Math.max(signal.range?.max ?? 100, usable ? full : 0), limits.max));
+      const setFull = (next: string | undefined) => setTyped(previous => ({ ...previous, [pedal.id]: next }));
       const hint = `calibrate-${pedal.id}`;
       return <div key={pedal.id} className="calibrate-pedal">
         <b>{pedal.name}</b>
-        <span className="muted">{value === undefined || !usable ? "–" : `${Math.round(travel(signal, value, used) * 100)}%`}</span>
+        <span className="muted">{value === undefined ? "–" : press(signal, value)}</span>
         <label>{t.fullAt}
           <NumberField label={t.fullAtPedal(pedal.name)} value={String(shown)} typed={text} decimals invalid={!usable} describedBy={hint}
-            onType={next => setTyped(previous => ({ ...previous, [pedal.id]: next }))}/>
+            onType={setFull}/>
           <span>{unit}</span>
         </label>
-        <div className="calibrate-bar"><i className={`pedal-${pedal.id}`} style={{ width: value === undefined ? 0 : place(value) }}/>
-          {usable && <u style={{ left: place(full) }}/>}</div>
+        <LimitBar scale={{ min, max: top }} origin={min} reading={value} className={`pedal-${pedal.id}`} marks={usable ? [
+          { label: t.fullAtPedal(pedal.name), at: full, text: press(signal, full), limits, onMove: next => setFull(String(readable(next))) },
+        ] : []}/>
         <p id={hint} className="key-issue">{!usable && t.enter(limits.min, limits.max, unit)}</p>
       </div>;
     })}

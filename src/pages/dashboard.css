@@ -206,11 +206,13 @@ button.cap.none:hover { color: var(--accent); }
 .calibrate-pedal input[type="text"] { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
 .calibrate-pedal .key-issue:empty { display: none; }
 .calibrate-pedal .key-issue { grid-column: 1 / -1; }
-.calibrate-bar { position: relative; grid-column: 1 / -1; height: 10px; border-radius: 5px; background: var(--bg); }
-.calibrate-bar i { display: block; height: 100%; border-radius: 5px; }
-.calibrate-bar.centered i { position: absolute; background: var(--accent); }
-/* The point of 100% */
-.calibrate-bar u { position: absolute; top: -4px; width: 2px; height: 18px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.limit-bar { position: relative; grid-column: 1 / -1; height: 10px; margin: 5px 0; border-radius: 5px; background: var(--bg); }
+.limit-bar i { position: absolute; height: 100%; border-radius: 5px; }
+.limit-bar .wheel { background: var(--accent); }
+/* The mark is easy to grab because its box is wider than the line. */
+.limit-bar [role="slider"] { position: absolute; top: -9px; width: 24px; height: 28px; margin-left: -12px; border-radius: 6px; cursor: ew-resize; touch-action: none; }
+.limit-bar [role="slider"]::before { content: ""; position: absolute; top: 3px; left: 10px; width: 4px; height: 22px; border-radius: 2px; background: var(--text); }
+.limit-bar [role="slider"]:is(:hover, :active)::before { left: 9px; width: 6px; border-radius: 3px; }
 .calibrate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .calibrate-actions .btn-primary { margin-left: auto; }
 
