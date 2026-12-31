@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const HELP = `Usage: npm run check [-- --quick]
 
-Runs the linters, the type check, the Rust tests, the catalog check and the frontend build.
+Runs the linters, the type check, all tests, the catalog check and the frontend build.
 
   --quick   Skip the desktop app in src-tauri, which needs the Tauri system libraries.
   --help    Show this text.`;
@@ -20,6 +20,7 @@ const groups = [
   [
     ["Frontend linter", "npm run -s lint"],
     ["Type check", "npx --no-install tsc"],
+    ["Frontend tests", "npm test"],
     ["Vehicle catalog", "npm run -s catalog -- --check"],
     ["Vehicle profiles", "cargo test --locked --manifest-path profile-check/Cargo.toml"],
   ],

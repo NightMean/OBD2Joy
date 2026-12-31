@@ -8,6 +8,7 @@
     "dev": "vite",
     "catalog": "node scripts/catalog.mjs",
     "check": "node scripts/check.mjs",
+    "test": "vitest run",
     "lint": "oxlint --deny-warnings --report-unused-disable-directives",
     "build": "tsc && vite build",
     "preview": "vite preview",
@@ -29,6 +30,7 @@
     "@vitejs/plugin-react": "^4.4.1",
     "oxlint": "^1.100.0",
     "typescript": "^5.8.3",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "vitest": "^5.1.2"
   }
 }

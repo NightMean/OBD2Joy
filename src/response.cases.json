@@ -1,0 +1,19 @@
+[
+  { "name": "a pedal moves from the end of its dead zone to its maximum", "mode": "unipolar_axis", "range": { "min": 0, "max": 100, "deadzone": 2 },
+    "rule": {}, "readings": [[-5, 0], [2, 0], [51, 0.5], [100, 1], [130, 1]] },
+  { "name": "a calibrated pedal with a curve", "mode": "unipolar_axis", "range": { "min": 0, "max": 100 },
+    "rule": { "min_override": 10, "max_override": 50, "curve": 2 }, "readings": [[10, 0], [30, 0.25], [50, 1]] },
+  { "name": "a reversed pedal", "mode": "unipolar_axis", "range": { "min": 0, "max": 100 },
+    "rule": { "invert": true }, "readings": [[0, 1], [25, 0.75], [100, 0]] },
+  { "name": "a pedal without a range", "mode": "unipolar_axis", "range": null, "rule": {}, "readings": [[50, 0.5]] },
+  { "name": "steering with its own angle on each side", "mode": "bipolar_axis", "range": { "min": -500, "max": 500 },
+    "rule": { "min_override": -60, "max_override": 120 }, "readings": [[-60, 1], [-30, 0.5], [0, 0], [60, 0.5], [120, 1]] },
+  { "name": "steering with one angle for both sides", "mode": "bipolar_axis", "range": { "min": -500, "max": 480 },
+    "rule": { "max_override": 90 }, "readings": [[-45, 0.5], [45, 0.5]] },
+  { "name": "steering without overrides uses the range of the car on each side", "mode": "bipolar_axis", "range": { "min": -200, "max": 100 },
+    "rule": {}, "readings": [[-100, 0.5], [50, 0.5]] },
+  { "name": "a pedal on a stick rests at its minimum", "mode": "bipolar_axis", "range": { "min": 20, "max": 120 },
+    "rule": {}, "readings": [[20, 0], [70, 0.5], [120, 1]] },
+  { "name": "a stick without a range", "mode": "bipolar_axis", "range": null, "rule": {}, "readings": [[-90, 0.5], [90, 0.5], [180, 1]] },
+  { "name": "a stick without a minimum", "mode": "bipolar_axis", "range": { "max": 100 }, "rule": {}, "readings": [[-50, 0.5], [50, 0.5]] }
+]

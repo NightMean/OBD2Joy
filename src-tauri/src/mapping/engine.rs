@@ -455,6 +455,32 @@ mod tests {
         assert!(!frame.keyboard_keys.contains("KeyS"));
     }
 
+    /// The frontend runs the same file for the graph of a control.
+    #[test]
+    fn axes_match_the_cases_of_the_frontend() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!("../../../src/response.cases.json")).unwrap();
+        for case in cases.as_array().unwrap() {
+            let stick = case["mode"] == "bipolar_axis";
+            let mut rule = serde_json::json!({
+                "id": "axis", "signal": "steering_angle", "mode": case["mode"],
+                "target": { "type": "gamepad_axis", "axis": if stick { "left_stick_x" } else { "left_trigger" } },
+            });
+            rule.as_object_mut().unwrap().extend(case["rule"].as_object().unwrap().clone());
+            let mut preset = load_preset("controller");
+            preset.bindings = vec![serde_json::from_value(rule).unwrap()];
+            let mut profile = load_octavia();
+            profile.signals.get_mut("steering_angle").unwrap().range = serde_json::from_value(case["range"].clone()).unwrap();
+            let mut engine = MappingEngine::new(preset);
+            for pair in case["readings"].as_array().unwrap() {
+                let (reading, expected) = (pair[0].as_f64().unwrap(), pair[1].as_f64().unwrap());
+                let vals = BTreeMap::from([("steering_angle".into(), DecodedValue::Analog(reading))]);
+                let frame = engine.evaluate(&vals, &profile, Instant::now());
+                let output = if stick { f64::from(frame.left_stick_x).abs() / 32767.0 } else { f64::from(frame.left_trigger) / 255.0 };
+                assert!((output - expected).abs() < 0.003, "{}, reading {reading}: {output}", case["name"]);
+            }
+        }
+    }
+
     #[test]
     fn steering_uses_the_angle_of_each_side() {
         let profile = load_octavia();
