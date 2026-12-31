@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from "react";
 import { positions } from "../bindings";
 import { fullPress, pressOfFull, steeringLimits, travel, type Calibration } from "../calibration";
 import { CalibrationWindow, type CalibrationTarget } from "../components/Calibrate";
@@ -110,7 +110,7 @@ export function DashboardPage(props: Props) {
   ].filter(Boolean).join(" ");
 
   return <div className={`dashboard card${pedals.length > 2 ? " three-pedals" : ""}${others.length || gear ? "" : " basic"}`}>
-    {others.length > 0 && <div className={`tiles${compact ? " compact" : ""}`} style={compact ? undefined : { gridTemplateColumns: `repeat(${Math.min(4, others.length)}, minmax(0, 1fr))` }}>
+    {others.length > 0 && <div className={`tiles${compact ? " compact" : ""}`} style={{ "--columns": compact ? 6 : Math.min(4, others.length) } as CSSProperties}>
       {others.map(control => {
         const { text, icon } = read(control, profile, telemetry);
         const detail = !compact || text === t.noReading || profile.signals[control.signals[0]].kind !== "digital";
