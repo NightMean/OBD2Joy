@@ -2,6 +2,8 @@ pub mod discovery;
 pub mod engine;
 pub mod mapping;
 pub mod output;
+#[cfg(test)]
+mod frontend_types;
 mod layouts;
 mod logging;
 mod self_test;
@@ -53,6 +55,7 @@ pub(crate) fn record(app: &AppHandle, level: LogLevel, component: &str, message:
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AppBuildInfo {
     pub version: &'static str,
     pub git_commit: &'static str,

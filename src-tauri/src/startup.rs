@@ -11,9 +11,11 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StartupSettings"))]
 pub struct Startup {
     sign_in: bool,
     minimized: bool,
+    /// In percent.
     interface_size: u32,
 }
 

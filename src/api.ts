@@ -11,9 +11,12 @@ import type {
   PrerequisiteItem,
   ProfileSyncReport,
   SerialPortInfo,
+  SessionConfig,
   SnifferDiffEvent,
+  SnifferRequest,
   StartupSettings,
   TelemetrySnapshot,
+  UdsScanRequest,
   VehicleProfile,
 } from "./types";
 
@@ -69,41 +72,16 @@ export const api = {
       simulate: params.simulate,
     }),
 
-  startSession: (config: {
-    port_name: string | null;
-    baud_rate: number;
-    serial_timeout_ms: number;
-    simulate: boolean;
-    dry_run: boolean;
-    profile: VehicleProfile;
-    preset: BindingPreset;
-  }) => invokeAdapter<void>("start_session", { config }),
+  startSession: (config: SessionConfig) => invokeAdapter<void>("start_session", { config }),
 
   stopSession: () => invokeAdapter<void>("stop_session"),
   setSessionDryRun: (dryRun: boolean) => invoke<void>("set_session_dry_run", { dryRun }),
   updateActivePreset: (preset: BindingPreset) => invoke<void>("update_active_preset", { preset }),
   triggerTapA: () => invoke<void>("trigger_tap_a"),
 
-  scanUdsDids: (request: {
-    port_name: string | null;
-    baud_rate: number;
-    simulate: boolean;
-    tx_header: string;
-    rx_header: string;
-    did_spec: string;
-  }) => invokeAdapter<DiscoveredDid[]>("scan_uds_dids", { request }),
+  scanUdsDids: (request: UdsScanRequest) => invokeAdapter<DiscoveredDid[]>("scan_uds_dids", { request }),
 
-  startSniffer: (request: {
-    port_name: string | null;
-    baud_rate: number;
-    simulate: boolean;
-    passive_can: boolean;
-    tx_header: string;
-    rx_header: string;
-    did_spec: string;
-    can_filter: string;
-    can_mask: string;
-  }, onFailure: () => void) => {
+  startSniffer: (request: SnifferRequest, onFailure: () => void) => {
     const onError = new Channel<void>();
     onError.onmessage = onFailure;
     return invokeAdapter<void>("start_sniffer", { request, onError });

@@ -14,6 +14,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct UdsScanRequest {
     pub port_name: Option<String>,
     pub baud_rate: u32,
@@ -24,6 +25,7 @@ pub struct UdsScanRequest {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 pub struct DiscoveredDid {
     pub did: String,
     pub length: usize,
@@ -36,6 +38,7 @@ pub struct DiscoveredDid {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SnifferRequest {
     pub port_name: Option<String>,
     pub baud_rate: u32,
@@ -49,6 +52,7 @@ pub struct SnifferRequest {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SnifferDiffEvent {
     pub source_id: String,
     pub hex: String,

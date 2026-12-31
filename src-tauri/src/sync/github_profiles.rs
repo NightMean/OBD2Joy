@@ -27,6 +27,7 @@ pub struct ProfileIndexEntry {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ProfileSyncReport {
     pub synced_ids: Vec<String>,
     pub requires_app_update: Vec<String>,

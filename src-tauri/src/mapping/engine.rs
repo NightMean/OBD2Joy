@@ -13,6 +13,7 @@ const PRESS_MS: u64 = 120;
 const SHORT_GAP: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct OutputFrame {
     pub left_stick_x: i16,
     pub left_stick_y: i16,

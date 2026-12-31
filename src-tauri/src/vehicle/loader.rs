@@ -32,6 +32,7 @@ pub enum ProfileError {
 
 /// Source layer for a loaded profile (higher layers override lower layers by `id`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ProfileLayer {
     Bundled,
@@ -41,6 +42,7 @@ pub enum ProfileLayer {
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LoadedProfile {
     pub profile: VehicleProfile,
     pub layer: ProfileLayer,

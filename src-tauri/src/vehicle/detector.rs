@@ -10,6 +10,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum MatchTier {
     Verified,
@@ -17,6 +18,7 @@ pub enum MatchTier {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 pub struct SignalProbeResult {
     pub signal: String,
     pub responded: bool,
@@ -24,6 +26,7 @@ pub struct SignalProbeResult {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 pub struct ProfileMatch {
     pub profile_id: String,
     pub make: String,
@@ -37,6 +40,7 @@ pub struct ProfileMatch {
 
 /// The VIN stays in the detection code. Nothing else needs it, and it identifies the owner.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 pub struct DetectionReport {
     pub ecu_part_numbers: BTreeMap<String, String>,
     pub matches: Vec<ProfileMatch>,

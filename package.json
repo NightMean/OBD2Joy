@@ -11,6 +11,7 @@
     "test": "vitest run",
     "lint": "oxlint --deny-warnings --report-unused-disable-directives",
     "build": "tsc && vite build",
+    "types": "cargo test --locked --manifest-path src-tauri/Cargo.toml --lib write_frontend_types -- --ignored",
     "preview": "vite preview",
     "tauri": "tauri"
   },

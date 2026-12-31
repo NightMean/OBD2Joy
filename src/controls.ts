@@ -142,7 +142,7 @@ function newRule(profile: VehicleProfile, part: Part, target: BindingTarget): Bi
   return {
     id: newId(), signal: part.signal, enabled: true, target, mode, position: part.position, invert: part.invert ?? false, curve: 1,
     threshold: threshold ? defaultThreshold(profile.signals[part.signal], mode) : undefined,
-    hysteresis: threshold ? 2 : undefined,
+    hysteresis: threshold ? 2 : undefined, hold: false,
   };
 }
 

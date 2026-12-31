@@ -15,6 +15,7 @@ const MAX_MESSAGE: usize = 1000;
 const FIRST_ID: u64 = 1_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum LogLevel {
     Verbose,
@@ -24,6 +25,7 @@ pub enum LogLevel {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AppLogEntry {
     #[serde(default)]
     pub id: u64,

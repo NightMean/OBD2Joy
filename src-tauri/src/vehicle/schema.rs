@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 pub const SUPPORTED_SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
 pub struct VehicleProfile {
     #[serde(rename = "$schema", skip_serializing_if = "Option::is_none")]
@@ -27,6 +28,7 @@ pub struct VehicleProfile {
 /// Inputs that one request can read, because all modules listen to `tx`. The inputs of a request
 /// come from different modules or all from the same module.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(deny_unknown_fields)]
 pub struct CombinedReads {
     pub tx: String,
@@ -59,6 +61,7 @@ impl CombinedRead {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
 pub struct ProfileMeta {
     pub make: String,
@@ -68,6 +71,7 @@ pub struct ProfileMeta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub platform: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional, as = "Option<Vec<String>>"))]
     pub tested_transmissions: Vec<String>,
     pub status: ProfileStatus,
     #[serde(default)]
@@ -75,10 +79,12 @@ pub struct ProfileMeta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional, as = "Option<Vec<VehicleTip>>"))]
     pub tips: Vec<VehicleTip>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
 pub struct VehicleTip {
     pub question: String,
@@ -90,6 +96,7 @@ pub struct VehicleTip {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ProfileStatus {
     Verified,
@@ -99,6 +106,7 @@ pub enum ProfileStatus {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(deny_unknown_fields)]
 pub struct VehicleIdentification {
     #[serde(default)]
@@ -110,6 +118,7 @@ pub struct VehicleIdentification {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
 pub struct EcuFingerprint {
     pub tx: String,
@@ -121,6 +130,7 @@ pub struct EcuFingerprint {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(deny_unknown_fields)]
 pub struct TransportConfig {
     #[serde(default = "default_protocol")]
@@ -170,6 +180,7 @@ fn default_low_priority_every_n() -> u32 {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum CanProtocol {
     Auto,
@@ -204,6 +215,7 @@ impl CanProtocol {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum TransportMode {
     UdsPoll,
@@ -212,6 +224,7 @@ pub enum TransportMode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
 pub struct SignalDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -235,6 +248,7 @@ fn default_priority() -> SignalPriority {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum SignalKind {
     Analog,
@@ -244,6 +258,7 @@ pub enum SignalKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum SignalPriority {
     High,
@@ -251,6 +266,7 @@ pub enum SignalPriority {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[serde(deny_unknown_fields)]
 pub enum SignalSource {
@@ -282,6 +298,7 @@ fn default_selector_length() -> usize {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SignalDecode {
     Selector {
@@ -328,6 +345,7 @@ pub enum SignalDecode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(deny_unknown_fields)]
 pub struct SelectorPosition {
     pub id: String,
@@ -349,6 +367,7 @@ fn default_pulse_ms() -> u64 {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Endianness {
     Big,
@@ -356,6 +375,7 @@ pub enum Endianness {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]
 #[serde(deny_unknown_fields)]
 pub struct SignalRange {
     #[serde(default, skip_serializing_if = "Option::is_none")]

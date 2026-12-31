@@ -80,7 +80,7 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
       source: passive ? { type: "passive_can", can_id: id }
         : { type: "uds", tx, rx, service: "22", id, expected_frames: firstFrame ? 1 : 0 },
       decode: analog
-        ? { type: "numeric", byte_offset: +byte, byte_length: 1, signed: false, endian: "big", scale: 1, bias: 0 }
+        ? { type: "numeric", byte_offset: +byte, byte_length: 1, bit_shift: 0, signed: false, endian: "big", scale: 1, bias: 0, sign_negative_val: 1 }
         : { type: "bitmask", byte_index: +byte, bit_mask: 1 << +bit, active_low: low },
       ...(analog && { range: { min: +min, max: +max, rest: +min } }),
     };

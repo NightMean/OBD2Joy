@@ -52,6 +52,7 @@ fn reconnect(
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SessionConfig {
     pub port_name: Option<String>,
     pub baud_rate: u32,
@@ -63,6 +64,7 @@ pub struct SessionConfig {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 pub struct TelemetrySnapshot {
     pub live: bool,
     pub running: bool,

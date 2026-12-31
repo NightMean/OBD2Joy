@@ -16,7 +16,7 @@ interface Props {
   baudRate: number;
   setBaudRate: (value: number) => void;
   connecting: boolean;
-  error?: string;
+  error?: string | null;
   detection: DetectionReport | null;
   profile: VehicleProfile | null;
   preset: BindingPreset | null;

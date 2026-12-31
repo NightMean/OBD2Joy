@@ -10,6 +10,7 @@ use serde::Serialize;
 use thiserror::Error;
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 pub struct PlatformCapabilities {
     pub os: &'static str,
     pub supports_gamepad: bool,
@@ -19,6 +20,7 @@ pub struct PlatformCapabilities {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum PrereqStatus {
     Ready,
@@ -28,6 +30,7 @@ pub enum PrereqStatus {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
 pub struct PrerequisiteItem {
     pub id: String,
     pub name: String,
