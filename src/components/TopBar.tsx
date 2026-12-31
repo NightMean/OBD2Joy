@@ -23,7 +23,7 @@ export function TopBar({ car, notice, telemetry, canEnable, children, onEnable, 
   return (
     <header className="topbar">
       <div className="car-state">
-        <b>{car}</b>
+        <b title={car}>{car}</b>
         <span className={live ? "live" : error ? "error" : ""} title={connected ? t.hzTitle : undefined}>
           <i/>{state}{!notice && connected && hz > 0 && `, ${t.hz(hz)}`}
         </span>
