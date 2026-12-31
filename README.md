@@ -134,6 +134,8 @@ npm run check      # Linters, type check, tests and frontend build
 npm run tauri dev
 ```
 
+A development build also lists a **Simulator** port, so you can run the app without a car. The released app does not contain it.
+
 ## Contributing a Vehicle Profile
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the vehicle profile JSON schema and PR workflow, [Developer Tools guide](docs/SIGNAL-DISCOVERY.md) for a walkthrough, or [docs/LLM-MAPPING-PROMPT.md](docs/LLM-MAPPING-PROMPT.md) to map an unsupported car with an LLM.

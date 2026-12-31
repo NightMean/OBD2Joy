@@ -64,12 +64,10 @@ export const api = {
   detectConnectedVehicle: (params: {
     portName?: string;
     baudRate: number;
-    simulate: boolean;
   }) =>
     invokeAdapter<DetectionReport>("detect_connected_vehicle", {
       portName: params.portName ?? null,
       baudRate: params.baudRate,
-      simulate: params.simulate,
     }),
 
   startSession: (config: SessionConfig) => invokeAdapter<void>("start_session", { config }),

@@ -212,7 +212,6 @@ export type OutputFrame = {
 export type UdsScanRequest = {
   port_name: string | null,
   baud_rate: number,
-  simulate: boolean,
   tx_header: string,
   rx_header: string,
   did_spec: string,
@@ -234,7 +233,6 @@ export type DiscoveredDid = {
 export type SnifferRequest = {
   port_name: string | null,
   baud_rate: number,
-  simulate: boolean,
   passive_can: boolean,
   tx_header: string,
   rx_header: string,
@@ -268,7 +266,6 @@ export type SessionConfig = {
   port_name: string | null,
   baud_rate: number,
   serial_timeout_ms: number,
-  simulate: boolean,
   dry_run: boolean,
   profile: VehicleProfile,
   preset: BindingPreset,

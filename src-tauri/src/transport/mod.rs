@@ -1,5 +1,6 @@
 pub mod elm327;
 pub mod isotp;
+#[cfg(any(test, debug_assertions))]
 pub mod simulator;
 mod trace;
 #[cfg(any(windows, test))]
@@ -31,7 +32,7 @@ pub enum TransportError {
     Other(String),
 }
 
-/// Unified transport interface implemented by real ELM327/STN hardware and the simulator.
+/// An adapter with an ELM327 or STN chip. Development builds and tests also have a simulator.
 pub trait ObdTransport: Send {
     fn initialize(&mut self, cfg: &TransportConfig) -> Result<(), TransportError>;
 
@@ -81,11 +82,19 @@ pub trait ObdTransport: Send {
     fn close(&mut self);
 }
 
+/// Prepare the adapter at a serial port. `initialize` opens the port.
+pub fn open(port_name: Option<String>, baud_rate: u32, timeout_ms: u64) -> Box<dyn ObdTransport> {
+    let port = port_name.unwrap_or_default();
+    #[cfg(debug_assertions)]
+    if port == simulator::PORT {
+        return Box::new(simulator::SimulatorTransport::new());
+    }
+    Box::new(elm327::Elm327Transport::new(port, baud_rate, timeout_ms))
+}
+
 /// List available serial ports on Windows, Linux, and macOS.
 pub fn list_serial_ports() -> Vec<SerialPortInfo> {
-    let Ok(ports) = serialport::available_ports() else {
-        return Vec::new();
-    };
+    let ports = serialport::available_ports().unwrap_or_default();
     #[cfg(target_os = "windows")]
     let win_meta = windows_port_metadata();
 
@@ -132,6 +141,12 @@ pub fn list_serial_ports() -> Vec<SerialPortInfo> {
         "bluetooth" => 2,
         "unknown" => 3,
         _ => 4,
+    });
+    #[cfg(debug_assertions)]
+    result.push(SerialPortInfo {
+        name: simulator::PORT.into(),
+        description: "Simulator (development build)".into(),
+        port_type: "unknown".into(),
     });
     result
 }

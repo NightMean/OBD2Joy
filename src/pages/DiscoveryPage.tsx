@@ -24,10 +24,9 @@ interface Props {
   onDraftChange: (patch: Partial<DeveloperDraft>) => void;
   selectedPort: string;
   baudRate: number;
-  simulate: boolean;
 }
 
-export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, simulate }: Props) {
+export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate }: Props) {
   const { passiveCan, txHeader, rxHeader, didSpec, canFilter, canMask } = draft;
 
   const [scanning, setScanning] = useState(false);
@@ -65,7 +64,6 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
       const res = await api.scanUdsDids({
         port_name: selectedPort || null,
         baud_rate: baudRate,
-        simulate,
         tx_header: txHeader,
         rx_header: rxHeader,
         did_spec: didSpec,
@@ -93,7 +91,6 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
         await api.startSniffer({
           port_name: selectedPort || null,
           baud_rate: baudRate,
-          simulate,
           passive_can: passiveCan,
           tx_header: txHeader,
           rx_header: rxHeader,

@@ -1,8 +1,6 @@
 use crate::engine::logs::LogLevel;
 use crate::record;
-use crate::transport::elm327::Elm327Transport;
-use crate::transport::simulator::SimulatorTransport;
-use crate::transport::ObdTransport;
+use crate::transport;
 use crate::vehicle::policy;
 use crate::vehicle::schema::{CanProtocol, TransportConfig};
 use serde::{Deserialize, Serialize};
@@ -18,7 +16,6 @@ use tauri::{AppHandle, Emitter};
 pub struct UdsScanRequest {
     pub port_name: Option<String>,
     pub baud_rate: u32,
-    pub simulate: bool,
     pub tx_header: String,
     pub rx_header: String,
     pub did_spec: String,
@@ -42,7 +39,6 @@ pub struct DiscoveredDid {
 pub struct SnifferRequest {
     pub port_name: Option<String>,
     pub baud_rate: u32,
-    pub simulate: bool,
     pub passive_can: bool,
     pub tx_header: String,
     pub rx_header: String,
@@ -100,15 +96,7 @@ fn approved_dids(tx: &str, rx: &str, spec: &str) -> Result<Vec<String>, String> 
 
 pub fn run_uds_scan(req: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
     let dids = approved_dids(&req.tx_header, &req.rx_header, &req.did_spec)?;
-    let mut transport: Box<dyn ObdTransport> = if req.simulate {
-        Box::new(SimulatorTransport::new())
-    } else {
-        Box::new(Elm327Transport::new(
-            req.port_name.unwrap_or_default(),
-            req.baud_rate,
-            350,
-        ))
-    };
+    let mut transport = transport::open(req.port_name, req.baud_rate, 350);
 
     let protocol = if req.tx_header.trim().len() == 8 {
         CanProtocol::Iso1576529bit500k
@@ -196,15 +184,7 @@ impl SnifferHandle {
             .name("obd-sniffer".to_string())
             .spawn(move || {
                 drop(previous);
-                let mut transport: Box<dyn ObdTransport> = if req.simulate {
-                    Box::new(SimulatorTransport::new())
-                } else {
-                    Box::new(Elm327Transport::new(
-                        req.port_name.unwrap_or_default(),
-                        req.baud_rate,
-                        350,
-                    ))
-                };
+                let mut transport = transport::open(req.port_name, req.baud_rate, 350);
 
                 let result = (|| -> Result<(), crate::transport::TransportError> {
                     let is_29bit = if req.passive_can {

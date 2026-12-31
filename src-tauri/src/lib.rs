@@ -29,9 +29,7 @@ use sync::github_profiles::{
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
-use transport::elm327::Elm327Transport;
-use transport::simulator::SimulatorTransport;
-use transport::{ObdTransport, SerialPortInfo};
+use transport::SerialPortInfo;
 use vehicle::detector::{detect_vehicle, DetectionReport};
 use vehicle::loader::{LoadedProfile, ProfileLayer};
 use vehicle::schema::{ProfileStatus, VehicleProfile};
@@ -272,19 +270,10 @@ async fn detect_connected_vehicle(
     app: AppHandle,
     port_name: Option<String>,
     baud_rate: u32,
-    simulate: bool,
 ) -> Result<DetectionReport, String> {
     let profiles = load_all_profiles(&app)?;
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let mut transport: Box<dyn ObdTransport> = if simulate {
-            Box::new(SimulatorTransport::new())
-        } else {
-            Box::new(Elm327Transport::new(
-                port_name.unwrap_or_default(),
-                baud_rate,
-                350,
-            ))
-        };
+        let mut transport = transport::open(port_name, baud_rate, 350);
         let res = detect_vehicle(transport.as_mut(), &profiles);
         let adapter = res.is_ok().then(|| transport.adapter());
         transport.close();
@@ -371,9 +360,7 @@ fn start_session(
     let previous = guard.take();
     let label = format!(
         "Starting {} session ({} / {})...",
-        if config.simulate {
-            "Simulator"
-        } else if config.dry_run {
+        if config.dry_run {
             "Preview"
         } else {
             "Live"

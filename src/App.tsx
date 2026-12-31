@@ -211,7 +211,6 @@ export default function App() {
       port_name: selectedPort || null,
       baud_rate: baudRate,
       serial_timeout_ms: 350,
-      simulate: false,
       dry_run: true,
       profile: prof,
       preset: calibrated(pres, calibrations[profileId]),
@@ -226,7 +225,6 @@ export default function App() {
       const report = await api.detectConnectedVehicle({
         portName: selectedPort || undefined,
         baudRate,
-        simulate: false,
       });
       setDetection(report);
       const recommended = report.recommended_profile_id ?? "";
@@ -435,7 +433,6 @@ export default function App() {
               onDraftChange={patch => setDeveloperDraft(prev => ({ ...prev, ...patch }))}
               selectedPort={selectedPort}
               baudRate={baudRate}
-              simulate={false}
             />
           ))}
 

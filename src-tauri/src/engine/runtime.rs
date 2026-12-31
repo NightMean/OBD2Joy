@@ -6,9 +6,7 @@ use super::logs::LogLevel;
 use crate::mapping::engine::{MappingEngine, OutputFrame};
 use crate::mapping::schema::BindingPreset;
 use crate::record;
-use crate::transport::elm327::Elm327Transport;
-use crate::transport::simulator::SimulatorTransport;
-use crate::transport::{ObdTransport, TransportError};
+use crate::transport::{self, ObdTransport, TransportError};
 use crate::vehicle::decoder::{decode_signal, DecodedValue};
 use crate::vehicle::schema::{CombinedRead, SignalPriority, SignalSource, TransportMode, VehicleProfile};
 use log::{debug, info, warn};
@@ -57,7 +55,6 @@ pub struct SessionConfig {
     pub port_name: Option<String>,
     pub baud_rate: u32,
     pub serial_timeout_ms: u64,
-    pub simulate: bool,
     pub dry_run: bool,
     pub profile: VehicleProfile,
     pub preset: BindingPreset,
@@ -212,16 +209,7 @@ impl ControllerRuntime {
             .spawn(move || {
                 let _active = active;
                 drop(previous);
-                let mut transport: Box<dyn ObdTransport> = if cfg.simulate {
-                    Box::new(SimulatorTransport::new())
-                } else {
-                    let port = cfg.port_name.clone().unwrap_or_default();
-                    Box::new(Elm327Transport::new(
-                        port,
-                        cfg.baud_rate,
-                        cfg.serial_timeout_ms,
-                    ))
-                };
+                let mut transport = transport::open(cfg.port_name.clone(), cfg.baud_rate, cfg.serial_timeout_ms);
 
                 let passive_mode = adapter_config.mode == TransportMode::PassiveCan;
                 let routes: Vec<(String, String)> = cfg.profile.signals.values()

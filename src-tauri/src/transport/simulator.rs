@@ -4,8 +4,11 @@ use crate::vehicle::schema::TransportConfig;
 use std::thread;
 use std::time::{Duration, Instant};
 
+/// The name that selects the simulator in the list of ports.
+pub const PORT: &str = "SIMULATOR";
+
 /// Deterministic software vehicle simulator (simulates a Škoda Octavia Mk3 MQB).
-/// Lets users preview the HUD, test Auto-Detection, and configure Keybindings with no car connected.
+/// It runs the app without a car in development builds. The released app does not contain it.
 pub struct SimulatorTransport {
     started_at: Instant,
     monitoring: bool,
