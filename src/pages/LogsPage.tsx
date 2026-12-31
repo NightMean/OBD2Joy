@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { Check, Copy, Download, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { Dialog } from "../components/Dialog";
@@ -66,14 +66,15 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
   const words = useMemo(() => fold(query).split(/\s+/).filter(Boolean), [query]);
   const searching = words.length > 0;
   /** Each word must be in the entry, in any column that the page shows. */
-  const filtered = (entries: AppLogEntry[]) => entries.filter(l => {
+  const filtered = useCallback((entries: AppLogEntry[]) => entries.filter(l => {
     if (level !== "all" && l.level !== level) return false;
-    if (!searching) return true;
+    if (!words.length) return true;
     const text = fold(`${time(l.timestamp_ms)} ${levelName(l.level)} ${l.component} ${l.message}`);
     return words.every(word => text.includes(word));
-  });
-  const found = useMemo(() => filtered(searching && kept ? kept : logs), [logs, kept, words, level]);
+  }), [level, words]);
+  const found = useMemo(() => filtered(searching && kept ? kept : logs), [filtered, searching, logs, kept]);
   const visible = searching ? found.slice(-SHOWN_LOGS) : found;
+  const newestId = visible[visible.length - 1]?.id, loaded = kept !== undefined;
 
   // A search needs the older entries too. New entries follow while it is open.
   useEffect(() => {
@@ -86,7 +87,7 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
     if (!all || !logs.length) return all && [];
     const last = all[all.length - 1]?.id ?? 0, added = logs.filter(l => l.id > last);
     return added.length ? newest([...all, ...added], 500, 5000) : all;
-  }), [logs, kept === undefined]);
+  }), [logs, loaded]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "f") return;
@@ -100,7 +101,7 @@ export const LogsPage = memo(function LogsPage({ logs, verbose, onVerbose, onCle
   // New entries stay in view until the user scrolls back or selects text.
   useLayoutEffect(() => {
     if (atEnd.current && list.current && !selectionIn(list.current)) list.current.scrollTop = list.current.scrollHeight;
-  }, [visible.length, visible[visible.length - 1]?.id]);
+  }, [visible.length, newestId]);
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), 1800);

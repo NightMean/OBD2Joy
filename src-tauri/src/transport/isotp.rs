@@ -9,9 +9,9 @@ pub fn parse_raw_can_line(line: &str) -> Option<(String, Vec<u8>)> {
 
     // 11-bit CAN ID = 3 hex chars + 1..8 data bytes (2..16 hex chars) => total 5..19 chars
     // 29-bit CAN ID = 8 hex chars + 1..8 data bytes (2..16 hex chars) => total 10..24 chars
-    let id_len = if cleaned.len() >= 5 && cleaned.len() <= 19 && (cleaned.len() - 3) % 2 == 0 {
+    let id_len = if cleaned.len() >= 5 && cleaned.len() <= 19 && (cleaned.len() - 3).is_multiple_of(2) {
         3
-    } else if cleaned.len() >= 10 && cleaned.len() <= 24 && (cleaned.len() - 8) % 2 == 0 {
+    } else if cleaned.len() >= 10 && cleaned.len() <= 24 && (cleaned.len() - 8).is_multiple_of(2) {
         8
     } else {
         return None;

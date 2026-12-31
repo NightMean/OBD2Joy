@@ -1,3 +1,4 @@
+/* oxlint-disable react/jsx-key -- These arrays are tables of drawings, not lists on the page. */
 import type { ReactNode } from "react";
 import { Snowflake, Thermometer } from "lucide-react";
 import { AMBER, GREEN, change, icon, isOff, lit, simple, symbol, text, word, type Draw, type IconState, type NamedProps } from "./draw";

@@ -121,7 +121,7 @@ Let the preview settle and watch Hz for 30 seconds. Record the usual range, adap
 
 ### Prerequisites
 
-- Node.js 20+ and npm
+- Node.js 22.12+ and npm
 - Rust stable toolchain (`rustup`)
 - **Windows:** Visual Studio C++ Build Tools
 - **Linux:** `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libudev-dev`
@@ -130,9 +130,7 @@ Let the preview settle and watch Hz for 30 seconds. Record the usual range, adap
 
 ```bash
 npm install
-npm run build
-cargo test --locked --manifest-path profile-check/Cargo.toml
-cargo test --manifest-path src-tauri/Cargo.toml
+npm run check      # Linters, type check, tests and frontend build
 npm run tauri dev
 ```
 

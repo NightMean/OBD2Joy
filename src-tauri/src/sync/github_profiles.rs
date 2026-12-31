@@ -706,7 +706,7 @@ mod tests {
         assert_eq!(active.profile.meta.model, "Local Octavia Override");
 
         // Removing the override restores the catalog profile underneath.
-        assert_eq!(remove_local(&bundled, &data, id).unwrap(), true);
+        assert!(remove_local(&bundled, &data, id).unwrap());
         let restored = installed(&bundled, &data, &mut Vec::new())
             .unwrap()
             .resolve(id)
@@ -748,8 +748,8 @@ mod tests {
         .unwrap();
 
         // Removing child first succeeds (standalone -> Ok(false)), then removing base succeeds.
-        assert_eq!(remove_local(&bundled, &data, "custom/test_child").unwrap(), false);
-        assert_eq!(remove_local(&bundled, &data, "custom/test_base").unwrap(), false);
+        assert!(!remove_local(&bundled, &data, "custom/test_child").unwrap());
+        assert!(!remove_local(&bundled, &data, "custom/test_base").unwrap());
         let final_repo = installed(&bundled, &data, &mut Vec::new()).unwrap();
         assert!(!final_repo.raw.contains_key("custom/test_child"));
         assert!(!final_repo.raw.contains_key("custom/test_base"));

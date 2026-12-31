@@ -25,13 +25,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies & typecheck
-        run: |
-          npm ci
-          npm run build
-          npm run catalog -- --check
-      - name: Check read-only requests, inheritance and catalog manifest
-        run: cargo test --locked --manifest-path profile-check/Cargo.toml
+      - run: npm ci
+      - name: Check the frontend, the vehicle profiles and the catalog
+        run: npm run check -- --quick
 
   rust-tests:
     if: inputs.rust_tests == 'linux' || inputs.rust_tests == 'all'

@@ -49,6 +49,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate, si
     });
     return () => {
       disposed = true;
+      // oxlint-disable-next-line react-hooks/exhaustive-deps -- This is a counter, and the cleanup must stop the newest scan.
       generation.current++;
       unlisten?.();
       void api.stopSniffer().catch(e => console.error("Could not stop Live Watch", e));

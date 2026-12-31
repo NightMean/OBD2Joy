@@ -26,6 +26,7 @@ export function Toast({ notice, onChange }: Props) {
     // A long message needs more time to read.
     const timer = window.setTimeout(() => onChange(undefined), 5000 + 50 * notice.text.length);
     return () => window.clearTimeout(timer);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- Only a new message or the pointer starts the time again.
   }, [notice, held]);
   if (!notice) return null;
 

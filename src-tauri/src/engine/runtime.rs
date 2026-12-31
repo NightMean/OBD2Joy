@@ -161,7 +161,7 @@ const TURNS_WITHOUT_KEY: u64 = 5;
 /// Whether the low priority inputs of this cycle are read. Each read delays the steering, so during
 /// a game an input without a key is read less often.
 fn low_due(cycle: u64, low_every: u64, live: bool, has_key: bool) -> bool {
-    !live || has_key || (cycle / low_every) % TURNS_WITHOUT_KEY == 0
+    !live || has_key || (cycle / low_every).is_multiple_of(TURNS_WITHOUT_KEY)
 }
 
 /// The turn of an input with a low priority: the one of the request that already has its reply.

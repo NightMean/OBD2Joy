@@ -70,7 +70,7 @@ impl SimulatorTransport {
         // Simulated Climatronic buttons (746 / 2010)
         if tx == "746" && svc == "22" && id == "2010" {
             let sec = t as u64;
-            let b0 = if sec % 6 == 0 {
+            let b0 = if sec.is_multiple_of(6) {
                 0x01
             } else if sec % 6 == 3 {
                 0x02

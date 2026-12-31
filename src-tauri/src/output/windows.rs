@@ -100,13 +100,15 @@ fn deliver(mut send: impl FnMut() -> Result<(), ClientError>) -> Result<(), Clie
 impl OutputBackend for WindowsOutput {
     fn apply(&mut self, frame: &OutputFrame) -> Result<(), OutputError> {
         if let Some(pad) = self.gamepad.as_ref() {
-            let mut report = X360Report::default();
-            report.thumb_lx = frame.left_stick_x;
-            report.thumb_ly = frame.left_stick_y;
-            report.thumb_rx = frame.right_stick_x;
-            report.thumb_ry = frame.right_stick_y;
-            report.left_trigger = frame.left_trigger;
-            report.right_trigger = frame.right_trigger;
+            let mut report = X360Report {
+                thumb_lx: frame.left_stick_x,
+                thumb_ly: frame.left_stick_y,
+                thumb_rx: frame.right_stick_x,
+                thumb_ry: frame.right_stick_y,
+                left_trigger: frame.left_trigger,
+                right_trigger: frame.right_trigger,
+                ..X360Report::default()
+            };
 
             for btn in &frame.gamepad_buttons {
                 report.buttons.insert(map_x360_button(*btn));

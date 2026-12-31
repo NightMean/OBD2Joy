@@ -206,8 +206,8 @@ fn windows_port_metadata() -> std::collections::HashMap<String, (String, String)
             return None;
         }
         let u16s: Vec<u16> = bytes[..len as usize]
-            .chunks_exact(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .as_chunks::<2>().0.iter()
+            .map(|c| u16::from_le_bytes(*c))
             .take_while(|&ch| ch != 0)
             .collect();
         Some(String::from_utf16_lossy(&u16s))
@@ -289,7 +289,7 @@ fn windows_port_metadata() -> std::collections::HashMap<String, (String, String)
                 let friendly = read_reg_str(HKEY_LOCAL_MACHINE, &inst_path, "FriendlyName")
                     .or_else(|| read_reg_str(HKEY_LOCAL_MACHINE, &inst_path, "DeviceDesc"))
                     .unwrap_or_else(|| "PCI Serial Port".to_string());
-                let clean = friendly.split(';').last().unwrap_or(&friendly).trim().to_string();
+                let clean = friendly.split(';').next_back().unwrap_or(&friendly).trim().to_string();
                 map.entry(port.to_uppercase())
                     .or_insert(("pci".to_string(), clean));
             }

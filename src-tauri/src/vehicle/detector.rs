@@ -182,7 +182,7 @@ pub fn detect_vehicle(
         scored.push((score, p, reasons));
     }
 
-    scored.sort_by(|a, b| b.0.cmp(&a.0));
+    scored.sort_by_key(|s| std::cmp::Reverse(s.0));
 
     let mut matches = Vec::new();
     for (score, p, mut reasons) in scored.into_iter().take(2) {
@@ -220,7 +220,7 @@ pub fn detect_vehicle(
                             .as_ref()
                             .and_then(|b| decode_signal(b, &sig_def.decode))
                             .is_some(),
-                        sample_hex: resp.map(|b| hex::encode_upper(b)),
+                        sample_hex: resp.map(hex::encode_upper),
                     });
                 }
             }

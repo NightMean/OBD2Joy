@@ -1,3 +1,4 @@
+/* oxlint-disable react/jsx-key -- These arrays are tables of drawings, not lists on the page. */
 import { useId, type ReactNode } from "react";
 import { Gauge } from "lucide-react";
 import { lit, symbol, text, type Draw } from "./draw";

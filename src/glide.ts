@@ -28,5 +28,6 @@ export function useGlide(value: number, hz: number, draw: (value: number) => voi
     };
     step(start);
     return () => cancelAnimationFrame(frame);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- Only a new reading starts a movement.
   }, [value]);
 }

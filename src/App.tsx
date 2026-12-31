@@ -171,7 +171,8 @@ export default function App() {
       unlistenTelemetry?.();
       unlistenLog?.();
     };
-  }, [loadProfiles, loadLayouts, refreshPorts, refreshPrereqs]);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- This is the start of the app. A later change of a setting must not load everything again.
+  }, [loadProfiles, loadLayouts, refreshPorts]);
 
   // A driver can be installed while the app is open, also during a preview.
   useEffect(() => {
@@ -274,6 +275,7 @@ export default function App() {
     } else {
       void handleScanVehicle();
     }
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- The app connects by itself only once, after the start.
   }, [loaded]);
 
   const runCommand = async (command: () => Promise<void>) => {
