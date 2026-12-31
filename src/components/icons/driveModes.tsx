@@ -1,7 +1,6 @@
 import { useId, type ReactNode } from "react";
-
-/** The IDs of a dial for drive or terrain modes, and of a button for one mode. */
-export const DRIVE_MODE = /(^|_)sport|(drive|driving|terrain)_?(mode|select|profile|program)|^terrain|^(normal|eco|comfort|individual|smart|snow|mud|sand|off_?road)(_mode|_program|_button)?$/;
+import { Gauge } from "lucide-react";
+import { lit, symbol, text, type Draw } from "./draw";
 
 const WHITE = "var(--text)";
 
@@ -62,10 +61,14 @@ const MODES: [RegExp, string, number, ReactNode][] = [
 ];
 
 /** The picture of the mode with this name. A name that is not known shows `children`. */
-export function DriveModeIcon({ name, className, children }: { name: string; className: string; children: ReactNode }) {
+function DriveModeIcon({ name, className, children }: { name: string; className: string; children: ReactNode }) {
   const words = name.replace(/_/g, " ");
   const mode = MODES.find(([known]) => known.test(words));
   if (!mode) return children;
   const [, viewBox, width, picture] = mode;
   return <svg viewBox={viewBox} className={className} stroke={WHITE} strokeWidth={width}>{picture}</svg>;
 }
+
+export const driveMode: Draw = (state, id) => <DriveModeIcon name={state?.position ? text(state.position) : id} className={lit(!state || state.on)}>
+  {symbol(Gauge)(state, id)}
+</DriveModeIcon>;

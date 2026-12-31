@@ -3,7 +3,7 @@ import { bindingAvailable } from "../bindings";
 import type { Calibration } from "../calibration";
 import { CalibrationWindow, type CalibrationTarget } from "../components/Calibrate";
 import { ControlEditor } from "../components/ControlEditor";
-import { ControlIcon } from "../components/ControlIcon";
+import { ControlIcon } from "../components/icons/ControlIcon";
 import { KeyCap } from "../components/KeyCap";
 import { KeyPopup, type KeyRequest } from "../components/KeyPopup";
 import { LayoutHeader } from "../components/LayoutControls";

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "reac
 import { positions } from "../bindings";
 import { fullPress, pressOfFull, steeringLimits, travel, type Calibration } from "../calibration";
 import { CalibrationWindow, type CalibrationTarget } from "../components/Calibrate";
-import { ControlIcon, type IconState } from "../components/ControlIcon";
 import { GearGate } from "../components/GearGate";
+import { ControlIcon } from "../components/icons/ControlIcon";
+import type { IconState } from "../components/icons/draw";
 import { KeyCap } from "../components/KeyCap";
 import { KeyPopup, type KeyRequest } from "../components/KeyPopup";
 import { Pedal } from "../components/Pedal";

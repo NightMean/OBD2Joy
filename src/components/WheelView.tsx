@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useGlide } from "../glide";
-import { HornShape } from "./ControlIcon";
+import { HornShape } from "./icons/steeringWheel";
 import { RacingWheel } from "./RacingWheel";
 
 interface Props {

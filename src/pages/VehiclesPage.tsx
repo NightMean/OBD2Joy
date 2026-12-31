@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Check, CloudDownload, Download, Info, MoreVertical, RotateCcw, Sliders, Trash2, Upload } from "lucide-react";
 import { api } from "../api";
 import { AddYourCar } from "../components/AddYourCar";
-import { ARROW_PAD, BLIND_SPOT, BRIGHTNESS, CRUISE_RESUME, CRUISE_SET, DIFFERENTIAL_LOCK, DISPLAY_RETURN, SCROLL_WHEEL } from "../components/ButtonIcons";
-import { AIR_DIRECTION } from "../components/ClimateIcons";
-import { ControlIcon } from "../components/ControlIcon";
-import { DRIVE_MODE } from "../components/DriveModeIcon";
 import { Dialog } from "../components/Dialog";
+import { ControlIcon } from "../components/icons/ControlIcon";
+import {
+  AIR_DIRECTION, ARROW_PAD, BLIND_SPOT, BRIGHTNESS, CRUISE_RESUME, CRUISE_SET, DIFFERENTIAL_LOCK, DISPLAY_RETURN, DRIVE_MODE, SCROLL_WHEEL,
+} from "../components/icons/names";
 import { Menu } from "../components/Menu";
 import { Toast, type Notice } from "../components/Toast";
 import { TipPicture, VehicleTips } from "../components/VehicleTips";
