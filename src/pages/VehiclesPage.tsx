@@ -4,12 +4,10 @@ import { api } from "../api";
 import { AddYourCar } from "../components/AddYourCar";
 import { Dialog } from "../components/Dialog";
 import { ControlIcon } from "../components/icons/ControlIcon";
-import {
-  AIR_DIRECTION, ARROW_PAD, BLIND_SPOT, BRIGHTNESS, CRUISE_RESUME, CRUISE_SET, DIFFERENTIAL_LOCK, DISPLAY_RETURN, DRIVE_MODE, SCROLL_WHEEL,
-} from "../components/icons/names";
 import { Menu } from "../components/Menu";
 import { Toast, type Notice } from "../components/Toast";
 import { TipPicture, VehicleTips } from "../components/VehicleTips";
+import { GROUPS, kindOf } from "../controlKinds";
 import { controlsOf, type Control } from "../controls";
 import { controls as controlText } from "../locales/en/controls";
 import { vehicles as t } from "../locales/en/vehicles";
@@ -33,20 +31,6 @@ const nameOf = ({ profile: { meta } }: LoadedProfile) => `${meta.make} ${meta.mo
 const REQUIRED: [string, string][] = [
   ["steering_angle", controlText.steering], ["brake", controlText.brake], ["accelerator", controlText.accelerator],
 ];
-const GROUPS: [string, RegExp][] = [
-  [t.groups.car, /belt|park_sensor|parking_sensor/],
-  [t.groups.lights, BRIGHTNESS],
-  [t.groups.lights, /light|fog|beam|blinker|turn_signal|indicator|hazard/],
-  [t.groups.comfort, /steering\w*heat|heated_steering|(^|_)(fan|blower|ac)(_|$)|cooling/],
-  [t.groups.comfort, AIR_DIRECTION],
-  ...[ARROW_PAD, SCROLL_WHEEL, DISPLAY_RETURN].map((words): [string, RegExp] => [t.groups.comfort, words]),
-  [t.groups.comfort, /mirror|(^|_)(menu|source|play|pause)(_|$)/],
-  ...[DIFFERENTIAL_LOCK, BLIND_SPOT, CRUISE_RESUME, CRUISE_SET].map((words): [string, RegExp] => [t.groups.driving, words]),
-  [t.groups.driving, /steering|clutch|brake|accelerator|gear|paddle|shift|cruise|distance_?control|auto_?hold|traction|stability|esc|lane|rpm|speed/],
-  [t.groups.driving, DRIVE_MODE],
-  [t.groups.comfort, /wiper|washer|heat|hvac|climate|recirc|condition|volume|mute|track|media|phone|call|voice|window|seat/],
-];
-const ORDER = [t.groups.driving, t.groups.lights, t.groups.comfort, t.groups.car];
 
 /** The controls of the car. A control with a note is a button that shows it. */
 function ControlSummary({ controls, tips = [] }: { controls: Control[]; tips?: VehicleTip[] }) {
@@ -62,14 +46,13 @@ function ControlSummary({ controls, tips = [] }: { controls: Control[]; tips?: V
     return <button key={c.id} type="button" aria-expanded={c === open} onClick={() => setOpenId(c === open ? undefined : c.id)}>
       {content}<Info size={16} aria-hidden/></button>;
   };
-  const groupOf = (c: Control) => GROUPS.find(([, words]) => words.test(c.id))?.[0] ?? t.groups.car;
   return <>
     <div className="summary-title">
       <h3>{t.controls(controls.length)}</h3>
       {more && all && <button type="button" className="btn btn-sm" onClick={() => setAll(false)}>{t.showLess}</button>}
     </div>
     {more && all
-      ? <div className="control-groups">{ORDER.map(group => [group, controls.filter(c => groupOf(c) === group)] as const)
+      ? <div className="control-groups">{GROUPS.map(group => [t.groups[group], controls.filter(c => kindOf(c.id).group === group)] as const)
           .filter(([, list]) => list.length).map(([group, list]) => <section key={group}><h4>{group}</h4><div>{list.map(chip)}</div></section>)}</div>
       : <div className="control-chips">
           {(more ? controls.slice(0, limit) : controls).map(chip)}

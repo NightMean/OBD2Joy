@@ -10,6 +10,7 @@ import { KeyPopup, type KeyRequest } from "../components/KeyPopup";
 import { Pedal } from "../components/Pedal";
 import { PedalBar } from "../components/PedalBar";
 import { WheelView } from "../components/WheelView";
+import { kindOf } from "../controlKinds";
 import { controlsOf, currentPosition, followsTravel, isSent, partsOf, positionLabel, rulesFor, sharedWith, stateNames, type Control } from "../controls";
 import { controls as t } from "../locales/en/controls";
 import { dashboard } from "../locales/en/dashboard";
@@ -97,8 +98,8 @@ export function DashboardPage(props: Props) {
   const angle = telemetry.signals.steering_angle;
   const limits = steering && steeringLimits(layout, profile.signals.steering_angle, calibration?.steering_angle);
   const turned = steering && angle !== undefined ? travel(profile.signals.steering_angle, angle, undefined, angle < 0 ? limits!.left : limits!.right) : 0;
-  const horn = others.find(c => /horn/.test(c.id) && profile.signals[c.id].kind === "digital");
-  const blinkers = others.find(c => /blinker|turn_signal|indicator/.test(c.id));
+  const horn = others.find(c => kindOf(c.id).name === "horn" && profile.signals[c.id].kind === "digital");
+  const blinkers = others.find(c => kindOf(c.id).name === "blinkers");
   const arrows = blinkers && read(blinkers, profile, telemetry).icon;
   const direction = arrows?.position ? `${arrows.position.id} ${arrows.position.label}`.toLowerCase() : "";
 

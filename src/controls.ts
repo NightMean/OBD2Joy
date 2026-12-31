@@ -1,5 +1,6 @@
 import { bindingAvailable, defaultThreshold, modeForAxis, positions } from "./bindings";
 import { targetKey } from "./capture";
+import { kindOf } from "./controlKinds";
 import { friendlySignalName } from "./controlLabels";
 import { controls as t } from "./locales/en/controls";
 import type { BindingMode, BindingPreset, BindingRule, BindingTarget, GamepadAxis, OutputFrame, SelectorPosition, TelemetrySnapshot, VehicleProfile } from "./types";
@@ -83,13 +84,15 @@ export function gearSymbol({ id, label }: SelectorPosition) {
   return /^([1-7])(st|nd|rd|th)?$/i.exec(text)?.[1] ?? text;
 }
 
-/** A button that opens the boot. It has no open and closed state of its own. */
-export const BOOT_BUTTON = /(boot|trunk|tailgate|liftgate|hatch)_(\w+_)?(button|switch|release|opener|handle)|(power|electric|open|close)_(boot|trunk|tailgate|liftgate|hatch)/;
-
 /** The names of the two states of a switch: on and off. */
-export const stateNames = (id: string): [string, string] =>
-  /lock/.test(id) ? [t.locked, t.unlocked] : /handbrake|parking_brake/.test(id) ? [t.pulled, t.released] :
-  !BOOT_BUTTON.test(id) && /door|boot|trunk|tailgate|liftgate|bonnet|(^|_)hood/.test(id) ? [t.doorOpen, t.doorClosed] : [t.on, t.off];
+export function stateNames(id: string): [string, string] {
+  switch (kindOf(id).states) {
+    case "lock": return [t.locked, t.unlocked];
+    case "brake": return [t.pulled, t.released];
+    case "door": return [t.doorOpen, t.doorClosed];
+    default: return [t.on, t.off];
+  }
+}
 
 export function positionLabel(control: Control, position: SelectorPosition) {
   if (control.kind !== "gear") return position.label;
