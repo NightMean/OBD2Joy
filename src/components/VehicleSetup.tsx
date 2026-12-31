@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { connection } from "../locales/en/connection";
 import { Bluetooth, Check, ChevronRight, RefreshCw, Sliders, Usb } from "lucide-react";
+import { controls } from "../locales/en/controls";
 import { discovery } from "../locales/en/discovery";
 import { vehicles } from "../locales/en/vehicles";
 import { AddYourCar } from "./AddYourCar";
@@ -69,17 +70,16 @@ export function VehicleSetup(p: Props) {
   if (!detection) return (
     <section className="center-stage setup">
       <div>
-        <h1>Connect your adapter</h1>
-        <p role="status">{guidance ?? (windows ? connection.windowsSetup :
-          "Plug in a USB adapter or pair a Bluetooth adapter that supports a serial connection.")}</p>
+        <h1>{connection.title}</h1>
+        <p role="status">{guidance ?? (windows ? connection.windowsSetup : connection.setup)}</p>
       </div>
       {feedback}
       <div className="card">
         <div className="card-header">
-          <strong>{p.ports.length ? "Available ports" : "No serial ports found"}</strong>
+          <strong>{p.ports.length ? connection.ports : connection.noPorts}</strong>
           <div className="row">
             {settings}
-            <button className="btn btn-sm" onClick={p.onRefreshPorts} disabled={connecting}><RefreshCw size={14}/> Refresh</button>
+            <button className="btn btn-sm" onClick={p.onRefreshPorts} disabled={connecting}><RefreshCw size={14}/> {connection.refresh}</button>
           </div>
         </div>
         <div className="port-tile-list">
@@ -88,17 +88,17 @@ export function VehicleSetup(p: Props) {
               className={`port-tile ${selectedPort === port.name ? "selected" : ""}`} onClick={() => p.setSelectedPort(port.name)}>
               {port.port_type === "bluetooth" ? <Bluetooth size={17}/> : <Usb size={17}/>}
               <span className="adapter-label"><strong>{port.description || port.name}</strong>
-                <span className="muted">{port.name}{port.port_type === "pci" ? " · Internal system port" :
-                  port.description.includes("Outgoing") || port.port_type === "usb" ? " · Suggested port" : ""}</span>
+                <span className="muted">{port.name}{port.port_type === "pci" ? ` · ${connection.internalPort}` :
+                  port.description.includes("Outgoing") || port.port_type === "usb" ? ` · ${connection.suggestedPort}` : ""}</span>
               </span>
               {selectedPort === port.name && <Check size={18}/>}
             </button>
           ))}
         </div>
         <details>
-          <summary>Adapter speed</summary>
-          <select aria-label="Baud rate" value={p.baudRate} disabled={connecting} onChange={e => p.setBaudRate(Number(e.target.value))}>
-            {baudRates.map(b => <option key={b} value={b}>{b} baud{b === 115200 ? " (default)" : ""}</option>)}
+          <summary>{connection.speed}</summary>
+          <select aria-label={connection.baudRate} value={p.baudRate} disabled={connecting} onChange={e => p.setBaudRate(Number(e.target.value))}>
+            {baudRates.map(b => <option key={b} value={b}>{connection.baud(b, b === 115200)}</option>)}
           </select>
         </details>
       </div>
@@ -109,14 +109,14 @@ export function VehicleSetup(p: Props) {
             {p.error && p.onDiscovery && <button className="btn btn-sm" onClick={p.onDiscovery}>{discovery.open}</button>}
           </div>}
         <button className="btn btn-primary" disabled={connecting || !selectedPort || incoming} onClick={p.onScanVehicle}>
-          {connecting ? connection.connecting : p.error ? connection.retry : "Connect & identify"} <ChevronRight size={16}/>
+          {connecting ? connection.connecting : p.error ? connection.retry : connection.connect} <ChevronRight size={16}/>
         </button>
       </div>
     </section>
   );
 
   const inputs = [
-    ["steering_angle", "Steering"], ["accelerator", "Accelerator"], ["brake", "Brake"],
+    ["steering_angle", controls.steering], ["accelerator", controls.accelerator], ["brake", controls.brake],
   ];
   if (profile?.signals.clutch?.enabled && profile.signals.clutch.kind === "analog") {
     inputs.push(["clutch", vehicles.clutch]);
@@ -134,9 +134,9 @@ export function VehicleSetup(p: Props) {
         <div>
           <h1>{profile ? `${profile.meta.make} ${profile.meta.model}` : vehicles.unsupported}</h1>
           <p>{!profile ? <AddYourCar text={vehicles.unsupportedText}/> :
-            !match || detection.recommended_profile_id !== profile.id ? "Selected manually from the vehicle database." :
-            match.tier === "verified" ? "Detected automatically using the vehicle database." :
-            "Possible match from the vehicle database. Check each control in preview."}</p>
+            !match || detection.recommended_profile_id !== profile.id ? connection.chosen :
+            match.tier === "verified" ? connection.detected :
+            connection.possible}</p>
         </div>
         {browse}
       </div>
@@ -147,7 +147,7 @@ export function VehicleSetup(p: Props) {
             return <div key={key}>
               <strong>{label}</strong>
               <span className={probe?.responded ? "responded" : "muted"}>
-                {!profile.signals[key]?.enabled ? "Unavailable" : !probe ? "Not tested" : probe.responded ? "Responded" : connection.missing}
+                {!profile.signals[key]?.enabled ? connection.unavailable : !probe ? connection.notTested : probe.responded ? connection.responded : connection.missing}
               </span>
             </div>;
           })}
@@ -155,15 +155,15 @@ export function VehicleSetup(p: Props) {
         <AdditionalInputs profile={profile} layout={preset} probes={match?.live_probes}/>
         {missed && <p>{connection.partial}</p>}
         {issue && <div className="alert warn">{issue}
-          <button className="btn btn-sm" onClick={p.onRefreshPrereqs}>Re-check</button>
+          <button className="btn btn-sm" onClick={p.onRefreshPrereqs}>{connection.checkAgain}</button>
         </div>}
       </>}
       <div className="row setup-actions">
-        <button className="btn" onClick={p.onCancelDetection} disabled={connecting}>Back</button>
+        <button className="btn" onClick={p.onCancelDetection} disabled={connecting}>{connection.back}</button>
         {profile ? <div className="row">
           <button className="btn" onClick={p.onOpenControls} disabled={connecting}><Sliders size={14}/> {vehicles.setUp}</button>
           <button className="btn btn-primary" disabled={connecting || incoming || !preset || !Object.values(profile.signals).some(s => s.enabled)}
-            onClick={p.onConfirmAndStart}>{connecting ? "Starting…" : "Test controls"} <ChevronRight size={16}/></button>
+            onClick={p.onConfirmAndStart}>{connecting ? connection.starting : connection.test} <ChevronRight size={16}/></button>
         </div> : p.onDiscovery && <button className="btn btn-primary" onClick={p.onDiscovery}>{discovery.open}</button>}
       </div>
     </section>

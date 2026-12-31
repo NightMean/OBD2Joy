@@ -18,4 +18,9 @@ export const frame = {
   enable: "Enable game output",
   enableShort: "Enable output",
   stop: "Stop output",
+  noticeTitle: "Enable game output?",
+  notice: "Your vehicle’s controls will send input to this computer. Only use them while the vehicle is stationary and parked.",
+  hideNotice: "Don’t show again",
+  cancel: "Cancel",
+  accept: "Accept & enable",
 };

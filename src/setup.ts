@@ -1,3 +1,4 @@
+import { connection } from "./locales/en/connection";
 import { settings } from "./locales/en/settings";
 import { bindingAvailable } from "./bindings";
 import type { BindingPreset, PlatformCapabilities, PrerequisiteItem, VehicleProfile, TelemetrySnapshot } from "./types";
@@ -11,13 +12,13 @@ export function previewIssue(
   capabilities: PlatformCapabilities | null,
   prerequisites: PrerequisiteItem[],
 ) {
-  if (!telemetry.connected) return "Waiting for the vehicle to reconnect.";
+  if (!telemetry.connected) return connection.reconnecting;
   const issue = outputIssue(preset ?? undefined, capabilities, prerequisites, profile);
   if (issue) return issue;
   const used = preset?.bindings.filter(b => b.enabled && profile && bindingAvailable(profile, b)) ?? [];
-  if (!used.length) return "Give at least one control a key or a controller button.";
+  if (!used.length) return connection.noKeys;
   return used.some(b => Object.hasOwn(telemetry.signals, b.signal) || Object.hasOwn(telemetry.digital_signals, b.signal)) ? null
-    : "No reading from the car. Check that the ignition is on.";
+    : connection.noReading;
 }
 
 export function unsupportedKey(preset: BindingPreset, capabilities: PlatformCapabilities | null, profile?: VehicleProfile | null) {
@@ -33,13 +34,13 @@ export function unsupportedKey(preset: BindingPreset, capabilities: PlatformCapa
 }
 
 export function outputIssue(preset: BindingPreset | undefined, capabilities: PlatformCapabilities | null, prerequisites: PrerequisiteItem[], profile?: VehicleProfile | null) {
-  if (!preset) return "The layouts did not load. Restart the app.";
+  if (!preset) return connection.noLayouts;
   const keyIssue = unsupportedKey(preset, capabilities, profile);
   if (keyIssue) return keyIssue;
   const gamepad = preset.bindings.some(b => b.enabled && (!profile || bindingAvailable(profile, b)) && b.target.type !== "keyboard_key");
-  if (gamepad && capabilities && !capabilities.supports_gamepad) return capabilities.gamepad_note || "Gamepad output unavailable.";
+  if (gamepad && capabilities && !capabilities.supports_gamepad) return capabilities.gamepad_note || connection.noGamepad;
   const missing = prerequisites.find(item => item.status === "missing" && (gamepad || item.id !== "vigembus"));
-  return missing ? missing.detail + " See Settings for setup." : null;
+  return missing ? connection.seeSettings(missing.detail) : null;
 }
 
 const key = "obd2joy.setup";

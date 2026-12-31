@@ -28,6 +28,10 @@ export const vehicles = {
   groups: { driving: "Driving", lights: "Lights", comfort: "Comfort", car: "Car" },
   chooseKeys: "Choose a key for each control",
   setUp: "Set up controls",
+  loadFailed: (reason: string) => `Failed to load vehicle profiles: ${reason}`,
+  disconnectToUpdate: "Disconnect from the car before you get new cars.",
+  disconnectToImport: "Disconnect from the car before you import a car.",
+  disconnectToRemove: "Disconnect from the car before you remove a car.",
 
   updated: (changed: boolean, retained: number) =>
     (changed ? "New or changed car profiles are ready." : "You have the latest car profiles.") +

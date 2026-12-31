@@ -21,19 +21,19 @@ export function EnableOutput({ disabled, onEnable }: { disabled: boolean; onEnab
       <span className="wide-only">{t.enable}</span><span className="narrow-only">{t.enableShort}</span>
     </button>
     <dialog ref={dialog} className="output-notice" aria-labelledby="output-title" onClose={() => setRemember(false)}>
-      <h2 id="output-title">Enable game output?</h2>
-      <p>Your vehicle’s controls will send input to this computer. Only use them while the vehicle is stationary and parked.</p>
+      <h2 id="output-title">{t.noticeTitle}</h2>
+      <p>{t.notice}</p>
       <label className="row">
         <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}/>
-        Don’t show again
+        {t.hideNotice}
       </label>
       <div className="row">
-        <button className="btn" onClick={() => dialog.current?.close()}>Cancel</button>
+        <button className="btn" onClick={() => dialog.current?.close()}>{t.cancel}</button>
         <button className="btn btn-primary" disabled={disabled} onClick={() => {
           if (remember) localStorage.setItem(hideNotice, "1");
           dialog.current?.close();
           onEnable();
-        }}>Accept & enable</button>
+        }}>{t.accept}</button>
       </div>
     </dialog>
   </>;

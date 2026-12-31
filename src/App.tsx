@@ -24,6 +24,7 @@ import { SupportPrompt } from "./components/SupportPrompt";
 import { ControlsPage } from "./pages/ControlsPage";
 import { VehiclesPage } from "./pages/VehiclesPage";
 import { discovery } from "./locales/en/discovery";
+import { vehicles } from "./locales/en/vehicles";
 import { DiscoveryPage, NEW_DRAFT } from "./pages/DiscoveryPage";
 import { newest } from "./logs";
 import { LogsPage, SHOWN_LOGS } from "./pages/LogsPage";
@@ -99,7 +100,7 @@ export default function App() {
     } catch (err) {
       setTelemetry((prev) => ({
         ...prev,
-        error: `Failed to load vehicle profiles: ${String(err)}`,
+        error: vehicles.loadFailed(String(err)),
       }));
     }
   }, []);
@@ -205,7 +206,7 @@ export default function App() {
   const startPreview = async (profileId: string) => {
     const prof = profiles.find(p => p.profile.id === profileId)?.profile;
     const pres = activePreset;
-    if (!prof || !pres) throw new Error("Select a vehicle. If the layouts did not load, restart the app.");
+    if (!prof || !pres) throw new Error(connection.notReady);
     session.current = { preset: pres, calibration: calibrations[profileId] };
     await api.startSession({
       port_name: selectedPort || null,
@@ -236,7 +237,7 @@ export default function App() {
         await handleConfirmAndStart(recommended);
         return;
       }
-      setTelemetry((prev) => ({ ...prev, status: recommended ? "Vehicle data received" : "Vehicle unsupported" }));
+      setTelemetry((prev) => ({ ...prev, status: recommended ? connection.dataReceived : connection.unsupported }));
     } catch (e) {
       setTelemetry((prev) => ({
         ...prev,
@@ -252,12 +253,12 @@ export default function App() {
   const handleConfirmAndStart = async (profileId: string) => {
     if (!profileId || !activePreset) return;
     setConnecting(true);
-    setTelemetry((prev) => ({ ...prev, error: undefined, status: "Starting preview…" }));
+    setTelemetry((prev) => ({ ...prev, error: undefined, status: connection.startingPreview }));
     try {
       await startPreview(profileId);
     } catch (e) {
       setConnecting(false);
-      setTelemetry((prev) => ({ ...prev, status: "Preview failed", error: String(e), running: false }));
+      setTelemetry((prev) => ({ ...prev, status: connection.previewFailed, error: String(e), running: false }));
     }
   };
 
@@ -317,7 +318,7 @@ export default function App() {
     }
     if (selectedPort && !connecting && (!telemetry.running || nextId !== selectedProfileId)) {
       setDetection({ matches: detection?.matches ?? [], ecu_part_numbers: detection?.ecu_part_numbers ?? {} });
-      setTelemetry({ ...EMPTY_TELEMETRY, status: "Manual setup" });
+      setTelemetry({ ...EMPTY_TELEMETRY, status: connection.manualSetup });
     }
     setSelectedProfileId(nextId);
   });
@@ -331,7 +332,7 @@ export default function App() {
 
   const handleSyncProfiles = async () => {
     if (connecting) throw new Error(connection.wait);
-    if (telemetry.running) throw new Error("Disconnect from the car before you get new cars.");
+    if (telemetry.running) throw new Error(vehicles.disconnectToUpdate);
     const rep = await api.syncGithubProfiles();
     await loadProfiles();
     return rep;
@@ -339,7 +340,7 @@ export default function App() {
 
   const handleImportProfileJson = async (rawJson: string) => {
     if (connecting) throw new Error(connection.wait);
-    if (telemetry.running) throw new Error("Disconnect from the car before you import a car.");
+    if (telemetry.running) throw new Error(vehicles.disconnectToImport);
     const id = await api.importUserProfileJson(rawJson);
     await loadProfiles();
     return id;
@@ -347,7 +348,7 @@ export default function App() {
 
   const handleRemoveUserProfile = async (id: string) => {
     if (connecting) throw new Error(connection.wait);
-    if (telemetry.running) throw new Error("Disconnect from the car before you remove a car.");
+    if (telemetry.running) throw new Error(vehicles.disconnectToRemove);
     const restored = await api.removeUserProfile(id);
     await loadProfiles();
     return restored;

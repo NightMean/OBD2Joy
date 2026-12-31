@@ -124,7 +124,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate }: 
               onClick={() => setShowGuide((v) => !v)}
             >
               <HelpCircle size={13} />
-              {showGuide ? "Hide Guide" : "How to Use"}
+              {showGuide ? discovery.hideGuide : discovery.showGuide}
             </button>
             <label className="toggle">
               <input
@@ -133,7 +133,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate }: 
                 disabled={watching || scanning}
                 onChange={(e) => { setDiffs([]); setScanResults([]); setNoReplies(false); onDraftChange({ passiveCan: e.target.checked }); }}
               />
-              Passive CAN (ATMA)
+              {discovery.passive}
             </label>
           </div>
         </div>
@@ -142,9 +142,9 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate }: 
           <div className="help-box">
             {discovery.guide}
             <ul>
-              <li><strong>TX / RX Header:</strong> The 3-character address of a car module (for example, <code>712 / 77C</code> for VAG Power Steering, <code>7E0 / 7E8</code> for Engine).</li>
-              <li><strong>Scan Range:</strong> Probes a range of sensor IDs (DIDs) to list which ones reply.</li>
-              <li><strong>Start Live Watch:</strong> Highlights changing bytes in amber as you turn the wheel or press pedals.</li>
+              <li><strong>{discovery.headers}</strong> {discovery.headersHelp.split("`").map((text, i) => i % 2 ? <code key={i}>{text}</code> : text)}</li>
+              <li><strong>{discovery.scan}:</strong> {discovery.scanHelp}</li>
+              <li><strong>{discovery.startWatch}:</strong> {discovery.watchHelp}</li>
               <li>{discovery.assistance}</li>
             </ul>
           </div>
@@ -154,38 +154,38 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate }: 
           {!passiveCan ? (
             <>
               <div className="field" style={{ width: 100 }}>
-                <label>TX Header</label>
+                <label>{discovery.txHeader}</label>
                 <input type="text" value={txHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setNoReplies(false); onDraftChange({ txHeader: e.target.value }); }} />
               </div>
               <div className="field" style={{ width: 100 }}>
-                <label>RX Header</label>
+                <label>{discovery.rxHeader}</label>
                 <input type="text" value={rxHeader} disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setNoReplies(false); onDraftChange({ rxHeader: e.target.value }); }} />
               </div>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
-                <label>DIDs / Range</label>
+                <label>{discovery.range}</label>
                 <input type="text" value={didSpec} onChange={(e) => { setNoReplies(false); onDraftChange({ didSpec: e.target.value }); }} />
               </div>
               <button className="btn" disabled={scanning || watching} onClick={handleScan}>
                 <Search size={14} />
-                {scanning ? "Scanning..." : "Scan Range"}
+                {scanning ? discovery.scanning : discovery.scan}
               </button>
             </>
           ) : (
             <>
               <div className="field" style={{ width: 140 }}>
-                <label>CAN Filter (ATCF)</label>
+                <label>{discovery.filter}</label>
                 <input
                   type="text"
-                  placeholder="e.g. 080"
+                  placeholder={discovery.example("080")}
                   value={canFilter}
                   disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setNoReplies(false); onDraftChange({ canFilter: e.target.value }); }}
                 />
               </div>
               <div className="field" style={{ width: 140 }}>
-                <label>CAN Mask (ATCM)</label>
+                <label>{discovery.mask}</label>
                 <input
                   type="text"
-                  placeholder="e.g. 7F0"
+                  placeholder={discovery.example("7F0")}
                   value={canMask}
                   disabled={watching || scanning} onChange={(e) => { setDiffs([]); setScanResults([]); setNoReplies(false); onDraftChange({ canMask: e.target.value }); }}
                 />
@@ -199,7 +199,7 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate }: 
             onClick={handleToggleWatch}
           >
             {watching ? <Square size={14} /> : <Radio size={14} />}
-            {watching ? "Stop Live Watch" : "Start Live Watch"}
+            {watching ? discovery.stopWatch : discovery.startWatch}
           </button>
         </div>
       </div>
@@ -207,17 +207,12 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate }: 
       {scanResults.length > 0 && (
         <div className="card">
           <div className="card-header">
-            <div className="card-title">Responding DIDs ({scanResults.length})</div>
+            <div className="card-title">{discovery.responding(scanResults.length)}</div>
           </div>
           <table className="table">
             <thead>
               <tr>
-                <th>DID</th>
-                <th>Bytes</th>
-                <th>Hex</th>
-                <th>u16 BE</th>
-                <th>i16 BE</th>
-                <th>ASCII</th>
+                {discovery.columns.map(name => <th key={name}>{name}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -240,17 +235,17 @@ export function DiscoveryPage({ draft, onDraftChange, selectedPort, baudRate }: 
 
       <div className="card">
         <div className="card-header">
-          <div className="card-title">Live Byte Changes</div>
-          <span className="muted">Move steering wheel, pedals, or buttons while watching</span>
+          <div className="card-title">{discovery.changes}</div>
+          <span className="muted">{discovery.changesHint}</span>
         </div>
         {diffs.length === 0 ? (
-          <div className="muted">No changes recorded yet.</div>
+          <div className="muted">{discovery.noChanges}</div>
         ) : (
           <table className="table">
             <thead>
               <tr>
-                <th>Source</th>
-                <th>Bytes (highlighted = changed)</th>
+                <th>{discovery.sourceColumn}</th>
+                <th>{discovery.bytesColumn}</th>
               </tr>
             </thead>
             <tbody>
