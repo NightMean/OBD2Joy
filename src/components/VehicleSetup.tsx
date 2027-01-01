@@ -17,6 +17,7 @@ interface Props {
   baudRate: number;
   setBaudRate: (value: number) => void;
   connecting: boolean;
+  canRetry: boolean;
   error?: string | null;
   detection: DetectionReport | null;
   profile: VehicleProfile | null;
@@ -109,7 +110,7 @@ export function VehicleSetup(p: Props) {
             {p.error && p.onDiscovery && <button className="btn btn-sm" onClick={p.onDiscovery}>{discovery.open}</button>}
           </div>}
         <button className="btn btn-primary" disabled={connecting || !selectedPort || incoming} onClick={p.onScanVehicle}>
-          {connecting ? connection.connecting : p.error ? connection.retry : connection.connect} <ChevronRight size={16}/>
+          {connecting ? connection.connecting : p.canRetry ? connection.retry : connection.connect} <ChevronRight size={16}/>
         </button>
       </div>
     </section>

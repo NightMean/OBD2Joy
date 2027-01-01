@@ -86,6 +86,7 @@ export default function App() {
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>(EMPTY_TELEMETRY);
   const [detection, setDetection] = useState<DetectionReport | null>(null);
   const [connecting, setConnecting] = useState(false);
+  const [attempt, setAttempt] = useState<{ port: string; baud: number; profile?: string }>();
   const [calibrations, setCalibrations] = useState(loadCalibrations);
   // The controls the running session uses. The selection can change while the adapter connects.
   const session = useRef<{ preset?: BindingPreset; calibration?: Calibration }>({});
@@ -189,6 +190,17 @@ export default function App() {
     return () => window.removeEventListener("focus", onFocus);
   }, [connecting, detection, telemetry.running, refreshPorts]);
 
+  // A refresh can change the port or remove the profile while the error is on screen.
+  useEffect(() => {
+    if (!attempt || connecting) return;
+    if (telemetry.running || detection) setAttempt(undefined);
+    else if (attempt.port !== selectedPort || attempt.baud !== baudRate ||
+      (attempt.profile && attempt.profile !== selectedProfileId)) {
+      setAttempt(undefined);
+      setTelemetry(EMPTY_TELEMETRY);
+    }
+  }, [attempt, connecting, telemetry.running, detection, selectedPort, baudRate, selectedProfileId]);
+
   useEffect(() => {
     if (telemetry.connected && selectedProfileId) {
       rememberSetup(selectedPort, baudRate, selectedProfileId);
@@ -218,8 +230,18 @@ export default function App() {
     });
   };
 
-  const handleScanVehicle = async () => {
+  // A failed scan has its own attempt and must never fall back to the saved car.
+  const previous = telemetry.error ? attempt ?? lastSetup() : undefined;
+  const canRetry = previous?.port === selectedPort && previous.baud === baudRate &&
+    (previous.profile === undefined ||
+      ((!selectedProfileId || selectedProfileId === previous.profile) &&
+        profiles.some(p => p.profile.id === previous.profile)));
+
+  const handleConnect = async () => {
+    if (canRetry && previous.profile) return handleConfirmAndStart(previous.profile);
+
     let starting = false;
+    setAttempt({ port: selectedPort, baud: baudRate });
     setConnecting(true);
     setTelemetry((prev) => ({ ...prev, error: undefined, status: connection.connecting }));
     try {
@@ -251,7 +273,10 @@ export default function App() {
   };
 
   const handleConfirmAndStart = async (profileId: string) => {
-    if (!profileId || !activePreset) return;
+    if (!profileId) return;
+    setSelectedProfileId(profileId);
+    // The engine can report a failed start through telemetry after the command returns.
+    setAttempt({ port: selectedPort, baud: baudRate, profile: profileId });
     setConnecting(true);
     setTelemetry((prev) => ({ ...prev, error: undefined, status: connection.startingPreview }));
     try {
@@ -269,7 +294,6 @@ export default function App() {
     if (!ports.some(p => p.name === saved.port)) {
       setTelemetry(prev => ({ ...prev, error: connection.lastAdapterMissing(saved.port) }));
     } else if (profiles.some(p => p.profile.id === saved.profile)) {
-      setSelectedProfileId(saved.profile);
       void handleConfirmAndStart(saved.profile);
     }
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- The app connects by itself only once, after the start.
@@ -392,6 +416,7 @@ export default function App() {
                 preset={activePreset}
                 detection={detection}
                 connecting={connecting}
+                canRetry={canRetry}
                 error={telemetry.error}
                 capabilities={capabilities}
                 prerequisites={prerequisites}
@@ -400,7 +425,7 @@ export default function App() {
                 onOpenVehicles={() => setTab("vehicles")}
                 onOpenControls={() => setTab("controls")}
                 onDiscovery={developer ? () => setTab("developer") : undefined}
-                onScanVehicle={handleScanVehicle}
+                onScanVehicle={handleConnect}
                 onConfirmAndStart={() => handleConfirmAndStart(selectedProfileId)}
                 onCancelDetection={() => {
                   setDetection(null);
