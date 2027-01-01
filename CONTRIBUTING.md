@@ -87,7 +87,7 @@ Use OBD service `01` (two-digit PID on `7E0/7E8` or 29-bit `xxDA<ecu>F1`/`xxDAF1
 | 29-bit, `xxDAxxxx` | `18DA10F1` / `18DAF110` | Honda, Fiat, Chrysler, Renault and others |
 | 29-bit, from `10000000` | `17FC0076` / `17FE0076` | Newer VW Group cars |
 
-These examples come from other open source projects. Only the Octavia addresses were tested with this app. If many modules share one CAN ID, write the number of the module after a colon. In the RX header, write the first data byte of the reply, which is usually the tester `F1`. This needs an adapter with the commands `ATCEA` and, for a reply number other than `F1`, `ATCER`.
+These examples come from other open source projects. Only the Octavia addresses were tested with this app. If many modules share one CAN ID, write the number of the module after a colon. In the RX header, write the first data byte of the reply, which is usually the tester `F1`. An ELM327 adapter needs the commands `ATCEA` and, for a reply number other than `F1`, `ATCER` for this.
 
 Broadcast addresses such as `7DF` and the lowest CAN IDs are blocked. Outside `700`–`7FF`, `xxDAxxxx` and `17FCxxxx`, the app first listens for 1.5 seconds. It does not use an address that the car itself sends, or that the adapter cannot check. These addresses need a fixed `protocol`, not `auto`. Switch the ignition on before you connect, because a sleeping car sends nothing. Without a reply for 10 seconds, the app listens again.
 
@@ -103,7 +103,7 @@ To reproduce readings without the car, add a small file under `profile-check/sam
 
 ## Recommended Workflow
 
-1. Connect your ELM327/STN adapter to the car (ignition ON, parked).
+1. Connect your adapter to the car (ignition ON, parked).
 2. Turn on **Developer Tools** in **Settings**, then open **Developer** in the sidebar.
    - For gateway-protected cars, scan UDS DID ranges (`tx` / `rx` headers) and use **Start Live Watch** while turning the wheel or pressing pedals.
    - For non-gateway or tapped CAN buses, enable **Passive CAN (ATMA)** and watch changing bytes.

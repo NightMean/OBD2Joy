@@ -23,6 +23,8 @@ To troubleshoot a profile or add a new vehicle, turn on **Developer Tools** in *
 
 ## 2. Before You Start (Safety & Power)
 
+Developer Tools always use 500 kbit/s, so do not use them in a car with 250 kbit/s.
+
 1. **Park the car safely** (gear in Park/Neutral, handbrake engaged).
 2. Keep propulsion off. Follow the vehicle manual for accessory power. Stop if the controls cannot be used safely.
 3. **Always test in the preview first** so your car does not send unintended gamepad or keyboard inputs while you calibrate.

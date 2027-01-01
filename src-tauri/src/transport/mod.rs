@@ -1,7 +1,12 @@
-pub mod elm327;
-pub mod isotp;
+mod elm327;
+#[cfg(test)]
+mod fake_port;
+mod isotp;
+mod rules;
+mod serial;
 #[cfg(any(test, debug_assertions))]
 pub mod simulator;
+mod slcan;
 mod trace;
 #[cfg(any(windows, test))]
 mod windows_open;
@@ -35,7 +40,7 @@ pub enum TransportError {
     Other(String),
 }
 
-/// An adapter with an ELM327 or STN chip. Development builds and tests also have a simulator.
+/// An adapter with an ELM327 or STN chip, or a CAN adapter. Development builds and tests also have a simulator.
 pub trait ObdTransport: Send {
     fn initialize(&mut self, cfg: &TransportConfig) -> Result<(), TransportError>;
 
@@ -92,7 +97,7 @@ pub fn open(port_name: Option<String>, baud_rate: u32, timeout_ms: u64) -> Box<d
     if port == simulator::PORT {
         return Box::new(simulator::SimulatorTransport::new());
     }
-    Box::new(elm327::Elm327Transport::new(port, baud_rate, timeout_ms))
+    Box::new(serial::SerialAdapter::new(port, baud_rate, timeout_ms))
 }
 
 /// List available serial ports on Windows, Linux, and macOS.

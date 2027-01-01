@@ -1,4 +1,5 @@
-use crate::transport::isotp::{parse_isotp_uds_response, parse_raw_can_line, parse_vin_payload, split_values};
+use crate::transport::isotp::{parse_isotp_uds_response, parse_raw_can_line, split_values};
+use crate::transport::rules::{self, address, FreeAddresses, LISTEN};
 use crate::transport::trace::Trace;
 use crate::transport::{list_serial_ports, ObdTransport, TransportError};
 use crate::vehicle::address::Address;
@@ -30,9 +31,7 @@ pub struct Elm327Transport {
     flow: FlowControl,
     /// Requests for one frame that got the start of a longer reply.
     cut_replies: HashSet<String>,
-    /// Addresses outside the diagnostic ranges that the car does not use for its own messages, with
-    /// the time of the last check or reply.
-    unused: HashMap<u32, Instant>,
+    free: FreeAddresses,
     /// The state of each combined request.
     combined: HashMap<String, Combined>,
     monitoring: bool,
@@ -50,13 +49,6 @@ pub struct Elm327Transport {
 }
 
 const MAX_UNANSWERED: u8 = 3;
-
-/// Cars repeat almost all of their own messages at least once per second.
-const LISTEN: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 1500 });
-
-/// Without a reply for this time, the car can be asleep. It sends its messages again when it wakes up,
-/// so the app must listen again.
-const LISTEN_AGAIN: Duration = Duration::from_millis(if cfg!(test) { 200 } else { 10_000 });
 
 /// An automatic protocol search can test every protocol. A new command would cancel it.
 const SEARCH_LIMIT: Duration = Duration::from_secs(8);
@@ -359,17 +351,17 @@ fn read_monitor(
 }
 
 impl Elm327Transport {
-    pub fn new(port_name: String, baud_rate: u32, timeout_ms: u64) -> Self {
+    pub(super) fn new(port_name: String, baud_rate: u32, timeout_ms: u64, port: Box<dyn SerialPort>) -> Self {
         Self {
             port_name,
             baud_rate,
             timeout: Duration::from_millis(timeout_ms.max(100)),
-            port: None,
+            port: Some(port),
             protocol: CanProtocol::Iso1576511bit500k,
             headers: HeaderState::default(),
             flow: FlowControl::default(),
             cut_replies: HashSet::new(),
-            unused: HashMap::new(),
+            free: FreeAddresses::default(),
             combined: HashMap::new(),
             monitoring: false,
             line_buf: Vec::with_capacity(256),
@@ -380,23 +372,6 @@ impl Elm327Transport {
             version: String::new(),
             trace: Trace::default(),
         }
-    }
-
-    fn open_port(&self) -> Result<Box<dyn SerialPort>, TransportError> {
-        info!(
-            "Opening serial port {} at {} baud",
-            self.port_name, self.baud_rate
-        );
-        let builder =
-            serialport::new(&self.port_name, self.baud_rate).timeout(Duration::from_millis(50));
-        #[cfg(windows)]
-        let port =
-            super::windows_open::open(&self.port_name, Duration::from_secs(20), move || {
-                builder.open().map_err(open_error)
-            })?;
-        #[cfg(not(windows))]
-        let port = builder.open().map_err(open_error)?;
-        Ok(port)
     }
 
     fn send_command(
@@ -533,17 +508,11 @@ impl Elm327Transport {
         result
     }
 
-    /// Listen before the first request to an address that is not reserved for diagnosis. A message of
-    /// the car itself has the same form as a request, so a control unit could take one for the other.
     fn check_unused(&mut self, to: Address) -> Result<(), TransportError> {
-        if to.is_diagnostic() || self.unused.get(&to.id).is_some_and(|checked| checked.elapsed() < LISTEN_AGAIN) {
+        if !self.free.needs_check(to, self.protocol)? {
             return Ok(());
         }
-        self.unused.remove(&to.id);
         let id = to.can_id();
-        if self.protocol == CanProtocol::Auto {
-            return Err(TransportError::Address(format!("The address {id} needs a vehicle profile with a fixed protocol.")));
-        }
         // With a module number, the adapter would hide messages that start with another byte.
         self.with_headers(|headers, send_ok| headers.select_unit(None, send_ok))?;
         let listening = self.begin_monitor(&id, if to.is_29bit { "1FFFFFFF" } else { "7FF" })?;
@@ -557,19 +526,13 @@ impl Elm327Transport {
                 Err(e) => return Err(TransportError::Io(e)),
             }
         }
-        // Only silence means that the address is free. A message or an error of the adapter does not.
-        let silent = self.line_buf.is_empty();
+        let silent = listening && self.line_buf.is_empty();
         self.stop_passive_monitor()?;
-        if !listening || !silent {
-            return Err(TransportError::Address(format!(
-                "The car uses the address {id} for its own messages, or the adapter cannot check it. The app does not send requests to this address."
-            )));
-        }
+        self.free.checked(to, silent)?;
         // The adapter starts a connection with a standard request, which these modules can ignore.
         if !self.protocol_found {
             self.send_command("ATBI", Duration::ZERO)?;
         }
-        self.unused.insert(to.id, Instant::now());
         Ok(())
     }
 
@@ -598,21 +561,6 @@ impl Elm327Transport {
     }
 }
 
-fn address(text: &str) -> Result<Address, TransportError> {
-    Address::parse(text).ok_or_else(|| TransportError::InvalidRequest(format!("{text} is not an address.")))
-}
-
-/// The advice for a port that does not open. The adapter itself did not answer yet.
-fn open_error(error: serialport::Error) -> TransportError {
-    let denied = error.kind() == serialport::ErrorKind::Io(std::io::ErrorKind::PermissionDenied);
-    let advice = if cfg!(target_os = "linux") && denied {
-        "Add your user to the dialout group, then sign out and sign in again."
-    } else {
-        "Check that the adapter has power and that no other app uses it, then try again."
-    };
-    TransportError::Other(format!("The port did not open. {advice} ({})", error.to_string().trim()))
-}
-
 /// The advice for a setup command without an OK.
 fn refused(cmd: &str, reply: &[String]) -> TransportError {
     TransportError::Other(if reply.is_empty() {
@@ -627,18 +575,12 @@ fn refused(cmd: &str, reply: &[String]) -> TransportError {
 impl ObdTransport for Elm327Transport {
     fn initialize(&mut self, cfg: &TransportConfig) -> Result<(), TransportError> {
         policy::transport(cfg).map_err(TransportError::InvalidRequest)?;
-        // Detection initializes again to try another protocol. Ports open exclusively, so keep the
-        // handle. The ATZ below resets the adapter.
-        if self.port.is_some() {
-            self.stop_passive_monitor()?;
-        } else {
-            self.port = Some(self.open_port()?);
-        }
+        self.stop_passive_monitor()?;
         self.protocol = cfg.protocol;
         self.headers = HeaderState::default();
         self.flow = FlowControl::default();
         self.cut_replies.clear();
-        self.unused.clear();
+        self.free.clear();
         self.combined.clear();
         self.monitoring = false;
         self.line_buf.clear();
@@ -709,19 +651,7 @@ impl ObdTransport for Elm327Transport {
         id: &str,
         expected_frames: u8,
     ) -> Result<Option<Vec<u8>>, TransportError> {
-        // Only the fixed VIN request may use the functional broadcast address (11-bit or 29-bit).
-        let is_vin_query = service == "09"
-            && id == "02"
-            && expected_frames == 0
-            && (matches!((tx_header, rx_header), ("7DF" | "7E0", "7E8"))
-                || matches!(
-                    (tx_header, rx_header),
-                    ("18DB33F1" | "18DA10F1", "18DAF110")
-                ));
-        if !is_vin_query {
-            policy::read(tx_header, rx_header, service, id, expected_frames)
-                .map_err(TransportError::InvalidRequest)?;
-        }
+        rules::check_read(tx_header, rx_header, service, id, expected_frames)?;
         if self.monitoring {
             self.stop_passive_monitor()?;
         }
@@ -747,8 +677,8 @@ impl ObdTransport for Elm327Transport {
         };
         // An error reply also proves that the module is at this address.
         let from = address(rx_header)?.can_id();
-        if let Some(checked) = self.unused.get_mut(&to.id).filter(|_| lines.iter().any(|line| line.starts_with(&from))) {
-            *checked = Instant::now();
+        if lines.iter().any(|line| line.starts_with(&from)) {
+            self.free.replied(to);
         }
         if keep_flow && starts_long_reply(&lines, address(rx_header)?) {
             self.cut_replies.insert(request);
@@ -806,24 +736,8 @@ impl ObdTransport for Elm327Transport {
     }
 
     fn read_vin(&mut self) -> Result<Option<String>, TransportError> {
-        let attempts: &[(&str, &str)] = match self.protocol.is_29bit() {
-            Some(true) => &[("18DB33F1", "18DAF110"), ("18DA10F1", "18DAF110")],
-            Some(false) => &[("7DF", "7E8"), ("7E0", "7E8")],
-            None => &[
-                ("7DF", "7E8"),
-                ("7E0", "7E8"),
-                ("18DB33F1", "18DAF110"),
-                ("18DA10F1", "18DAF110"),
-            ],
-        };
-        for &(tx, rx) in attempts {
-            if let Some(bytes) = self.read_uds(tx, rx, "09", "02", 0)? {
-                if let Some(vin) = parse_vin_payload(&bytes) {
-                    return Ok(Some(vin));
-                }
-            }
-        }
-        Ok(None)
+        let protocol = self.protocol;
+        rules::read_vin(self, protocol)
     }
 
     fn start_passive_monitor(
@@ -1040,8 +954,15 @@ mod tests {
     }
 
     #[test]
-    fn rejects_untrusted_fields_before_opening_or_writing_the_port() {
-        let mut adapter = Elm327Transport::new(String::new(), 115200, 350);
+    fn rejects_untrusted_fields_before_writing_to_the_port() {
+        struct NoCommands;
+        impl crate::transport::fake_port::Device for NoCommands {
+            fn receive(&mut self, text: &str) -> String {
+                panic!("sent {text}")
+            }
+        }
+        let (port, _) = crate::transport::fake_port::Port::open(NoCommands);
+        let mut adapter = Elm327Transport::new(String::new(), 115200, 350, port);
         let cfg = TransportConfig {
             adaptive_timing: "other".into(),
             ..Default::default()
@@ -1057,10 +978,6 @@ mod tests {
         assert!(matches!(
             adapter.start_passive_monitor("123\r", ""),
             Err(TransportError::InvalidRequest(_))
-        ));
-        assert!(matches!(
-            adapter.read_uds("712", "77C", "22", "180B", 1),
-            Err(TransportError::NotConnected)
         ));
     }
 }

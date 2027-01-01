@@ -52,10 +52,10 @@ Get the installer from the [latest release](https://github.com/NightMean/OBD2Joy
 | OS | Serial / OBD Adapter | Virtual Keyboard | Virtual Gamepad |
 | :--- | :--- | :--- | :--- |
 | **Windows 10/11** | `COMx` (USB or Bluetooth SPP) | Win32 `SendInput` | ViGEmBus (Xbox 360) |
-| **Linux (X11 & Wayland)** | `/dev/ttyUSB*`, `/dev/rfcomm*` | Kernel `uinput` | Kernel `uinput` (native Xbox 360) |
+| **Linux (X11 & Wayland)** | `/dev/ttyUSB*`, `/dev/ttyACM*`, `/dev/rfcomm*` | Kernel `uinput` | Kernel `uinput` (native Xbox 360) |
 | **macOS** | `/dev/cu.*` | CoreGraphics `CGEvent` (Accessibility permission) | Unavailable natively (Apple DriverKit restriction; use keys) |
 
-- **Hardware:** ELM327 v2.3+ or STN-based OBD-II adapter (USB or Bluetooth SPP).
+- **Hardware:** ELM327 v2.3+ or STN-based OBD-II adapter (USB or Bluetooth SPP), or a [CANable](docs/CAN-ADAPTERS.md) (not tested in a car yet).
 - **Controller output on Windows:** Requires the archived [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (not required for keys).
 - **Linux virtual input:** Requires read/write access to `/dev/uinput` (via `udev` rule or group membership).
 - **Linux serial port:** Add your user to the group that owns the port (`dialout` on Debian and Ubuntu, `uucp` on Arch), then sign out and in.
@@ -66,7 +66,7 @@ Get the installer from the [latest release](https://github.com/NightMean/OBD2Joy
 > Use OBD2Joy only in a parked car. Apply the parking brake and keep the engine off, including READY mode on a hybrid or electric car. Never play while driving. The app does not check this for you.
 
 1. Turn on the ignition and connect the adapter by USB, or pair it by Bluetooth.
-2. On **Dashboard**, choose the adapter port and select **Connect & identify**.
+2. If you use a CANable, read the [CANable guide](docs/CAN-ADAPTERS.md) first. On **Dashboard**, choose the adapter port and select **Connect & identify**.
 3. Check the detected vehicle, or select **Choose a car manually**.
 4. Select **Test controls** and move each control. This is a preview and sends nothing to the game.
 5. Select **Enable game output** and start the game.
@@ -79,7 +79,7 @@ Get the installer from the [latest release](https://github.com/NightMean/OBD2Joy
 | --- | --- | --- |
 | Vgate iCar Pro Bluetooth 5.0 | Bluetooth (SPP) | 5.1–6.7 Hz on Windows |
 
-These adapters were tested with steering, accelerator and brake enabled. Other ELM327 or STN adapters with a serial port can work too.
+These adapters were tested with steering, accelerator and brake enabled. Other ELM327 or STN adapters with a serial port can work too. The open source [CANable](docs/CAN-ADAPTERS.md) has support, but nobody has tested it in a car yet.
 
 ## Supported vehicles
 

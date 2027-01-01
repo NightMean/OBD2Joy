@@ -37,7 +37,8 @@ export const questions: Question[] = [
     topic: "connecting", question: "Which adapters work?",
     answer: "Use an ELM327 adapter with USB or Bluetooth Classic (SPP). Bluetooth LE and Wi-Fi adapters do not work.",
     steps: ["Look at the tested adapters first.", "Check the exact model before you buy. The Bluetooth version alone does not tell you if it works."],
-    link: "adapters", words: "obd2 connector dongle stn wifi ble buy",
+    note: "The CANable USB adapter with slcan firmware has support too, but nobody has tested it in a car yet.",
+    link: "adapters", words: "obd2 connector dongle stn wifi ble buy can slcan candlelight",
   },
   {
     topic: "connecting", question: "The app does not find my adapter",
