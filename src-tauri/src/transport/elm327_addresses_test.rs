@@ -146,6 +146,19 @@ fn never_sends_to_an_address_that_the_car_uses() {
 }
 
 #[test]
+fn a_29_bit_vin_request_needs_no_passive_monitor() {
+    let (mut adapter, car) = connect(&[], "ATMA");
+    adapter.protocol = CanProtocol::Iso1576529bit500k;
+    let read = CombinedRead { tx: "18DB33F1".into(), rx: "18DAF110".into(), id: "1000".into(), expected_frames: 1 };
+    assert!(matches!(adapter.read_combined("18DB33F1", &[read]), Err(TransportError::InvalidRequest(_))));
+    assert_eq!(adapter.read_vin().unwrap(), None);
+    let commands = &car.lock().unwrap().commands;
+    assert!(commands.iter().any(|c| c == "ATSHDB33F1"));
+    assert!(commands.iter().any(|c| c == "0902"));
+    assert!(!commands.iter().any(|c| c == "ATMA"));
+}
+
+#[test]
 fn an_adapter_without_module_numbers_still_reads_other_modules() {
     let (mut adapter, _) = connect(&[], "ATCEA");
     assert!(matches!(adapter.read_uds("6F1:12", "612:F1", "22", "1000", 1), Err(TransportError::Address(_))));

@@ -50,7 +50,7 @@ impl Address {
     pub fn is_diagnostic(self) -> bool {
         if self.is_29bit {
             // The last one is the VW Group, which answers from 17FE.
-            (self.id >> 16) & 0xFF == 0xDA || self.id >> 16 == 0x17FC
+            (self.id >> 16) & 0xFF == 0xDA || matches!(self.id >> 16, 0x18DB | 0x17FC)
         } else {
             self.id >= 0x700
         }
