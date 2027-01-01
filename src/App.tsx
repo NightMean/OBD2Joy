@@ -271,8 +271,6 @@ export default function App() {
     } else if (profiles.some(p => p.profile.id === saved.profile)) {
       setSelectedProfileId(saved.profile);
       void handleConfirmAndStart(saved.profile);
-    } else {
-      void handleScanVehicle();
     }
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- The app connects by itself only once, after the start.
   }, [loaded]);
