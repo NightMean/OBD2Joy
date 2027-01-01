@@ -26,6 +26,9 @@ pub enum TransportError {
     Io(#[from] std::io::Error),
     #[error("Invalid request: {0}")]
     InvalidRequest(String),
+    /// The app cannot use this address in this car or with this adapter. Other addresses still work.
+    #[error("{0}")]
+    Address(String),
     #[error("Not connected")]
     NotConnected,
     #[error("{0}")]

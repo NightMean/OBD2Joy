@@ -1,6 +1,7 @@
 use crate::transport::isotp::{parse_isotp_uds_response, parse_raw_can_line, parse_vin_payload, split_values};
 use crate::transport::trace::Trace;
 use crate::transport::{list_serial_ports, ObdTransport, TransportError};
+use crate::vehicle::address::Address;
 use crate::vehicle::policy;
 use crate::vehicle::schema::{CanProtocol, CombinedRead, TransportConfig};
 use log::{debug, info};
@@ -29,6 +30,9 @@ pub struct Elm327Transport {
     flow: FlowControl,
     /// Requests for one frame that got the start of a longer reply.
     cut_replies: HashSet<String>,
+    /// Addresses outside the diagnostic ranges that the car does not use for its own messages, with
+    /// the time of the last check or reply.
+    unused: HashMap<u32, Instant>,
     /// The state of each combined request.
     combined: HashMap<String, Combined>,
     monitoring: bool,
@@ -47,6 +51,13 @@ pub struct Elm327Transport {
 
 const MAX_UNANSWERED: u8 = 3;
 
+/// Cars repeat almost all of their own messages at least once per second.
+const LISTEN: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 1500 });
+
+/// Without a reply for this time, the car can be asleep. It sends its messages again when it wakes up,
+/// so the app must listen again.
+const LISTEN_AGAIN: Duration = Duration::from_millis(if cfg!(test) { 200 } else { 10_000 });
+
 /// An automatic protocol search can test every protocol. A new command would cancel it.
 const SEARCH_LIMIT: Duration = Duration::from_secs(8);
 
@@ -64,6 +75,10 @@ struct HeaderState {
     cp: Option<String>,
     tx: Option<String>,
     rx: Option<String>,
+    /// The numbers of the module and of the tester, for cars that put them in the data.
+    unit: Option<(u8, u8)>,
+    /// The address of the present module, for the log.
+    target: Option<String>,
     /// Reply addresses that all pass the present filter of the adapter.
     shared: Vec<String>,
 }
@@ -74,11 +89,9 @@ const MAX_FREE_BITS: u32 = 6;
 /// One filter and mask that accept every reply address, for 11-bit addresses only. `None` if the
 /// filter would be too wide to be useful.
 fn shared_filter(routes: &[(String, String)]) -> Option<(String, String)> {
-    let address = |text: &String| {
-        let text = text.trim();
-        u16::from_str_radix(text, 16).ok().filter(|_| text.len() == 3)
-    };
-    let replies: Vec<u16> = routes.iter().map(|(_, rx)| address(rx)).collect::<Option<_>>()?;
+    let replies: Vec<u32> = routes.iter()
+        .map(|(_, rx)| Address::parse(rx).filter(|rx| !rx.is_29bit).map(|rx| rx.id))
+        .collect::<Option<_>>()?;
     let ones = replies.iter().copied().reduce(|a, b| a & b)?;
     let any = replies.iter().fold(0, |a, b| a | b);
     let mask = 0x7FF & !(ones ^ any);
@@ -86,35 +99,65 @@ fn shared_filter(routes: &[(String, String)]) -> Option<(String, String)> {
     ((!mask & 0x7FF).count_ones() <= MAX_FREE_BITS).then(|| (format!("{filter:03X}"), format!("{mask:03X}")))
 }
 
+/// The number of the tester in a reply, unless the app sets another one.
+const TESTER: u8 = 0xF1;
+
 impl HeaderState {
     // 29-bit CAN headers split into ATCP <2-hex priority> + ATSH <6-hex header> for broad
     // ELM327 v1.2+/v1.4/v1.5/v2.x and STN compatibility; ATCRA accepts both 3- and 8-hex IDs.
     fn select(
         &mut self,
-        tx_header: &str,
-        rx_header: &str,
+        to: Address,
+        from: Option<Address>,
         mut send_ok: impl FnMut(&str) -> Result<(), TransportError>,
     ) -> Result<(), TransportError> {
-        let tx_norm = tx_header.trim().to_ascii_uppercase();
-        if self.tx.as_deref() != Some(tx_norm.as_str()) {
-            if tx_norm.len() == 8 {
-                let (cp, sh) = tx_norm.split_at(2);
+        let tx = to.can_id();
+        if self.tx.as_ref() != Some(&tx) {
+            if to.is_29bit {
+                let (cp, sh) = tx.split_at(2);
                 if self.cp.as_deref() != Some(cp) {
                     send_ok(&format!("ATCP{cp}"))?;
                     self.cp = Some(cp.to_owned());
                 }
                 send_ok(&format!("ATSH{sh}"))?;
             } else {
-                send_ok(&format!("ATSH{tx_norm}"))?;
+                send_ok(&format!("ATSH{tx}"))?;
             }
-            self.tx = Some(tx_norm);
+            self.tx = Some(tx);
         }
+        self.select_unit(to.unit.zip(from.and_then(|from| from.unit)), &mut send_ok)?;
 
-        let rx_norm = rx_header.trim().to_ascii_uppercase();
-        if !rx_norm.is_empty() && self.rx.as_deref() != Some(rx_norm.as_str()) && !self.shared.contains(&rx_norm) {
-            self.shared.clear();
-            send_ok(&format!("ATCRA{rx_norm}"))?;
-            self.rx = Some(rx_norm);
+        if let Some(rx) = from.map(Address::can_id) {
+            if self.rx.as_ref() != Some(&rx) && !self.shared.contains(&rx) {
+                self.shared.clear();
+                send_ok(&format!("ATCRA{rx}"))?;
+                self.rx = Some(rx);
+            }
+        }
+        Ok(())
+    }
+
+    /// Set the number of the module in each request and of the tester in each reply.
+    fn select_unit(
+        &mut self,
+        unit: Option<(u8, u8)>,
+        mut send_ok: impl FnMut(&str) -> Result<(), TransportError>,
+    ) -> Result<(), TransportError> {
+        let Some((module, tester)) = unit else {
+            if self.unit.is_some() {
+                send_ok("ATCEA")?;
+                self.unit = None;
+            }
+            return Ok(());
+        };
+        let known = self.unit.map_or(TESTER, |(_, tester)| tester);
+        if self.unit.is_none_or(|(known, _)| known != module) {
+            send_ok(&format!("ATCEA{module:02X}"))?;
+            self.unit = Some((module, known));
+        }
+        if known != tester {
+            send_ok(&format!("ATCER{tester:02X}"))?;
+            self.unit = Some((module, tester));
         }
         Ok(())
     }
@@ -122,6 +165,7 @@ impl HeaderState {
 
 #[derive(Default)]
 struct FlowControl {
+    data: Option<String>,
     header: Option<String>,
     enabled: bool,
     unsupported: bool,
@@ -132,16 +176,15 @@ impl FlowControl {
     // acknowledge the first ISO-TP frame on the same physical route as the read.
     fn select(
         &mut self,
-        header: Option<&str>,
+        to: Option<Address>,
         mut send: impl FnMut(&str) -> Result<bool, TransportError>,
     ) -> Result<(), TransportError> {
         if self.unsupported {
             return Ok(());
         }
-        if self.enabled && self.header.as_deref() != header {
-            if let Some(tx) = header {
-                if send(&format!("ATFCSH{tx}"))? {
-                    self.header = Some(tx.to_owned());
+        if self.enabled && !to.is_some_and(|to| self.points_to(to)) {
+            if let Some(to) = to {
+                if self.point_to(to, &mut send)? {
                     return Ok(());
                 }
             }
@@ -152,21 +195,45 @@ impl FlowControl {
             }
             self.enabled = false;
         }
-        let Some(tx) = header else { return Ok(()) };
+        let Some(to) = to else { return Ok(()) };
         if self.enabled {
             return Ok(());
         }
-        if (self.header.is_none() && !send("ATFCSD300000")?)
-            || (self.header.as_deref() != Some(tx) && !send(&format!("ATFCSH{tx}"))?)
-            || !send("ATFCSM1")?
-        {
+        if !self.point_to(to, &mut send)? || !send("ATFCSM1")? {
             log::warn!("Adapter lacks manual ISO-TP flow control. Multi-frame readings may be intermittent.");
             self.unsupported = true;
         } else {
-            self.header = Some(tx.to_owned());
             self.enabled = true;
         }
         Ok(())
+    }
+
+    /// Clear to send, without a limit or a pause. The number of the module comes first.
+    fn data_for(to: Address) -> String {
+        to.unit.map(|unit| format!("{unit:02X}")).unwrap_or_default() + "300000"
+    }
+
+    fn points_to(&self, to: Address) -> bool {
+        self.data == Some(Self::data_for(to)) && self.header == Some(to.can_id())
+    }
+
+    fn point_to(
+        &mut self,
+        to: Address,
+        mut send: impl FnMut(&str) -> Result<bool, TransportError>,
+    ) -> Result<bool, TransportError> {
+        for (known, command, value) in [
+            (&mut self.data, "ATFCSD", Self::data_for(to)),
+            (&mut self.header, "ATFCSH", to.can_id()),
+        ] {
+            if known.as_ref() != Some(&value) {
+                if !send(&format!("{command}{value}"))? {
+                    return Ok(false);
+                }
+                *known = Some(value);
+            }
+        }
+        Ok(true)
     }
 }
 
@@ -219,9 +286,9 @@ pub(super) fn response_lines(buf: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// The module at this 11-bit address sent the first frame of a longer reply.
-fn starts_long_reply(lines: &[String], rx_header: &str) -> bool {
-    let rx = rx_header.trim().to_ascii_uppercase();
+/// The module at this address sent the first frame of a longer reply.
+fn starts_long_reply(lines: &[String], rx: Address) -> bool {
+    let rx = rx.can_id() + &rx.unit.map(|unit| format!("{unit:02X}")).unwrap_or_default();
     lines.iter().any(|line| {
         let line: String = line.chars().filter(|c| !c.is_whitespace()).collect();
         line.to_ascii_uppercase().strip_prefix(&rx).is_some_and(|data| data.starts_with('1'))
@@ -302,6 +369,7 @@ impl Elm327Transport {
             headers: HeaderState::default(),
             flow: FlowControl::default(),
             cut_replies: HashSet::new(),
+            unused: HashMap::new(),
             combined: HashMap::new(),
             monitoring: false,
             line_buf: Vec::with_capacity(256),
@@ -339,7 +407,7 @@ impl Elm327Transport {
         let start = Instant::now();
         let reply = self.exchange(cmd, extra_wait);
         match &reply {
-            Ok(lines) => self.trace.command(cmd, self.headers.tx.as_deref(), lines, start.elapsed()),
+            Ok(lines) => self.trace.command(cmd, self.headers.target.as_deref(), lines, start.elapsed()),
             Err(e) => debug!("{cmd} failed. {e}"),
         }
         reply
@@ -416,9 +484,9 @@ impl Elm327Transport {
         Ok(Some(lines))
     }
 
-    fn select_flow(&mut self, header: Option<&str>) -> Result<(), TransportError> {
+    fn select_flow(&mut self, to: Option<Address>) -> Result<(), TransportError> {
         let mut flow = std::mem::take(&mut self.flow);
-        let result = flow.select(header, |cmd| {
+        let result = flow.select(to, |cmd| {
             let reply = self.send_command(cmd, Duration::ZERO)?;
             match reply.as_slice() {
                 [s] if s.eq_ignore_ascii_case("OK") => Ok(true),
@@ -432,10 +500,27 @@ impl Elm327Transport {
         result
     }
 
-    fn set_headers(&mut self, tx_header: &str, rx_header: &str) -> Result<(), TransportError> {
+    fn set_headers(&mut self, tx_header: &str, rx_header: &str) -> Result<Address, TransportError> {
+        let to = address(tx_header)?;
+        let from = if rx_header.is_empty() { None } else { Some(address(rx_header)?) };
+        self.check_unused(to)?;
+        self.with_headers(|headers, send_ok| headers.select(to, from, send_ok))?;
+        self.headers.target = Some(tx_header.to_ascii_uppercase());
+        Ok(to)
+    }
+
+    fn with_headers(
+        &mut self,
+        change: impl FnOnce(&mut HeaderState, &mut dyn FnMut(&str) -> Result<(), TransportError>) -> Result<(), TransportError>,
+    ) -> Result<(), TransportError> {
         let mut headers = std::mem::take(&mut self.headers);
-        let result = headers.select(tx_header, rx_header, |cmd| {
+        let result = change(&mut headers, &mut |cmd| {
             let resp = self.send_command(cmd, Duration::ZERO)?;
+            if cmd.starts_with("ATCE") && resp.iter().any(|r| r == "?") {
+                return Err(TransportError::Address(
+                    "This adapter cannot read cars that use module numbers. Help lists the tested adapters.".into(),
+                ));
+            }
             if !resp.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
                 return Err(TransportError::Other(
                     "The adapter did not accept the address of a control unit. Reconnect the adapter and try again."
@@ -447,6 +532,74 @@ impl Elm327Transport {
         self.headers = headers;
         result
     }
+
+    /// Listen before the first request to an address that is not reserved for diagnosis. A message of
+    /// the car itself has the same form as a request, so a control unit could take one for the other.
+    fn check_unused(&mut self, to: Address) -> Result<(), TransportError> {
+        if to.is_diagnostic() || self.unused.get(&to.id).is_some_and(|checked| checked.elapsed() < LISTEN_AGAIN) {
+            return Ok(());
+        }
+        self.unused.remove(&to.id);
+        let id = to.can_id();
+        if self.protocol == CanProtocol::Auto {
+            return Err(TransportError::Address(format!("The address {id} needs a vehicle profile with a fixed protocol.")));
+        }
+        // With a module number, the adapter would hide messages that start with another byte.
+        self.with_headers(|headers, send_ok| headers.select_unit(None, send_ok))?;
+        let listening = self.begin_monitor(&id, if to.is_29bit { "1FFFFFFF" } else { "7FF" })?;
+        let start = Instant::now();
+        while listening && self.line_buf.is_empty() && start.elapsed() < LISTEN {
+            let port = self.port.as_mut().ok_or(TransportError::NotConnected)?;
+            let mut chunk = [0u8; 64];
+            match port.read(&mut chunk) {
+                Ok(n) => self.line_buf.extend_from_slice(&chunk[..n]),
+                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
+                Err(e) => return Err(TransportError::Io(e)),
+            }
+        }
+        // Only silence means that the address is free. A message or an error of the adapter does not.
+        let silent = self.line_buf.is_empty();
+        self.stop_passive_monitor()?;
+        if !listening || !silent {
+            return Err(TransportError::Address(format!(
+                "The car uses the address {id} for its own messages, or the adapter cannot check it. The app does not send requests to this address."
+            )));
+        }
+        // The adapter starts a connection with a standard request, which these modules can ignore.
+        if !self.protocol_found {
+            self.send_command("ATBI", Duration::ZERO)?;
+        }
+        self.unused.insert(to.id, Instant::now());
+        Ok(())
+    }
+
+    /// Show all messages that pass the filter. `false` if the adapter refused a setting for it.
+    fn begin_monitor(&mut self, can_filter: &str, can_mask: &str) -> Result<bool, TransportError> {
+        self.select_flow(None)?;
+        // The filter below replaces the one for a module.
+        self.headers.shared.clear();
+        self.headers.rx = None;
+        // Short messages need no ATAL, so its reply does not matter.
+        self.send_command("ATAL", Duration::from_millis(50))?;
+        let mut accepted = true;
+        for (command, value) in [("ATCAF", "0"), ("ATCM", can_mask.trim()), ("ATCF", can_filter.trim())] {
+            if !value.is_empty() {
+                let reply = self.send_command(&format!("{command}{}", value.to_ascii_uppercase()), Duration::from_millis(50))?;
+                accepted &= reply.iter().any(|r| r.eq_ignore_ascii_case("OK"));
+            }
+        }
+        let port = self.port.as_mut().ok_or(TransportError::NotConnected)?;
+        let _ = port.clear(serialport::ClearBuffer::Input);
+        port.write_all(b"ATMA\r")?;
+        port.flush()?;
+        self.monitoring = true;
+        self.line_buf.clear();
+        Ok(accepted)
+    }
+}
+
+fn address(text: &str) -> Result<Address, TransportError> {
+    Address::parse(text).ok_or_else(|| TransportError::InvalidRequest(format!("{text} is not an address.")))
 }
 
 /// The advice for a port that does not open. The adapter itself did not answer yet.
@@ -485,6 +638,7 @@ impl ObdTransport for Elm327Transport {
         self.headers = HeaderState::default();
         self.flow = FlowControl::default();
         self.cut_replies.clear();
+        self.unused.clear();
         self.combined.clear();
         self.monitoring = false;
         self.line_buf.clear();
@@ -521,6 +675,10 @@ impl ObdTransport for Elm327Transport {
     }
 
     fn share_filter(&mut self, routes: &[(String, String)]) -> Result<(), TransportError> {
+        // Listening replaces the filter, so do it first.
+        for (tx, _) in routes {
+            self.check_unused(address(tx)?)?;
+        }
         let Some((filter, mask)) = shared_filter(routes) else {
             debug!("These modules need a separate filter each.");
             return Ok(());
@@ -533,7 +691,7 @@ impl ObdTransport for Elm327Transport {
                 return Ok(());
             }
         }
-        self.headers.shared = routes.iter().map(|(_, rx)| rx.trim().to_ascii_uppercase()).collect();
+        self.headers.shared = routes.iter().filter_map(|(_, rx)| Address::parse(rx)).map(Address::can_id).collect();
         Ok(())
     }
 
@@ -567,7 +725,7 @@ impl ObdTransport for Elm327Transport {
         if self.monitoring {
             self.stop_passive_monitor()?;
         }
-        self.set_headers(tx_header, rx_header)?;
+        let to = self.set_headers(tx_header, rx_header)?;
         let tx = tx_header.to_ascii_uppercase();
         let svc = service.trim().to_ascii_uppercase();
         let id_clean = id.trim().replace(' ', "").to_ascii_uppercase();
@@ -581,13 +739,18 @@ impl ObdTransport for Elm327Transport {
         // A reply of one frame needs no flow control. Leave the setting for the module that uses it.
         let keep_flow = expected_frames == 1 && !self.headers.shared.is_empty() && !self.cut_replies.contains(&request);
         if !keep_flow {
-            let physical = expected_frames != 1 && !matches!(tx.as_str(), "7DF" | "18DB33F1");
-            self.select_flow(physical.then_some(tx.as_str()))?;
+            let physical = expected_frames != 1 && !to.is_broadcast();
+            self.select_flow(physical.then_some(to))?;
         }
         let Some(lines) = self.request(&cmd)? else {
             return Ok(None);
         };
-        if keep_flow && starts_long_reply(&lines, rx_header) {
+        // An error reply also proves that the module is at this address.
+        let from = address(rx_header)?.can_id();
+        if let Some(checked) = self.unused.get_mut(&to.id).filter(|_| lines.iter().any(|line| line.starts_with(&from))) {
+            *checked = Instant::now();
+        }
+        if keep_flow && starts_long_reply(&lines, address(rx_header)?) {
             self.cut_replies.insert(request);
         }
 
@@ -626,7 +789,7 @@ impl ObdTransport for Elm327Transport {
         // Several values of one module do not fit in one frame.
         let one_module = reads.len() > 1 && reads.iter().all(|r| r.rx == reads[0].rx);
         if let Some(long) = reads.iter().find(|r| one_module || r.expected_frames != 1) {
-            self.select_flow(Some(&long.tx))?;
+            self.select_flow(Some(address(&long.tx)?))?;
         }
         let lines = self.request(&format!("22{ids}{count}"))?.unwrap_or_default();
         let value = |r: &CombinedRead| parse_isotp_uds_response(&lines, &r.rx, &r.id, 0x62);
@@ -669,28 +832,7 @@ impl ObdTransport for Elm327Transport {
         can_mask: &str,
     ) -> Result<(), TransportError> {
         policy::filters(can_filter, can_mask).map_err(TransportError::InvalidRequest)?;
-        self.select_flow(None)?;
-        self.headers.shared.clear();
-        self.send_command("ATCAF0", Duration::from_millis(50))?;
-        self.send_command("ATAL", Duration::from_millis(50))?;
-        if !can_mask.trim().is_empty() {
-            self.send_command(
-                &format!("ATCM{}", can_mask.trim().to_ascii_uppercase()),
-                Duration::from_millis(50),
-            )?;
-        }
-        if !can_filter.trim().is_empty() {
-            self.send_command(
-                &format!("ATCF{}", can_filter.trim().to_ascii_uppercase()),
-                Duration::from_millis(50),
-            )?;
-        }
-        let port = self.port.as_mut().ok_or(TransportError::NotConnected)?;
-        let _ = port.clear(serialport::ClearBuffer::Input);
-        port.write_all(b"ATMA\r")?;
-        port.flush()?;
-        self.monitoring = true;
-        self.line_buf.clear();
+        self.begin_monitor(can_filter, can_mask)?;
         info!("Started passive CAN monitor (ATMA)");
         Ok(())
     }
@@ -714,9 +856,14 @@ impl ObdTransport for Elm327Transport {
             port.flush()?;
             drain_until_prompt(port, Duration::from_millis(380))?;
         }
-        self.monitoring = false;
         self.line_buf.clear();
-        self.send_command("ATCAF1", Duration::from_millis(50))?;
+        // Without this setting, requests have the wrong form. `monitoring` stays on after an error, so
+        // the next read tries this again before it sends anything.
+        let reply = self.send_command("ATCAF1", Duration::from_millis(50))?;
+        if !reply.iter().any(|r| r.eq_ignore_ascii_case("OK")) {
+            return Err(TransportError::Other("The adapter did not stop listening. Reconnect the adapter.".into()));
+        }
+        self.monitoring = false;
         Ok(())
     }
 
@@ -735,6 +882,10 @@ impl ObdTransport for Elm327Transport {
 }
 
 #[cfg(test)]
+#[path = "elm327_addresses_test.rs"]
+mod addresses_test;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -749,7 +900,7 @@ mod tests {
             ("712", "77c"),
         ] {
             headers
-                .select(tx, rx, |cmd| {
+                .select(address(tx).unwrap(), Some(address(rx).unwrap()), |cmd| {
                     commands.push(cmd.to_owned());
                     Ok(())
                 })
@@ -794,7 +945,7 @@ mod tests {
         let mut headers = HeaderState { shared: vec!["77C".into(), "7E8".into()], ..Default::default() };
         let mut commands = Vec::new();
         for (tx, rx) in [("712", "77C"), ("7E0", "7e8"), ("714", "77E"), ("712", "77C")] {
-            headers.select(tx, rx, |cmd| {
+            headers.select(address(tx).unwrap(), Some(address(rx).unwrap()), |cmd| {
                 commands.push(cmd.to_owned());
                 Ok(())
             }).unwrap();
@@ -847,7 +998,7 @@ mod tests {
             None,
             Some("18DA10F1"),
         ] {
-            flow.select(header, |cmd| {
+            flow.select(header.map(|text| address(text).unwrap()), |cmd| {
                 commands.push(cmd.to_owned());
                 Ok(true)
             })

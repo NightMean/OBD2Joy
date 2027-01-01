@@ -1,6 +1,8 @@
 #![cfg(test)]
 #![allow(dead_code)]
 
+#[path = "../src-tauri/src/vehicle/address.rs"]
+mod address;
 #[path = "../src-tauri/src/vehicle/decoder.rs"]
 mod decoder;
 #[path = "../src-tauri/src/vehicle/loader.rs"]

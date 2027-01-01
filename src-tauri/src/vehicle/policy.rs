@@ -1,4 +1,5 @@
 //! One read policy for the catalog checker, local profiles, Developer Tools and the serial boundary.
+use super::address::{is_29bit, Address};
 use super::schema::{
     CombinedRead, SignalDecode, SignalKind, SignalSource, TransportConfig, TransportMode, VehicleProfile,
     SUPPORTED_SCHEMA_VERSION,
@@ -21,65 +22,32 @@ pub fn profile_id(id: &str) -> bool {
     })
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum DiagAddr {
-    Bit11(u16),
-    Bit29(u32),
-}
-
-fn diag_addr(value: &str) -> Option<DiagAddr> {
-    if hex(value, 3) {
-        let id = u16::from_str_radix(value, 16).ok()?;
-        ((0x700..=0x7FF).contains(&id) && id != 0x7DF).then_some(DiagAddr::Bit11(id))
-    } else if hex(value, 8) {
-        let id = u32::from_str_radix(value, 16).ok()?;
-        // ISO 15765-2 Normal Fixed Physical Addressing (e.g. 18DA10F1 / 18DAF110); excludes 18DB functional broadcast.
-        (id <= 0x1FFF_FFFF && ((id >> 16) & 0xFF) == 0xDA).then_some(DiagAddr::Bit29(id))
-    } else {
-        None
-    }
-}
-
 fn valid_can_id(value: &str) -> bool {
-    if hex(value, 3) {
-        true
-    } else if hex(value, 8) {
-        u32::from_str_radix(value, 16).is_ok_and(|id| id <= 0x1FFF_FFFF)
-    } else {
-        false
-    }
+    Address::parse(value).is_some_and(|address| address.unit.is_none())
 }
 
-// Allow read-only OBD 01, KWP/OEM 21, and UDS 22 over standard 11-bit (700–7FF, excl. 7DF) or
-// 29-bit physical ISO 15765-2 (xxDAxxxx) diagnostic CAN IDs so new vehicles ship as JSON profiles
-// without Rust changes while write/control services and non-diagnostic traffic stay blocked.
+/// Allow read-only OBD 01, KWP/OEM 21, and UDS 22 at every address that a car can use for diagnosis,
+/// so new vehicles ship as JSON profiles without Rust changes while write and control services stay
+/// blocked. The adapter listens before it sends to an address that is not `is_diagnostic`.
 pub fn read(tx: &str, rx: &str, service: &str, id: &str, frames: u8) -> Result<(), String> {
-    let (Some(tx_addr), Some(rx_addr)) = (diag_addr(tx), diag_addr(rx)) else {
-        return Err(
-            "Expected matching 11-bit (700–7FF, excl. 7DF) or 29-bit physical (xxDAxxxx) diagnostic TX/RX headers.".into(),
-        );
+    let (Some(to), Some(from)) = (Address::parse(tx), Address::parse(rx)) else {
+        return Err("Expected a TX and RX header with 3 or 8 hex digits, for example 7E0 and 7E8. A module number can follow, for example 6F1:12 and 612:F1.".into());
     };
-    let same_width_distinct = match (tx_addr, rx_addr) {
-        (DiagAddr::Bit11(t), DiagAddr::Bit11(r)) => t != r,
-        (DiagAddr::Bit29(t), DiagAddr::Bit29(r)) => t != r,
-        _ => false,
-    };
-    if !same_width_distinct {
-        return Err("Diagnostic TX and RX headers must have the same bit width and differ.".into());
+    if !to.accepts_requests() || from.is_broadcast() {
+        return Err(format!("The app does not send requests from {tx} to {rx}. Expected a TX header of one module, from 200 to 7FF or from 10000000 to 1FFFFFFF."));
     }
+    if to.is_29bit != from.is_29bit || to.id == from.id || to.unit.is_some() != from.unit.is_some() {
+        return Err("The TX and RX headers must be different and have the same number of digits. If one has a module number after a colon, the other needs one as well.".into());
+    }
+    let standard = if to.is_29bit {
+        // 18DA10F1 and 18DAF110: the module has the number 10 and the tester F1.
+        let [.., format, module, tester] = to.id.to_be_bytes();
+        format == 0xDA && tester == 0xF1 && from.id & 0xFF_FFFF == u32::from_be_bytes([0, 0xDA, 0xF1, module])
+    } else {
+        (to.id, from.id) == (0x7E0, 0x7E8)
+    };
     let valid = match service {
-        "01" => {
-            hex(id, 2)
-                && match (tx_addr, rx_addr) {
-                    (DiagAddr::Bit11(0x7E0), DiagAddr::Bit11(0x7E8)) => true,
-                    (DiagAddr::Bit29(t), DiagAddr::Bit29(r)) => {
-                        (t & 0xFF) == 0xF1
-                            && ((r >> 8) & 0xFF) == 0xF1
-                            && ((t >> 8) & 0xFF) == (r & 0xFF)
-                    }
-                    _ => false,
-                }
-        }
+        "01" => hex(id, 2) && standard && to.unit.is_none(),
         "21" => hex(id, 2),
         "22" => hex(id, 4),
         _ => false,
@@ -97,6 +65,10 @@ pub fn combined(tx: &str, reads: &[CombinedRead]) -> Result<(), String> {
         return Err("Expected an 11-bit address and 1–3 inputs for each combined read.".into());
     }
     for r in reads {
+        // Only these addresses need no check before the first request.
+        if [tx, &r.tx].iter().any(|to| !Address::parse(to).is_some_and(|to| to.is_diagnostic() && to.unit.is_none())) {
+            return Err("A combined read needs TX headers from 700 to 7FF without a module number.".into());
+        }
         read(tx, &r.rx, "22", &r.id, r.expected_frames)?;
         read(&r.tx, &r.rx, "22", &r.id, r.expected_frames)?;
         if identifies_car(&r.id.to_ascii_uppercase(), &[]) {
@@ -233,7 +205,7 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
         }
         read(&fp.tx, &fp.rx, "22", &fp.did, 0)?;
         if let Some(expect_29) = protocol_29bit {
-            if (fp.tx.len() == 8) != expect_29 {
+            if is_29bit(&fp.tx) != expect_29 {
                 return Err(format!(
                     "ECU fingerprint {} header width does not match the configured {}-bit protocol.",
                     fp.tx,
@@ -392,7 +364,7 @@ pub fn profile(p: &VehicleProfile) -> Result<(), String> {
                 read(tx, rx, service, id, *expected_frames).map_err(|e| format!("{name}: {e}"))?;
                 if signal.enabled {
                     if let Some(expect_29) = protocol_29bit {
-                        if (tx.len() == 8) != expect_29 {
+                        if is_29bit(tx) != expect_29 {
                             return Err(format!(
                                 "{name}: diagnostic header width ({tx}) does not match the configured {}-bit protocol.",
                                 if expect_29 { 29 } else { 11 }
@@ -466,6 +438,9 @@ mod tests {
             ("700", vec![steering.clone(), steering.clone()]),
             ("700", vec![brake, read("712", "77C", "1812", 0)]),
             ("700", vec![read("712", "77C", "1812\r", 1)]),
+            ("6B4", vec![read("6B4", "694", "D434", 1)]),
+            ("700", vec![read("6B4", "694", "D434", 1)]),
+            ("6F1:12", vec![read("6F1:12", "612:F1", "D434", 1)]),
         ] {
             assert!(combined(tx, &reads).is_err(), "{tx} {reads:?}");
         }
@@ -478,7 +453,18 @@ mod tests {
             ("712", "77C", "22", "180B", 16),
             ("712", "77C\r", "22", "180B", 1),
             ("123", "77C", "22", "180B", 1),
-            ("6FF", "77C", "22", "180B", 1),
+            ("1FF", "77C", "22", "180B", 1),
+            ("800", "77C", "22", "180B", 1),
+            ("0FDA10F1", "18DAF110", "22", "180B", 1),
+            ("6F1:12", "612", "22", "180B", 1),
+            ("6F1", "612:F1", "22", "180B", 1),
+            ("6F1:1", "612:F1", "22", "180B", 1),
+            ("6F1:12", "612:F1\r", "22", "180B", 1),
+            ("6F1:+2", "612:F1", "22", "180B", 1),
+            ("6F1:12", "6F1:F1", "22", "180B", 1),
+            ("6F1:12", "612:F1", "2E", "180B", 1),
+            ("7E0:12", "7E8:F1", "01", "49", 1),
+            ("17FC0076", "17FE0076", "01", "49", 1),
             ("712", "800", "22", "180B", 1),
             ("712", "712", "22", "180B", 1),
             ("7DF", "7E8", "22", "180B", 1),
@@ -508,7 +494,12 @@ mod tests {
         assert!(read("18DA10F1", "18DAF110", "01", "49", 1).is_ok());
         assert!(read("18da10f1", "18daf110", "22", "f187", 0).is_ok());
         assert!(read("18DA28F1", "18DAF128", "21", "01", 2).is_ok());
+        // BMW, Toyota, Mercedes, Peugeot, General Motors and the VW Group.
+        for (tx, rx) in [("6F1:12", "612:f1"), ("750:0F", "758:0F"), ("61A", "483"), ("6B4", "694"), ("24B", "64B"), ("17FC0076", "17FE0076")] {
+            assert_eq!(read(tx, rx, "22", "F150", 0), Ok(()));
+        }
         assert!(filters("18DAF110", "1FFFFFFF").is_ok());
+        assert!(filters("6F1:12", "").is_err());
         assert!(filters("18DAF110", "7FF").is_err());
         assert!(filters("20000000", "1FFFFFFF").is_err());
 

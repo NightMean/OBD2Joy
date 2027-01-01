@@ -30,7 +30,7 @@ export const discovery = {
   passive: "Passive CAN (ATMA)",
   headers: "TX / RX Header:",
   /** Text between backquotes looks like code. */
-  headersHelp: "The 3-character address of a car module (for example, `712 / 77C` for VAG Power Steering, `7E0 / 7E8` for Engine).",
+  headersHelp: "The address of a car module, for example `712 / 77C` for VAG Power Steering or `7E0 / 7E8` for Engine. Some cars, such as BMW, also need the number of the module: `6F1:12 / 612:F1`.",
   scanHelp: "Probes a range of sensor IDs (DIDs) to list which ones reply.",
   watchHelp: "Highlights changing bytes in amber as you turn the wheel or press pedals.",
   txHeader: "TX Header",

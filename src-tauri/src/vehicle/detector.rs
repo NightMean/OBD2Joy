@@ -1,4 +1,5 @@
-use crate::transport::ObdTransport;
+use crate::transport::{ObdTransport, TransportError};
+use crate::vehicle::address::is_29bit;
 use crate::vehicle::decoder::decode_signal;
 use crate::vehicle::loader::LoadedProfile;
 use crate::vehicle::schema::{
@@ -45,6 +46,14 @@ pub struct DetectionReport {
     pub ecu_part_numbers: BTreeMap<String, String>,
     pub matches: Vec<ProfileMatch>,
     pub recommended_profile_id: Option<String>,
+}
+
+/// A profile of another car can name an address that does not work in this one.
+fn probe(reply: Result<Option<Vec<u8>>, TransportError>) -> Result<Option<Vec<u8>>, String> {
+    match reply {
+        Err(TransportError::Address(_)) => Ok(None),
+        other => other.map_err(|e| e.to_string()),
+    }
 }
 
 /// Probe the connected vehicle (VIN + ECU part numbers + live high-priority signals)
@@ -122,7 +131,7 @@ pub fn detect_vehicle(
         candidates.push((score, p, reasons));
         let mut seen = BTreeSet::new();
         for fp in &ident.ecu_fingerprints {
-            if (fp.tx.trim().len() == 8) != active_29bit {
+            if is_29bit(&fp.tx) != active_29bit {
                 continue;
             }
             let route = (
@@ -143,10 +152,7 @@ pub fn detect_vehicle(
     unique_probes.sort_by_key(|(_, rank)| std::cmp::Reverse(*rank));
     let mut ecu_part_numbers: BTreeMap<String, String> = BTreeMap::new();
     for ((tx, rx, did), _) in unique_probes.into_iter().take(MAX_IDENTIFICATION_READS) {
-        if let Some(bytes) = transport
-            .read_uds(&tx, &rx, "22", &did, 0)
-            .map_err(|e| e.to_string())?
-        {
+        if let Some(bytes) = probe(transport.read_uds(&tx, &rx, "22", &did, 0))? {
             let ascii: String = bytes
                 .iter()
                 .copied()
@@ -208,16 +214,14 @@ pub fn detect_vehicle(
                     expected_frames,
                 } = &sig_def.source
                 {
-                    if (tx.trim().len() == 8) != active_29bit {
+                    if is_29bit(tx) != active_29bit {
                         continue;
                     }
                     if live_probes.len() >= MAX_SIGNAL_READS {
                         truncated = true;
                         break;
                     }
-                    let resp = transport
-                        .read_uds(tx, rx, service, id, *expected_frames)
-                        .map_err(|e| e.to_string())?;
+                    let resp = probe(transport.read_uds(tx, rx, service, id, *expected_frames))?;
                     live_probes.push(SignalProbeResult {
                         signal: sig_name.clone(),
                         responded: resp

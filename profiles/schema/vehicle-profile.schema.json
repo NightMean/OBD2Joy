@@ -85,8 +85,8 @@
             "required": ["tx", "rx", "did", "prefix"],
             "additionalProperties": false,
             "properties": {
-              "tx": { "type": "string", "pattern": "^[0-9A-Fa-f]{3,8}$" },
-              "rx": { "type": "string", "pattern": "^[0-9A-Fa-f]{3,8}$" },
+              "tx": { "type": "string", "pattern": "^([0-9A-Fa-f]{3}|[01][0-9A-Fa-f]{7})(:[0-9A-Fa-f]{2})?$", "description": "CAN ID with 3 or 8 hex digits. If several modules share it, the number of the module follows a colon, for example 6F1:12 and 612:F1." },
+              "rx": { "type": "string", "pattern": "^([0-9A-Fa-f]{3}|[01][0-9A-Fa-f]{7})(:[0-9A-Fa-f]{2})?$" },
               "did": { "type": "string", "pattern": "^[0-9A-Fa-f]{4}$" },
               "prefix": { "type": "string", "minLength": 1 },
               "label": { "type": "string" }
@@ -160,8 +160,8 @@
               "additionalProperties": false,
               "properties": {
                 "type": { "const": "uds" },
-                "tx": { "type": "string", "pattern": "^[0-9A-Fa-f]{3,8}$" },
-                "rx": { "type": "string", "pattern": "^[0-9A-Fa-f]{3,8}$" },
+                "tx": { "type": "string", "pattern": "^([0-9A-Fa-f]{3}|[01][0-9A-Fa-f]{7})(:[0-9A-Fa-f]{2})?$", "description": "CAN ID with 3 or 8 hex digits. If several modules share it, the number of the module follows a colon, for example 6F1:12 and 612:F1." },
+                "rx": { "type": "string", "pattern": "^([0-9A-Fa-f]{3}|[01][0-9A-Fa-f]{7})(:[0-9A-Fa-f]{2})?$" },
                 "service": { "type": "string", "enum": ["01", "21", "22"] },
                 "id": { "type": "string", "pattern": "^[0-9A-Fa-f]{2,4}$" },
                 "expected_frames": { "type": "integer", "minimum": 0, "maximum": 15, "default": 1 }

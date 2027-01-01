@@ -12,8 +12,9 @@ To troubleshoot a profile or add a new vehicle, turn on **Developer Tools** in *
 ## 1. Key Terms (Plain English)
 
 - **ECU (Control Unit):** A small computer inside your car. Steering, Engine, ABS/Brakes, and Climate Control are usually separate ECUs.
-- **TX Header (Request ID):** The 3-character hex address you send a question *to* (for example, `7E0` = Engine ECU on almost all cars, `712` = Power Steering on VAG MQB).
-- **RX Header (Response ID):** The 3-character hex address the ECU replies *from* (usually TX + `8` for standard OBD-II like `7E8`, or TX + `6A` on VAG MQB like `77C`).
+- **TX Header (Request ID):** The hex address you send a question *to* (for example, `7E0` = Engine ECU on almost all cars, `712` = Power Steering on VAG MQB).
+- **RX Header (Response ID):** The hex address the ECU replies *from* (usually TX + `8` for standard OBD-II like `7E8`, or TX + `6A` on VAG MQB like `77C`).
+- **Module number:** On some cars, such as BMW, many ECUs share one address. Write the number of the ECU after a colon: TX `6F1:12` and RX `612:F1`.
 - **OBD-II PID (`service: "01"`):** Standardized 2-hex-char sensor IDs (for example, `49` = Accelerator Pedal Position on most post-2008 cars).
 - **UDS DID (`service: "22"`):** Manufacturer-specific 4-hex-char sensor IDs (for example, `1812` = steering wheel position on the tested Škoda Octavia Mk3).
 - **Passive CAN (`ATMA`):** Listening to raw broadcast traffic on the CAN bus without sending requests. Works on older non-gateway cars or tapped internal CAN buses; modern gateway cars (like VAG MQB) block raw broadcasts on the OBD-II port.
@@ -37,7 +38,7 @@ Most post-2008 cars already support **OBD-II Mode `01` PID `49`** on Engine ECU 
 
 ### Step B — Scan an ECU for Readable DIDs
 1. Open **Developer Tools** (keep **Passive CAN** unchecked for gateway cars).
-2. Use read-only UDS `22` on valid 11-bit (`700–7FF`, excluding `7DF`) or 29-bit physical (`xxDAxxxx`, e.g. `18DA10F1`/`18DAF110`) diagnostic pairs per the [read policy](../src-tauri/src/vehicle/policy.rs), with at most 256 DIDs per scan. Enter the target ECU's **TX Header** and **RX Header**, and a small **DID Range** (for example, `1800-1820`). Profiles can also use service `21` (2-digit local ID, common on Toyota/Lexus/Subaru).
+2. Use read-only UDS `22` with at most 256 DIDs per scan. See the [addresses of car makers](../CONTRIBUTING.md#read-only-checks). Enter the target ECU's **TX Header** and **RX Header**, and a small **DID Range** (for example, `1800-1820`). Profiles can also use service `21` (2-digit local ID, common on Toyota/Lexus/Subaru).
 3. Click **Scan Range** to see which DIDs respond and how many bytes they return.
 
 ### Step C — Watch Live Byte Changes

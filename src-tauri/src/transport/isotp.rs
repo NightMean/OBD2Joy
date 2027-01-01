@@ -36,7 +36,12 @@ pub fn parse_isotp_uds_response(
     id_hex: &str,
     pos_sid: u8,
 ) -> Option<Vec<u8>> {
-    let rx_target = rx_header.trim().to_ascii_uppercase();
+    let rx_header = rx_header.trim().to_ascii_uppercase();
+    // With a module number, this byte comes first in each frame.
+    let (rx_target, unit) = match rx_header.split_once(':') {
+        Some((id, unit)) => (id, Some(u8::from_str_radix(unit, 16).ok()?)),
+        None => (rx_header.as_str(), None),
+    };
     let id_bytes = hex::decode(id_hex.trim()).ok()?;
     let id_len = if rx_target.len() == 8 { 8 } else { 3 };
 
@@ -54,7 +59,13 @@ pub fn parse_isotp_uds_response(
         if !rx_target.is_empty() && can_id != rx_target {
             continue;
         }
-        frames.push(hex::decode(&cleaned[id_len..]).ok()?);
+        let mut frame = hex::decode(&cleaned[id_len..]).ok()?;
+        if let Some(unit) = unit {
+            if frame.len() < 2 || frame.remove(0) != unit {
+                continue;
+            }
+        }
+        frames.push(frame);
     }
 
     if frames.is_empty() {

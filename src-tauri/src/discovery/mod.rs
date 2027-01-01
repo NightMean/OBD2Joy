@@ -1,6 +1,7 @@
 use crate::engine::logs::LogLevel;
 use crate::record;
 use crate::transport;
+use crate::vehicle::address::is_29bit;
 use crate::vehicle::policy;
 use crate::vehicle::schema::{CanProtocol, TransportConfig};
 use serde::{Deserialize, Serialize};
@@ -98,7 +99,7 @@ pub fn run_uds_scan(req: UdsScanRequest) -> Result<Vec<DiscoveredDid>, String> {
     let dids = approved_dids(&req.tx_header, &req.rx_header, &req.did_spec)?;
     let mut transport = transport::open(req.port_name, req.baud_rate, 350);
 
-    let protocol = if req.tx_header.trim().len() == 8 {
+    let protocol = if is_29bit(&req.tx_header) {
         CanProtocol::Iso1576529bit500k
     } else {
         CanProtocol::Iso1576511bit500k
@@ -190,7 +191,7 @@ impl SnifferHandle {
                     let is_29bit = if req.passive_can {
                         req.can_filter.trim().len() == 8 || req.can_mask.trim().len() == 8
                     } else {
-                        req.tx_header.trim().len() == 8
+                        is_29bit(&req.tx_header)
                     };
                     transport.initialize(&TransportConfig {
                         protocol: if is_29bit {
@@ -210,13 +211,15 @@ impl SnifferHandle {
                         }
                     } else {
                         let mut single_frame = HashSet::new();
+                        let unit = usize::from(req.tx_header.contains(':'));
                         while !stop_clone.load(Ordering::Relaxed) {
                             for did in &dids {
                                 if stop_clone.load(Ordering::Relaxed) {
                                     break;
                                 }
                                 // Ask for one frame, which is faster, after a reply that fits in it.
-                                // Three bytes can also be a long reply that lost its other frames.
+                                // Three bytes can also be a long reply that lost its other frames. A
+                                // module number leaves room for one byte less.
                                 let frames = u8::from(single_frame.contains(did));
                                 let reply = transport.read_uds(
                                     &req.tx_header,
@@ -225,7 +228,7 @@ impl SnifferHandle {
                                     did,
                                     frames,
                                 )?;
-                                if reply.as_ref().is_some_and(|data| matches!(data.len(), 0..=2 | 4)) {
+                                if reply.as_ref().is_some_and(|data| matches!(data.len() + unit, 0..=2 | 4)) {
                                     single_frame.insert(did);
                                 } else {
                                     single_frame.remove(did);

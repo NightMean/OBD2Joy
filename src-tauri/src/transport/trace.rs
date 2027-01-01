@@ -1,4 +1,5 @@
 //! Verbose log entries for the traffic with the adapter.
+use crate::vehicle::address::Address;
 use crate::vehicle::policy;
 use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
@@ -144,10 +145,13 @@ fn is_private(cmd: &str, to: Option<&str>, reply: &[String]) -> bool {
         return true;
     }
     // A reply has the same kind of address as the request: 11 bits with 3 digits or 29 bits with 8.
-    let address = if to.is_some_and(|to| to.len() == 8) { 8 } else { 3 };
+    let to = to.and_then(Address::parse);
+    let address = if to.is_some_and(|to| to.is_29bit) { 8 } else { 3 };
+    // The number of the module comes before the data.
+    let data_at = address + if to.is_some_and(|to| to.unit.is_some()) { 2 } else { 0 };
     let mut parts: BTreeMap<&str, (Vec<u8>, Option<u8>)> = BTreeMap::new();
     for line in reply.iter().filter(|line| is_frame(line)) {
-        let (Some(from), Some(Ok(bytes))) = (line.get(..address), line.get(address..).map(hex::decode)) else { return true };
+        let (Some(from), Some(Ok(bytes))) = (line.get(..address), line.get(data_at..).map(hex::decode)) else { return true };
         let Some(&kind) = bytes.first() else { return true };
         let (data, next) = parts.entry(from).or_default();
         let (start, following) = match kind >> 4 {
@@ -190,6 +194,8 @@ mod tests {
             ("220600", "776", &["77E1014620600015", "77E21424A47374E4530"]), // A digit is lost.
             ("220600", "776", &["77E 10 14 62 06 00 01 54 4D", "77E 21 42 4A 47 37 4E 45 30", "77E 22 46 30 30 30 30 30 30 31"]),
             ("220600", "18DA10F1", &long),
+            // A module number comes before the data.
+            ("220600", "6F1:12", &["612F11014620600015A", "612F121424A47374E45", "612F122304630303030", "612F12330303031"]),
             ("22F1901", "776", &["77E100E62F190544D42"]),
             ("22F1901", "776", &["77E100E62F190544D42<DATA ERROR"]),
             ("0902", "7DF", &["7E8101449020154"]),
@@ -216,6 +222,8 @@ mod tests {
         ] {
             assert_eq!(shown(cmd, Some("712"), &lines(reply)), reply.join(" | "));
         }
+        let reply = ["612F10462D1070E"];
+        assert_eq!(shown("22D1071", Some("6F1:12"), &lines(&reply)), reply[0]);
     }
 
     #[test]

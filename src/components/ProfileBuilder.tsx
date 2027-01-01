@@ -74,7 +74,9 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
       return setError(t.invalid);
     }
     // One frame is faster to read. It holds four data bytes, or the first three of a longer reply.
-    const firstFrame = sample.bytes.length <= 4 || +byte < 3;
+    // A module number in the address, such as 6F1:12, takes the place of one byte.
+    const unit = tx.includes(":") ? 1 : 0;
+    const firstFrame = sample.bytes.length + unit <= 4 || +byte + unit < 3;
     const signal: SignalDefinition = {
       label: label.trim(), enabled: true, priority: "high", kind: analog ? "analog" : "digital",
       source: passive ? { type: "passive_can", can_id: id }
@@ -99,7 +101,7 @@ export function ProfileBuilder({ draft: { make, model, signals, tips }, onDraftC
       schema_version: 1, min_app_version: "0.1.0", id: slug(make) + "/" + slug(model),
       meta: { make: make.trim(), model: model.trim(), status: "community", contributors: [], tips: copy ? [] : tips },
       identification: { vin_wmi: [], vin_regex: [], ecu_fingerprints: [] },
-      transport: { protocol: address.trim().length === 8 ? "iso15765_29bit_500k" : "iso15765_11bit_500k",
+      transport: { protocol: address.trim().split(":")[0].length === 8 ? "iso15765_29bit_500k" : "iso15765_11bit_500k",
         mode: passive ? "passive_can" : "uds_poll",
         adaptive_timing: "ATAT2", st_timeout_hex: "19", low_priority_every_n: 5,
         ...(passive ? passiveFilter(signals, filter, mask) : { passive_can_filter: "", passive_can_mask: "" }) },
