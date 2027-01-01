@@ -66,14 +66,17 @@ pub fn detect_vehicle(
         .initialize(&TransportConfig::default())
         .map_err(|e| e.to_string())?;
 
+    // Both detection protocols use 500 kbit/s. Other speeds need manual selection.
+    let profiles = profiles.iter().map(|lp| &lp.profile).filter(|p| {
+        p.transport.as_ref().is_none_or(|t| matches!(
+            t.protocol,
+            CanProtocol::Auto | CanProtocol::Iso1576511bit500k | CanProtocol::Iso1576529bit500k
+        ))
+    });
     let mut active_29bit = false;
     let mut vin = transport.read_vin().map_err(|e| e.to_string())?;
-    let has_29bit_profile = profiles.iter().any(|lp| {
-        lp.profile
-            .transport
-            .as_ref()
-            .and_then(|t| t.protocol.is_29bit())
-            == Some(true)
+    let has_29bit_profile = profiles.clone().any(|p| {
+        p.transport.as_ref().and_then(|t| t.protocol.is_29bit()) == Some(true)
     });
     if vin.is_none() && has_29bit_profile {
         transport
@@ -96,8 +99,7 @@ pub fn detect_vehicle(
     const MAX_SIGNAL_READS: usize = 8;
     let mut candidates = Vec::new();
     let mut probes = BTreeMap::new();
-    for lp in profiles {
-        let p = &lp.profile;
+    for p in profiles {
         let ident = &p.identification;
         let wmi = vin
             .as_deref()
@@ -299,7 +301,7 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn unrelated_models_are_not_recommended() {
+    fn detection_skips_other_models_and_bus_speeds() {
         let mut repo = ProfileRepository::new();
         repo.load_dir(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles"),
@@ -307,11 +309,15 @@ mod tests {
         )
         .unwrap();
         let mut unrelated = repo.resolve("vag/skoda_octavia_mk3").unwrap();
+        let mut slower = unrelated.clone();
+        slower.profile.transport.as_mut().unwrap().protocol = CanProtocol::Iso1576511bit250k;
         unrelated.profile.identification.vin_wmi = vec!["XYZ".into()];
         unrelated.profile.identification.vin_regex.clear();
-        let profiles = vec![unrelated; 150];
+        let mut profiles = vec![unrelated; 150];
+        profiles.push(slower);
         let report = detect_vehicle(&mut SimulatorTransport::new(), &profiles).unwrap();
         assert!(report.ecu_part_numbers.is_empty());
+        assert!(report.matches.is_empty());
         assert!(report.recommended_profile_id.is_none());
     }
 
