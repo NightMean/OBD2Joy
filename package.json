@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "catalog": "node scripts/catalog.mjs",
+    "names": "node scripts/control-names.mjs",
     "check": "node scripts/check.mjs",
     "test": "vitest run",
     "lint": "oxlint --deny-warnings --report-unused-disable-directives",

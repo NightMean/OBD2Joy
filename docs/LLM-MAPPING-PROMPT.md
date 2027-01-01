@@ -63,7 +63,18 @@ Guide me through Developer Tools in OBD2Joy. If the sidebar entry is missing, he
 }
 
 Rules:
-- Canonical signal names: steering_angle (negative = left, positive = right), accelerator (%), brake (bar or %), clutch, handbrake, blinker_left, blinker_right, horn.
 - If my car shares a platform with an existing OBD2Joy base profile (like "vag/mqb_base"), set "extends": "vag/mqb_base" and only override differences.
 - Never invent unverified DIDs; always ask me to confirm each signal with a live test before finalizing.
+- Use the standard control name for each control that has one, because my keys work in another car only if the names are the same. Use a new lowercase name with underscores only for a control that is not in this list.
+
+Standard control names:
+- analog: steering_angle (negative = left, positive = right), accelerator (%), rpm, vehicle_speed
+- analog or digital: brake (bar or %), clutch, handbrake
+- digital: paddle_up, paddle_down, blinker_left, blinker_right, high_beam, horn, wipers, front_washer, rear_washer, central_lock, child_lock, engine_auto_stop, climate_control, recirculation
+- selector, with the position IDs:
+  - gear_selector: park, reverse, neutral, drive, sport, manual, shift_up, shift_down, first, second, third, fourth, fifth, sixth, seventh
+  - turn_signals: off, left, right, hazard
+  - light_switch: off, auto, parking_lights, dipped_headlights
+  - fog_lights: off, front_fog, rear_fog
+  - driver_seat_heating and passenger_seat_heating: off, level_1, level_2, level_3
 ```

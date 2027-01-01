@@ -1,0 +1,32 @@
+{
+  "steering_angle": { "kinds": ["analog"], "about": "Steering wheel angle. Left is negative." },
+  "accelerator": { "kinds": ["analog"], "about": "Accelerator pedal travel" },
+  "brake": { "kinds": ["analog", "digital"], "about": "Brake pressure or pedal travel, or a brake switch" },
+  "clutch": { "kinds": ["analog", "digital"], "about": "Clutch pedal travel or a clutch switch" },
+  "handbrake": { "kinds": ["analog", "digital"], "about": "Handbrake or electric parking brake" },
+  "gear_selector": {
+    "kinds": ["selector"], "about": "Gear lever, automatic or manual",
+    "positions": ["park", "reverse", "neutral", "drive", "sport", "manual", "shift_up", "shift_down", "first", "second", "third", "fourth", "fifth", "sixth", "seventh"]
+  },
+  "paddle_up": { "kinds": ["digital"], "about": "Shift up paddle on the steering wheel" },
+  "paddle_down": { "kinds": ["digital"], "about": "Shift down paddle on the steering wheel" },
+  "turn_signals": { "kinds": ["selector"], "about": "Turn signals and hazard lights as one control", "positions": ["off", "left", "right", "hazard"] },
+  "blinker_left": { "kinds": ["digital"], "about": "Left turn signal. It can feed turn_signals." },
+  "blinker_right": { "kinds": ["digital"], "about": "Right turn signal. It can feed turn_signals." },
+  "light_switch": { "kinds": ["selector"], "about": "Dial or lever for the main lights", "positions": ["off", "auto", "parking_lights", "dipped_headlights"] },
+  "high_beam": { "kinds": ["digital"], "about": "High beam" },
+  "fog_lights": { "kinds": ["selector"], "about": "Fog light positions. rear_fog can include the front fog lights.", "positions": ["off", "front_fog", "rear_fog"] },
+  "horn": { "kinds": ["digital"], "about": "Horn" },
+  "wipers": { "kinds": ["digital"], "about": "On while the front wipers move" },
+  "front_washer": { "kinds": ["digital"], "about": "Spray on the windscreen" },
+  "rear_washer": { "kinds": ["digital"], "about": "Spray on the rear window" },
+  "central_lock": { "kinds": ["digital"], "about": "On when the car is locked" },
+  "child_lock": { "kinds": ["digital"], "about": "Child lock button" },
+  "engine_auto_stop": { "kinds": ["digital"], "about": "Start-Stop button or its light" },
+  "climate_control": { "kinds": ["digital"], "about": "On while the climate control runs" },
+  "recirculation": { "kinds": ["digital"], "about": "Air recirculation" },
+  "driver_seat_heating": { "kinds": ["selector"], "about": "Driver seat heating", "positions": ["off", "level_1", "level_2", "level_3"] },
+  "passenger_seat_heating": { "kinds": ["selector"], "about": "Passenger seat heating", "positions": ["off", "level_1", "level_2", "level_3"] },
+  "rpm": { "kinds": ["analog"], "about": "Engine speed" },
+  "vehicle_speed": { "kinds": ["analog"], "about": "Vehicle speed" }
+}

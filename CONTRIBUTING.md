@@ -25,6 +25,12 @@ Every car in the list needs these readings, either in its own profile or inherit
 
 Everything else is optional, including the clutch, the gear selector and buttons. The profile check refuses a car without the required controls. You can still add an incomplete profile on your own computer while you work on it.
 
+## Control names
+
+A layout finds a control by its name. The keys of a user work in your car only if your car uses the same names as the other cars. Use the names, kinds and position IDs from the [list of standard names](profiles/schema/control-names.json). Only `label` is visible in the app, so you can write there what the control is called in your car.
+
+Run `npm run names` to compare your profile with the list. If your car has a control or a position that is not in the list, choose a new lowercase name and explain it in the pull request. Leave the list unchanged, because a maintainer adds the new name when your car is merged.
+
 ## Design Rules
 
 1. **Vehicles define signals only.** Do not include Xbox buttons or keyboard keys inside a vehicle profile; keys and buttons belong to the layouts of the user.
@@ -42,7 +48,7 @@ Each profile can include up to 12 entries in `meta.tips`. Each entry has a `ques
 
 ## Selector positions
 
-Use `kind: "selector"` when the vehicle reports a distinct value for each physical position. Use a separate signal for each paddle or other independent switch. Give a gear lever the canonical signal ID `gear_selector`. Profiles describe readings only. A layout gives each position a key or a controller button.
+Use `kind: "selector"` when the vehicle reports a distinct value for each physical position. Use a separate signal for each paddle or other independent switch. Give a gear lever the name `gear_selector`. Profiles describe readings only. A layout gives each position a key or a controller button.
 
 This synthetic `decode` example illustrates the format. Obtain the actual source and codes from verified readings for that model.
 
@@ -63,7 +69,7 @@ This synthetic `decode` example illustrates the format. Obtain the actual source
 
 The decoder reads one byte at the zero-based index by default. Set `byte_length` to 2 for a two-byte position, most significant byte first. It applies the mask without shifting bits. The [Octavia light switch](profiles/vag/skoda_octavia_mk3.json) uses both bytes to distinguish `10 00` (parking lights, 4096) from `00 10` (dipped headlights, 16).
 
-Use unique masked values and stable lowercase IDs across profiles even when the raw codes differ. Include neutral if the vehicle reports it. An unknown code or a short payload clears the previous reading. The existing passive CAN timeout also applies. A control that only reports neutral cannot identify individual gears.
+Use unique masked values. Use the [standard position IDs](profiles/schema/control-names.json), even when the raw codes differ. Include neutral if the vehicle reports it. An unknown code or a short payload clears the previous reading. The existing passive CAN timeout also applies. A control that only reports neutral cannot identify individual gears.
 
 ## Turn signals
 

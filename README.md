@@ -121,7 +121,7 @@ Let the preview settle and watch Hz for 30 seconds. Record the usual range, adap
 
 ### Prerequisites
 
-- Node.js 22.12+ and npm
+- Node.js 22.18+ and npm
 - Rust stable toolchain (`rustup`)
 - **Windows:** Visual Studio C++ Build Tools
 - **Linux:** `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libudev-dev`
