@@ -38,7 +38,7 @@ const contents = JSON.stringify({ manifest_version: 1, profiles }, null, 2) + "\
 const index = join(root, "index.json");
 if (values.check) {
   if (readFileSync(index, "utf8").replaceAll("\r\n", "\n") !== contents) {
-    throw new Error("Catalog is stale. Run npm run catalog and commit profiles/index.json.");
+    throw new Error("profiles/index.json does not match the vehicle files. Maintainers: run npm run catalog and commit it. In a pull request with a car, leave this file unchanged and ignore this message.");
   }
 } else {
   writeFileSync(index, contents);

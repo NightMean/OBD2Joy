@@ -1,6 +1,6 @@
 # Contributing Vehicle Profiles
 
-Add a JSON file under `profiles/<brand>/<model>.json` and run `npm run catalog` to generate the index and checksums. Use existing diagnostic routes where possible.
+Add a JSON file under `profiles/<brand>/<model>.json`. Leave `profiles/index.json` unchanged, because a maintainer updates it when your car is merged. Use existing diagnostic routes where possible.
 
 ## Test in a real car
 
@@ -91,4 +91,4 @@ To reproduce readings without the car, add a small file under `profile-check/sam
    - For non-gateway or tapped CAN buses, enable **Passive CAN (ATMA)** and watch changing bytes.
 3. Stop Live Watch and enter the make and model. Add the confirmed inputs or select **Copy AI instructions** for help. Follow the [Developer Tools guide](docs/SIGNAL-DISCOVERY.md) to save a complete JSON file and test it in the car.
 4. Drafts without identification need manual selection. Detection prioritizes vehicle model matches and shared ECU checks within a limit of 12 identification reads. Fill in `identification` (`vin_wmi`, optional `vin_regex`, and `ecu_fingerprints` from `22 F1 87`) so other owners of the same car get instant auto-detection.
-5. Add the file to `profiles/<brand>/<model>.json`, run `npm run catalog` and include the generated index. Add a page for the car under `docs/vehicles/` with its inputs, special behavior and limits, like the [Octavia Mk3 page](docs/vehicles/SKODA-OCTAVIA-MK3.md), and link it from [Supported vehicles](docs/VEHICLES.md). Run the local read-only checks, then open a pull request with your test results. Pushes and pull requests do not start CI. A maintainer can start **Vehicle profile check** with the number of your pull request. It checks the vehicle files with the code from `main`.
+5. Add the file to `profiles/<brand>/<model>.json`, without a change to `profiles/index.json`. Add a page for the car under `docs/vehicles/` with its inputs, special behavior and limits, like the [Octavia Mk3 page](docs/vehicles/SKODA-OCTAVIA-MK3.md), and link it from [Supported vehicles](docs/VEHICLES.md). Run the local read-only checks, then open a pull request with your test results. Pushes and pull requests do not start CI. A maintainer can start **Vehicle profile check** with the number of your pull request. It checks the vehicle files with the code from `main`.

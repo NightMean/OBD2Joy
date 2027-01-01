@@ -13,7 +13,8 @@ A car is added only if you tested every control in a real car. See [Test in a re
 - [ ] The files and pictures contain no personal data, such as a VIN, and I may share them.
 - [ ] The profile has the status `community` and contains no keys or controller buttons.
 - [ ] I added a page under `docs/vehicles/` and linked it from `docs/VEHICLES.md`.
-- [ ] I ran `npm run catalog` and `cargo test --locked --manifest-path profile-check/Cargo.toml`.
+- [ ] I did not change `profiles/index.json`.
+- [ ] I ran `cargo test --locked --manifest-path profile-check/Cargo.toml`.
 
 **Car:** make, model, generation, model year, gearbox
 

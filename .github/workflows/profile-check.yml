@@ -28,7 +28,7 @@ jobs:
         run: |
           [[ "$PULL_REQUEST" =~ ^[0-9]+$ ]] || { echo "::error::Expected a pull request number, received $PULL_REQUEST"; exit 1; }
           if ! git fetch --depth=2 origin "refs/pull/$PULL_REQUEST/merge"; then
-            echo "::error::Pull request $PULL_REQUEST does not exist, is closed or has conflicts with main."; exit 1
+            echo "::error::Pull request $PULL_REQUEST does not exist, is closed or has conflicts with main. If it changes profiles/index.json, remove that change."; exit 1
           fi
           # The first parent of the merge commit is main.
           { echo "### Changed files"; echo '```'; git diff --name-status FETCH_HEAD^1 FETCH_HEAD; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -37,13 +37,20 @@ jobs:
           if [ -n "$other$schema" ]; then
             echo "::warning::This pull request also changes files that this job does not check. Review them: $(echo $other $schema)"
           fi
+          if ! git diff --quiet FETCH_HEAD^1 FETCH_HEAD -- profiles/index.json; then
+            echo "::warning::This pull request changes profiles/index.json. Only a maintainer updates this file, when the car is merged."
+          fi
+          # A link could send the output of a later step to a file outside these folders.
+          links=$(git ls-tree -r FETCH_HEAD -- profiles profile-check/samples | grep -v '^100' || true)
+          if [ -n "$links" ]; then echo "::error::Only regular files are allowed, found: $links"; exit 1; fi
           rm -rf profiles profile-check/samples
           git checkout FETCH_HEAD -- profiles profile-check/samples
           git checkout HEAD -- profiles/schema
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check the catalog
-        run: npm run catalog -- --check
+      # A pull request does not update the index. This checks the IDs, paths and versions of the files.
+      - name: Generate the catalog
+        run: npm run catalog
       - name: Check the format, read-only requests, inheritance and samples
         run: cargo test --locked --manifest-path profile-check/Cargo.toml

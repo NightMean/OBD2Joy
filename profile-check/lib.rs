@@ -12,44 +12,26 @@ mod schema;
 
 use loader::{ProfileLayer, ProfileRepository};
 use serde::Deserialize;
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{fs, path::Path};
 
-#[derive(Deserialize)]
-struct Entry {
-    id: String,
-    path: String,
-    schema_version: u32,
-    min_app_version: String,
-}
-
-#[derive(Deserialize)]
-struct Index {
-    profiles: Vec<Entry>,
-}
-
+/// `npm run catalog -- --check` compares the files with the index. A pull request has no current index.
 #[test]
-fn catalog_matches_manifest_and_resolves_read_only_profiles() {
+fn every_profile_resolves_and_has_the_path_of_its_id() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles");
-    let index: Index = serde_json::from_slice(&fs::read(dir.join("index.json")).unwrap()).unwrap();
     let mut repo = ProfileRepository::new();
     let count = repo.load_dir(&dir, ProfileLayer::Bundled).unwrap();
-    let mut ids = BTreeSet::new();
     assert!(count > 0);
-    for entry in index.profiles {
-        assert!(ids.insert(entry.id.clone()), "duplicate ID {}", entry.id);
-        assert_eq!(entry.path, format!("{}.json", entry.id));
-        let loaded = repo.resolve(&entry.id).unwrap();
-        assert_eq!(loaded.source_path, dir.join(entry.path));
-        assert_eq!(loaded.profile.schema_version, entry.schema_version);
-        assert_eq!(loaded.profile.min_app_version, entry.min_app_version);
+    assert_eq!(repo.raw.len(), count, "two files have the same ID");
+    for id in repo.raw.keys() {
+        let loaded = repo.resolve(id).unwrap();
+        assert_eq!(loaded.source_path, dir.join(format!("{id}.json")), "the path must match the ID");
         // An older app skips a newer parent. Its children must be skipped as well.
         let version = |id: &str| semver::Version::parse(&repo.raw[id].profile.min_app_version).unwrap();
-        for ancestor in repo.lineage(&entry.id) {
-            assert!(version(&entry.id) >= version(&ancestor),
-                "{}: min_app_version must not be lower than in {ancestor}", entry.id);
+        for ancestor in repo.lineage(id) {
+            assert!(version(id) >= version(&ancestor),
+                "{id}: min_app_version must not be lower than in {ancestor}");
         }
     }
-    assert_eq!(ids.len(), count, "unlisted or duplicate profile file");
 }
 
 /// A car without these controls cannot be driven in a game. Local imports have no such limit, so
