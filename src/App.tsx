@@ -293,7 +293,8 @@ export default function App() {
     if (!loaded || !preferences.connect || !saved || connecting || detection || telemetry.running) return;
     if (!ports.some(p => p.name === saved.port)) {
       setTelemetry(prev => ({ ...prev, error: connection.lastAdapterMissing(saved.port) }));
-    } else if (profiles.some(p => p.profile.id === saved.profile)) {
+    } else if (saved.port === selectedPort && saved.baud === baudRate &&
+      profiles.some(p => p.profile.id === saved.profile)) {
       void handleConfirmAndStart(saved.profile);
     }
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- The app connects by itself only once, after the start.
