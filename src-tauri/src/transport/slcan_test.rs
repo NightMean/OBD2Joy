@@ -246,6 +246,44 @@ fn takes_only_the_complete_reply_to_its_own_request() {
 }
 
 #[test]
+fn detection_prefers_a_fixed_protocol_even_when_auto_scores_higher() {
+    use crate::vehicle::detector::detect_vehicle;
+    use crate::vehicle::loader::{ProfileLayer, ProfileRepository};
+    use crate::vehicle::schema::{EcuFingerprint, SignalSource};
+    use std::path::Path;
+
+    let mut repo = ProfileRepository::new();
+    let profiles = Path::new(env!("CARGO_MANIFEST_DIR")).join("../profiles");
+    repo.load_dir(&profiles, ProfileLayer::Bundled).unwrap();
+    let mut fixed = repo.resolve("vag/skoda_octavia_mk3").unwrap();
+    // Use the part number and pedal reading of the emulated car.
+    let p = &mut fixed.profile;
+    p.signals.retain(|name, _| name == "accelerator");
+    let SignalSource::Uds { id, .. } = &mut p.signals.get_mut("accelerator").unwrap().source else { unreachable!() };
+    *id = "1000".into();
+    p.identification = Default::default();
+    let part = EcuFingerprint {
+        tx: "712".into(), rx: "77C".into(), did: "10FF".into(), prefix: "*".into(), label: None,
+    };
+    p.identification.ecu_fingerprints.push(part.clone());
+    // Two profiles can take both places in the live test and all twelve identification reads.
+    let mut auto = fixed.clone();
+    auto.profile.transport.as_mut().unwrap().protocol = CanProtocol::Auto;
+    auto.profile.identification.vin_regex = vec!["^TES".into()];
+    auto.profile.identification.ecu_fingerprints = (0..12)
+        .map(|i| EcuFingerprint { did: format!("10{i:02X}"), ..part.clone() }).collect();
+    let mut second = auto.clone();
+    auto.profile.id = "local/one".into();
+    second.profile.id = "local/two".into();
+
+    let (mut adapter, _) = connect(Car::default());
+    let report = detect_vehicle(&mut adapter, &[auto, second, fixed]).unwrap();
+    assert_eq!(report.recommended_profile_id.as_deref(), Some("vag/skoda_octavia_mk3"));
+    assert_eq!(report.matches[1].profile_id, "local/one");
+    assert!(report.ecu_part_numbers.contains_key("712:10FF"));
+}
+
+#[test]
 fn reads_the_vin_with_the_request_to_all_modules() {
     for protocol in [CanProtocol::Iso1576511bit500k, CanProtocol::Iso1576529bit500k] {
         let (mut adapter, car) = connect_as(Car { own: busy(), ..Default::default() }, protocol);

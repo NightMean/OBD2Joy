@@ -11,7 +11,7 @@ mod trace;
 #[cfg(any(windows, test))]
 mod windows_open;
 
-use crate::vehicle::schema::{CombinedRead, TransportConfig};
+use crate::vehicle::schema::{CanProtocol, CombinedRead, TransportConfig};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -43,6 +43,11 @@ pub enum TransportError {
 /// An adapter with an ELM327 or STN chip, or a CAN adapter. Development builds and tests also have a simulator.
 pub trait ObdTransport: Send {
     fn initialize(&mut self, cfg: &TransportConfig) -> Result<(), TransportError>;
+
+    /// Can the adapter start a profile with this protocol? Call it after `initialize`.
+    fn supports_protocol(&self, _protocol: CanProtocol) -> bool {
+        true
+    }
 
     /// Prepare the adapter for a session that reads the modules at these request and reply
     /// addresses. Call it after `initialize`. Without it, each change of module costs more time.

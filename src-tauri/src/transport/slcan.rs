@@ -323,6 +323,15 @@ fn module(to: Address, from: Address) -> Address {
     }
 }
 
+fn channel_speed(protocol: CanProtocol) -> Option<u8> {
+    match protocol {
+        CanProtocol::Iso1576511bit500k | CanProtocol::Iso1576529bit500k => Some(6),
+        CanProtocol::Iso1576511bit250k | CanProtocol::Iso1576529bit250k => Some(5),
+        // A wrong speed disturbs the bus, so do not try one after the other.
+        CanProtocol::Auto => None,
+    }
+}
+
 pub struct SlcanTransport {
     port_name: String,
     port: Box<dyn SerialPort>,
@@ -361,14 +370,9 @@ impl SlcanTransport {
     /// Open the CAN channel again, also after a bus error that stopped it. The adapter must answer
     /// first, so it did not hang before this either.
     fn open_channel(&mut self, silent: bool) -> Result<(), TransportError> {
-        let speed = match self.protocol {
-            CanProtocol::Iso1576511bit500k | CanProtocol::Iso1576529bit500k => 6,
-            CanProtocol::Iso1576511bit250k | CanProtocol::Iso1576529bit250k => 5,
-            // A wrong speed disturbs the bus, so do not try one after the other.
-            CanProtocol::Auto => return Err(TransportError::Other(
-                "This adapter needs a vehicle profile with a fixed protocol.".into(),
-            )),
-        };
+        let speed = channel_speed(self.protocol).ok_or_else(|| TransportError::Other(
+            "This adapter needs a vehicle profile with a fixed protocol.".into(),
+        ))?;
         close_channel(self.port.as_mut(), &mut self.lines, "C\r", QUIET)?;
         if ask_version(self.port.as_mut(), &mut self.lines, true)?.is_none() {
             return Err(TransportError::Other("The CAN adapter does not answer. Unplug it, then connect it again.".into()));
@@ -484,6 +488,10 @@ impl SlcanTransport {
 }
 
 impl ObdTransport for SlcanTransport {
+    fn supports_protocol(&self, protocol: CanProtocol) -> bool {
+        channel_speed(protocol).is_some()
+    }
+
     fn initialize(&mut self, cfg: &TransportConfig) -> Result<(), TransportError> {
         policy::transport(cfg).map_err(TransportError::InvalidRequest)?;
         self.protocol = cfg.protocol;

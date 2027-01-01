@@ -3,7 +3,7 @@ use super::elm327::Elm327Transport;
 use super::slcan::{self, SlcanTransport};
 use super::{ObdTransport, TransportError};
 use crate::vehicle::policy;
-use crate::vehicle::schema::{CombinedRead, TransportConfig};
+use crate::vehicle::schema::{CanProtocol, CombinedRead, TransportConfig};
 use log::info;
 use serialport::{SerialPort, SerialPortType};
 use std::time::Duration;
@@ -72,6 +72,10 @@ impl ObdTransport for SerialAdapter {
             self.adapter = Some(self.find()?);
         }
         self.connected()?.initialize(cfg)
+    }
+
+    fn supports_protocol(&self, protocol: CanProtocol) -> bool {
+        self.adapter.as_ref().is_some_and(|adapter| adapter.supports_protocol(protocol))
     }
 
     fn share_filter(&mut self, routes: &[(String, String)]) -> Result<(), TransportError> {

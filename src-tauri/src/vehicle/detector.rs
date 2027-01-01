@@ -4,10 +4,10 @@ use crate::vehicle::decoder::decode_signal;
 use crate::vehicle::loader::LoadedProfile;
 use crate::vehicle::schema::{
     CanProtocol, ProfileStatus, SignalKind, SignalPriority, SignalSource, TransportConfig,
-    VehicleProfile,
 };
 use regex::Regex;
 use serde::Serialize;
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -130,7 +130,9 @@ pub fn detect_vehicle(
             score += 50;
             reasons.push("Exact VIN model pattern match".to_string());
         }
-        candidates.push((score, p, reasons));
+        // Keep unsupported profiles as a fallback so the user gets the protocol error.
+        let supported = p.transport.as_ref().is_none_or(|t| transport.supports_protocol(t.protocol));
+        candidates.push((supported, score, p, reasons));
         let mut seen = BTreeSet::new();
         for fp in &ident.ecu_fingerprints {
             if is_29bit(&fp.tx) != active_29bit {
@@ -142,16 +144,21 @@ pub fn detect_vehicle(
                 fp.did.to_ascii_uppercase(),
             );
             if seen.insert(route.clone()) {
-                let rank = probes.entry(route).or_insert((0, 0usize));
-                rank.0 = rank.0.max(score);
-                rank.1 += 1;
+                let rank = probes.entry(route).or_insert((supported, score, 0usize));
+                if supported && !rank.0 {
+                    *rank = (true, score, 0);
+                }
+                if supported == rank.0 {
+                    rank.1 = rank.1.max(score);
+                    rank.2 += 1;
+                }
             }
         }
     }
 
-    // Spend the fixed read budget on model matches, then widely shared checks.
+    // For each protocol group, prefer model matches, then widely shared checks.
     let mut unique_probes: Vec<_> = probes.into_iter().collect();
-    unique_probes.sort_by_key(|(_, rank)| std::cmp::Reverse(*rank));
+    unique_probes.sort_by_key(|(_, rank)| Reverse(*rank));
     let mut ecu_part_numbers: BTreeMap<String, String> = BTreeMap::new();
     for ((tx, rx, did), _) in unique_probes.into_iter().take(MAX_IDENTIFICATION_READS) {
         if let Some(bytes) = probe(transport.read_uds(&tx, &rx, "22", &did, 0))? {
@@ -169,8 +176,8 @@ pub fn detect_vehicle(
         }
     }
 
-    let mut scored: Vec<(i32, &VehicleProfile, Vec<String>)> = Vec::new();
-    for (mut score, p, mut reasons) in candidates {
+    let mut scored = Vec::new();
+    for (supported, mut score, p, mut reasons) in candidates {
         let mut matched = BTreeSet::new();
         for fp in &p.identification.ecu_fingerprints {
             let key = format!(
@@ -191,13 +198,24 @@ pub fn detect_vehicle(
             }
         }
 
-        scored.push((score, p, reasons));
+        scored.push((supported, score, p, reasons));
     }
 
-    scored.sort_by_key(|s| std::cmp::Reverse(s.0));
+    scored.sort_by_key(|(supported, score, ..)| Reverse((*supported, *score)));
 
     let mut matches = Vec::new();
-    for (score, p, mut reasons) in scored.into_iter().take(2) {
+    let mut tested = 0;
+    let mut tried_unsupported = false;
+    for (supported, score, p, mut reasons) in scored {
+        // If neither supported profile passed, test one fallback to show the protocol error.
+        if tested >= 2 {
+            if tried_unsupported || !matches.is_empty() {
+                break;
+            }
+            if supported {
+                continue;
+            }
+        }
         let mut live_probes = Vec::new();
         let mut truncated = false;
         {
@@ -237,8 +255,13 @@ pub fn detect_vehicle(
         }
 
         let probed_count = live_probes.len();
+        if probed_count == 0 {
+            continue;
+        }
+        tested += 1;
+        tried_unsupported |= !supported;
         let passed_count = live_probes.iter().filter(|r| r.responded).count();
-        let all_core_passed = !truncated && probed_count > 0 && passed_count == probed_count;
+        let all_core_passed = !truncated && passed_count == probed_count;
 
         let tier = if p.meta.status == ProfileStatus::Verified && score >= 50 && all_core_passed {
             reasons.push(format!(
@@ -246,17 +269,15 @@ pub fn detect_vehicle(
             ));
             MatchTier::Verified
         } else if passed_count > 0 {
-            if probed_count > 0 {
-                reasons.push(format!(
-                    "Live probe partial/unverified ({passed_count}/{probed_count} core signals)"
-                ));
-            }
+            reasons.push(format!(
+                "Live probe partial/unverified ({passed_count}/{probed_count} core signals)"
+            ));
             MatchTier::CompatibleUnverified
         } else {
             continue;
         };
 
-        matches.push(ProfileMatch {
+        let result = ProfileMatch {
             profile_id: p.id.clone(),
             make: p.meta.make.clone(),
             model: p.meta.model.clone(),
@@ -265,14 +286,12 @@ pub fn detect_vehicle(
             score: score + (passed_count as i32 * 10),
             reasons,
             live_probes,
-        });
+        };
+        matches.push((supported, result));
     }
 
-    matches.sort_by(|a, b| {
-        tier_rank(a.tier)
-            .cmp(&tier_rank(b.tier))
-            .then_with(|| b.score.cmp(&a.score))
-    });
+    matches.sort_by_key(|(supported, m)| (!supported, tier_rank(m.tier), Reverse(m.score)));
+    let matches: Vec<_> = matches.into_iter().map(|(_, m)| m).collect();
 
     if matches.is_empty() && vin.is_none() && ecu_part_numbers.is_empty() {
         return Err("The car sent no data that identifies it. Turn on the ignition, check the OBD connection and try again. If your car is in Vehicles, you can also choose it there.".into());
@@ -327,6 +346,15 @@ mod tests {
         let mut repo = ProfileRepository::new();
         repo.load_dir(&profiles_dir, ProfileLayer::Bundled).unwrap();
         let mut profiles = repo.resolve_all().unwrap();
+        // Profiles without enabled readings must not take both places in the live test.
+        for id in ["local/one", "local/two"] {
+            let mut other = repo.resolve("vag/skoda_octavia_mk3").unwrap();
+            other.profile.id = id.into();
+            for signal in other.profile.signals.values_mut() {
+                signal.enabled = false;
+            }
+            profiles.insert(0, other);
+        }
         for i in 0..250 {
             let mut other = repo.resolve("vag/mqb_base").unwrap();
             other.profile.id = format!("vag/variant_{i}");
