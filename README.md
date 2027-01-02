@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/icon.png" alt="OBD2Joy icon" width="96">
   <h1>OBD2Joy</h1>
-  <p>Turn your car's steering wheel, pedals, and cabin buttons into a real-time cross-OS game controller and keyboard over OBD-II, UDS, or CAN.</p>
+  <p>Plug an OBD2 adapter into your car, connect it to your computer, and start a game. OBD2Joy turns each move of the steering wheel, pedals, and buttons into controller or keyboard input.</p>
   <p>
     <a href="https://github.com/NightMean/OBD2Joy/releases/latest"><img src="https://img.shields.io/github/v/release/NightMean/OBD2Joy?style=flat" alt="GitHub Release"></a>
     <a href="https://github.com/NightMean/OBD2Joy/releases"><img src="https://img.shields.io/github/downloads/NightMean/OBD2Joy/total?style=flat" alt="Downloads"></a>
