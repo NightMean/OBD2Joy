@@ -19,6 +19,7 @@ import "./vehicles.css";
 interface Props {
   profiles: LoadedProfile[];
   selectedProfileId: string;
+  selectionInUse: boolean;
   onUse: (id: string) => void;
   onSetUp: (id: string) => void;
   onUpdate: () => Promise<ProfileSyncReport>;
@@ -67,7 +68,7 @@ function ControlSummary({ controls, tips = [] }: { controls: Control[]; tips?: V
 
 type Question = { kind: "replace"; name: string; json: string; own: boolean } | { kind: "remove"; car: LoadedProfile };
 
-export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUpdate, onAdd, onRemove }: Props) {
+export function VehiclesPage({ profiles, selectedProfileId, selectionInUse, onUse, onSetUp, onUpdate, onAdd, onRemove }: Props) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState(selectedProfileId);
   const [message, setMessage] = useState<Notice>();
@@ -147,9 +148,10 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
         <div className="control-list">
           {([[t.fromGithub, found.filter(p => p.layer !== "user")], [t.imported, found.filter(p => p.layer === "user")]] as const)
             .filter(([, list]) => list.length).map(([group, list]) => <section key={group} aria-label={group}><h3>{group}</h3>{list.map(p =>
-          <button key={p.profile.id} ref={p === car ? row : undefined} type="button" className="list-row car-row" aria-pressed={p === car} onClick={() => setOpenId(p.profile.id)}>
+          <button key={p.profile.id} ref={p === car ? row : undefined} type="button" className="list-row car-row"
+            aria-pressed={p === car} aria-current={p.profile.id === selectedProfileId} onClick={() => setOpenId(p.profile.id)}>
             <b>{nameOf(p)}<small>{p.profile.meta.years ? t.years(p.profile.meta.years) : p.profile.meta.platform}</small></b>
-            {p.profile.id === selectedProfileId && <Check className="in-use" size={18} aria-label={t.inUse}/>}
+            {p.profile.id === selectedProfileId && <Check className="in-use" size={18} aria-label={selectionInUse ? t.inUse : undefined}/>}
           </button>)}</section>)}
           {!found.length && <p className="muted">{t.noMatch}</p>}
         </div>
@@ -163,7 +165,7 @@ export function VehiclesPage({ profiles, selectedProfileId, onUse, onSetUp, onUp
           <header>
             <h2>{nameOf(car)}{car.layer === "user" && <span className="tag">{t.imported}</span>}</h2>
             <div className="row">
-              {car.profile.id === selectedProfileId ? <span className="use-state"><Check size={17}/>{t.inUse}</span>
+              {selectionInUse && car.profile.id === selectedProfileId ? <span className="use-state"><Check size={17}/>{t.inUse}</span>
                 : <button type="button" className="btn btn-primary" onClick={() => onUse(car.profile.id)}>{t.use}</button>}
               <Menu label={t.more} align="end" button={<MoreVertical size={17}/>}>{close => <>
                 <button type="button" role="menuitem" disabled={!!busy} onClick={() => { close(); void run(async () => {

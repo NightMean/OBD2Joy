@@ -443,6 +443,7 @@ export default function App() {
 
           {tab === "vehicles" && (
             <VehiclesPage profiles={profiles} selectedProfileId={selectedProfileId}
+              selectionInUse={connecting || telemetry.running || detection !== null}
               onUse={id => { void handleChangeProfile(id); setTab("dashboard"); }}
               onSetUp={id => { void handleChangeProfile(id); setTab("controls"); }}
               onUpdate={handleSyncProfiles} onAdd={handleImportProfileJson} onRemove={handleRemoveUserProfile}/>
