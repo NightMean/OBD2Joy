@@ -1,6 +1,6 @@
 [package]
 name = "obd2joy"
-version = "0.1.0"
+version = "0.8.0"
 description = "Universal cross-OS OBD-II / UDS / CAN vehicle to game controller & keyboard bridge"
 authors = ["NightMean"]
 edition = "2021"
