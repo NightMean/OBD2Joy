@@ -84,7 +84,7 @@ export default function App() {
   const layouts = useLayouts();
   const { current: activePreset, load: loadLayouts } = layouts;
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>(EMPTY_TELEMETRY);
-  const [detection, setDetection] = useState<DetectionReport | null>(null);
+  const [detection, setDetection] = useState<(DetectionReport & { profiles: LoadedProfile[] }) | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [attempt, setAttempt] = useState<{ port: string; baud: number; profile?: string }>();
   const [calibrations, setCalibrations] = useState(loadCalibrations);
@@ -93,11 +93,7 @@ export default function App() {
 
   const loadProfiles = useCallback(async () => {
     try {
-      const list = await api.listProfiles();
-      setProfiles(list);
-      setSelectedProfileId((cur) =>
-        cur && list.some((p) => p.profile.id === cur) ? cur : ""
-      );
+      setProfiles(await api.listProfiles());
     } catch (err) {
       setTelemetry((prev) => ({
         ...prev,
@@ -209,6 +205,25 @@ export default function App() {
 
   const activeProfile =
     profiles.find((p) => p.profile.id === selectedProfileId)?.profile ?? null;
+  const cancelDetection = () => {
+    setDetection(null);
+    if (!connecting && !telemetry.running) setTelemetry(EMPTY_TELEMETRY);
+  };
+
+  // A profile update can finish while the scan is still running. Check before showing its result.
+  if (detection && detection.profiles !== profiles) {
+    const ids = new Set(detection.matches.map(m => m.profile_id));
+    if (selectedProfileId) ids.add(selectedProfileId);
+    const tested = detection.profiles.filter(p => ids.has(p.profile.id));
+    const current = new Map(profiles.map(p => [p.profile.id, p.profile]));
+    // Rust returns the resolved profile with ordered signal keys. Its file and layer can change.
+    const changed = tested.length !== ids.size || tested.some(({ profile }) =>
+      JSON.stringify(profile) !== JSON.stringify(current.get(profile.id)));
+    if (changed) cancelDetection();
+    else setDetection({ ...detection, profiles });
+  }
+  if (selectedProfileId && !activeProfile) setSelectedProfileId("");
+
   const calibration = calibrations[selectedProfileId];
   const blocked = telemetry.running && !telemetry.live
     ? previewIssue(activePreset, activeProfile, telemetry, capabilities, prerequisites)
@@ -249,7 +264,7 @@ export default function App() {
         portName: selectedPort || undefined,
         baudRate,
       });
-      setDetection(report);
+      setDetection({ ...report, profiles });
       const recommended = report.recommended_profile_id ?? "";
       setSelectedProfileId(recommended);
 
@@ -340,7 +355,7 @@ export default function App() {
       setTelemetry(EMPTY_TELEMETRY);
     }
     if (selectedPort && !connecting && (!telemetry.running || nextId !== selectedProfileId)) {
-      setDetection({ matches: detection?.matches ?? [], ecu_part_numbers: detection?.ecu_part_numbers ?? {} });
+      setDetection({ profiles, matches: detection?.matches ?? [], ecu_part_numbers: detection?.ecu_part_numbers ?? {} });
       setTelemetry({ ...EMPTY_TELEMETRY, status: connection.manualSetup });
     }
     setSelectedProfileId(nextId);
@@ -428,10 +443,7 @@ export default function App() {
                 onDiscovery={developer ? () => setTab("developer") : undefined}
                 onScanVehicle={handleConnect}
                 onConfirmAndStart={() => handleConfirmAndStart(selectedProfileId)}
-                onCancelDetection={() => {
-                  setDetection(null);
-                  setTelemetry(EMPTY_TELEMETRY);
-                }}
+                onCancelDetection={cancelDetection}
               />
           )}
 
