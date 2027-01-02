@@ -73,7 +73,8 @@ jobs:
           SIGNED: ${{ inputs.signed }}
         run: |
           mkdir release
-          find src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.deb' \
+          # The AppImage build leaves its own tools in this folder, so the name matters too.
+          find src-tauri/target -path '*/release/bundle/*' -type f -name 'OBD2Joy*' \( -name '*.exe' -o -name '*.msi' -o -name '*.deb' \
             -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.sig' \) \
             -exec cp {} release/ \;
           for file in release/*; do
